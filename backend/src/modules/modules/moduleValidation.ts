@@ -33,6 +33,15 @@ export function validateModuleContract(input: {
     if (!Array.isArray(input.options) || input.options.length === 0) {
       throw new Error("Select modules require a non-empty options array");
     }
+    const options = input.options as unknown[];
+    const values = options.map((option) => {
+      if (!option || typeof option !== "object") throw new Error("Each select option must be an object");
+      const candidate = option as { value?: unknown; label?: unknown };
+      if (typeof candidate.value !== "string" || candidate.value.trim().length === 0) throw new Error("Each select option requires a non-empty value");
+      if (candidate.label !== undefined && typeof candidate.label !== "string") throw new Error("Select option labels must be strings");
+      return candidate.value;
+    });
+    if (new Set(values).size !== values.length) throw new Error("Select module option values must be unique");
   } else if (input.options !== null && input.options !== undefined) {
     throw new Error("Only select modules may define options");
   }

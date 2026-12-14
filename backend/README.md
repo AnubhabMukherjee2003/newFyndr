@@ -159,6 +159,9 @@ JWT_REFRESH_SECRET="replace-with-a-long-random-secret"
 JWT_ACCESS_EXPIRES_IN="15m"
 JWT_REFRESH_EXPIRES_IN="7d"
 PORT=4000
+CORS_ORIGIN="http://localhost:5173,http://localhost:5174"
+DEV_SEED_PASSWORD="replace-with-a-development-password"
+SEED_ADMIN_PASSWORD="replace-with-a-development-password"
 ```
 
 Generate Prisma Client and build:
@@ -202,7 +205,7 @@ The seed creates:
 - Reusable PROVIDE rows for Employee
 - Demo Founder and Employee users
 
-The development accounts and password are defined in `src/seed-dev.ts`. Rotate or remove seeded credentials before using shared or deployed environments.
+The development accounts and password are created by `scripts/seed-dev.ts` using `DEV_SEED_PASSWORD`. Rotate or remove seeded credentials before using shared or deployed environments.
 
 For an admin-only account:
 

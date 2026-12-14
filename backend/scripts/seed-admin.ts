@@ -1,7 +1,10 @@
-import { prisma } from "./lib/prisma";
 import bcrypt from "bcrypt";
+import { prisma } from "../src/lib/prisma";
 
 async function main() {
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!password) throw new Error("SEED_ADMIN_PASSWORD is required");
+
   const email = "admin@test.com";
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -9,7 +12,7 @@ async function main() {
     return;
   }
 
-  const passwordHash = await bcrypt.hash("adminpassword", 12);
+  const passwordHash = await bcrypt.hash(password, 12);
   const admin = await prisma.user.create({
     data: {
       name: "Admin",

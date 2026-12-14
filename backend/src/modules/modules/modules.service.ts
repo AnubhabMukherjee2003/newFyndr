@@ -16,14 +16,13 @@ export interface CreateModuleInput {
 }
 
 function normalizeContract(input: CreateModuleInput) {
-  const options = input.options == null ? Prisma.JsonNull : (input.options as Prisma.InputJsonValue);
   validateModuleContract({
     inputType: input.inputType,
     valueType: input.valueType,
-    options,
+    options: input.options,
     defaultMatchStrategy: input.defaultMatchStrategy,
   });
-  return options;
+  return input.options == null ? Prisma.JsonNull : (input.options as Prisma.InputJsonValue);
 }
 
 export async function createModule(input: CreateModuleInput) {

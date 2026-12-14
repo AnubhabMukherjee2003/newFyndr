@@ -18,6 +18,8 @@ const answerSchema = z.object({
 });
 const fillAnswersSchema = z.object({ answers: z.array(answerSchema).min(1) });
 
+const profilePhotoSchema = z.object({ profilePhotoUrl: z.string().url() });
+
 export async function getMe(req: Request, res: Response, next: NextFunction) {
   try { res.json(await usersService.getMe(req.user!.userId)); } catch (e) { next(e); }
 }
@@ -48,4 +50,15 @@ export async function deleteModuleAnswer(req: Request, res: Response, next: Next
 
 export async function getPublicProfile(req: Request, res: Response, next: NextFunction) {
   try { res.json(await usersService.getPublicProfile(req.params.id as string)); } catch (e) { next(e); }
+}
+
+export async function updateProfilePhoto(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { profilePhotoUrl } = profilePhotoSchema.parse(req.body);
+    res.json(await usersService.updateProfilePhoto(req.user!.userId, profilePhotoUrl));
+  } catch (e) { next(e); }
+}
+
+export async function deleteProfilePhoto(req: Request, res: Response, next: NextFunction) {
+  try { res.json(await usersService.deleteProfilePhoto(req.user!.userId)); } catch (e) { next(e); }
 }

@@ -13,5 +13,7 @@ router.delete("/me/modules/:id",           c.clearModule);
 router.put   ("/me/module-answers",        c.saveModuleAnswers);
 router.delete("/me/module-answers/:roleModuleId", c.deleteModuleAnswer);
 router.get   ("/:id/public-profile",       c.getPublicProfile);
+router.post  ("/me/profile-photo",          c.updateProfilePhoto);
+router.delete("/me/profile-photo",          c.deleteProfilePhoto);
 
 export default router;

@@ -216,7 +216,15 @@ export async function deleteRoleModule(id: string) {
     const remaining = await prisma.roleModule.count({
       where: { moduleId: roleModule.moduleId, direction: "REQUIRE", targetRoleId: roleModule.targetRoleId },
     });
-    if (remaining === 0) await prisma.roleModule.deleteMany({ where: { providerKey, direction: "PROVIDE" } });
+    if (remaining === 0) {
+      const provider = await prisma.roleModule.findFirst({
+        where: { providerKey, direction: "PROVIDE" },
+        include: { answers: { select: { id: true } } },
+      });
+      if (provider && provider.answers.length === 0) {
+        await prisma.roleModule.delete({ where: { id: provider.id } });
+      }
+    }
   }
   return { deleted: id };
 }

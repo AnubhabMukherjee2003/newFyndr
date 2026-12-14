@@ -11,11 +11,18 @@ import rolesRoutes, { publicRoleRoutes } from "./modules/roles/roles.routes";
 import usersRoutes from "./modules/users/users.routes";
 
 const app = express();
+
+const allowedOrigins = env.CORS_ORIGIN
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(cors({
   origin: (origin, callback) => {
-    callback(null, true);
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin not allowed by CORS"));
   },
-  credentials: true
+  credentials: true,
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -32,10 +39,5 @@ app.use("/api/interactions", interactionsRoutes);
 
 app.use(errorHandler);
 
-if (process.env.NODE_ENV !== "test") {
-  app.listen(env.PORT, () =>
-    console.log(`Server running on port ${env.PORT}`)
-  );
-}
-
+export { app };
 export default app;

@@ -1,8 +1,10 @@
 import bcrypt from "bcrypt";
-import { prisma } from "./lib/prisma";
+import { prisma } from "../src/lib/prisma";
 
 async function main() {
-  const passwordHash = await bcrypt.hash("password123", 12);
+  const password = process.env.DEV_SEED_PASSWORD;
+  if (!password) throw new Error("DEV_SEED_PASSWORD is required");
+  const passwordHash = await bcrypt.hash(password, 12);
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@test.com" },

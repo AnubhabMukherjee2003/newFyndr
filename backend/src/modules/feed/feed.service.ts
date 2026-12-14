@@ -1,53 +1,6 @@
+import { applyMatchStrategy } from "../../domain/matching/strategies/matchers";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
-
-function exactMatch(a: unknown, b: unknown) {
-  if (typeof a === "string" && typeof b === "string") return a.trim().toLowerCase() === b.trim().toLowerCase() ? 1 : 0;
-  return JSON.stringify(a) === JSON.stringify(b) ? 1 : 0;
-}
-
-function setOverlap(a: unknown, b: unknown) {
-  if (!Array.isArray(a) || !Array.isArray(b)) return 0;
-  const left = new Set(a.map(String));
-  const right = new Set(b.map(String));
-  const union = new Set([...left, ...right]);
-  if (union.size === 0) return 1;
-  let intersection = 0;
-  for (const value of left) if (right.has(value)) intersection++;
-  return intersection / union.size;
-}
-
-function numericMin(required: unknown, provided: unknown) {
-  if (typeof required !== "number" || typeof provided !== "number" || required <= 0) return 0;
-  if (provided >= required) return 1;
-  return Math.max(0, Math.min(1, provided / required));
-}
-
-function booleanEqual(required: unknown, provided: unknown) {
-  return typeof required === "boolean" && typeof provided === "boolean" && required === provided ? 1 : 0;
-}
-
-function rangeOverlap(required: unknown, provided: unknown) {
-  if (!required || !provided || typeof required !== "object" || typeof provided !== "object") return 0;
-  const r = required as { min: number; max: number };
-  const p = provided as { min: number; max: number };
-  if (![r.min, r.max, p.min, p.max].every((value) => typeof value === "number" && Number.isFinite(value))) return 0;
-  const requiredLength = r.max - r.min;
-  if (requiredLength <= 0) return r.min === p.min && r.max === p.max ? 1 : 0;
-  const intersection = Math.max(0, Math.min(r.max, p.max) - Math.max(r.min, p.min));
-  return Math.max(0, Math.min(1, intersection / requiredLength));
-}
-
-function match(strategy: string, required: unknown, provided: unknown) {
-  switch (strategy) {
-    case "EXACT_MATCH": return exactMatch(required, provided);
-    case "SET_OVERLAP": return setOverlap(required, provided);
-    case "NUMERIC_MIN": return numericMin(required, provided);
-    case "BOOLEAN_EQUAL": return booleanEqual(required, provided);
-    case "RANGE_OVERLAP": return rangeOverlap(required, provided);
-    default: return 0;
-  }
-}
 
 export async function getFeed(userId: string, cursor?: string, limit = 20) {
   const currentUser = await prisma.user.findUnique({
@@ -71,10 +24,7 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
 
   const candidates = await prisma.user.findMany({
     where: {
-      id: {
-        notIn: excludedIds,
-        ...(cursor ? { gt: cursor } : {}),
-      },
+      id: { notIn: excludedIds },
       roleSchemaId: { in: eligibleRoleIds },
     },
     include: {
@@ -111,11 +61,12 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
       if (strategy === "NONE") continue;
 
       comparableWeight += weight;
-      weightedScore += match(strategy, requiredAnswer, providerRow.value) * weight;
+      weightedScore += applyMatchStrategy(strategy, requiredAnswer, providerRow.value) * weight;
     }
 
     const score = comparableWeight === 0 ? null : weightedScore / comparableWeight;
     const coverage = applicableWeight === 0 ? 0 : comparableWeight / applicableWeight;
+    const matchTier: "SCORED" | "BASE" = score === null ? "BASE" : "SCORED";
     return {
       candidate: {
         id: candidate.id,
@@ -126,17 +77,63 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
       },
       score,
       coverage,
-      matchTier: score === null ? "BASE" : "SCORED",
+      matchTier,
     };
   });
 
-  ranked.sort((a, b) => {
-    if (a.matchTier !== b.matchTier) return a.matchTier === "SCORED" ? -1 : 1;
-    if (a.score !== null && b.score !== null && a.score !== b.score) return b.score - a.score;
-    return a.candidate.id.localeCompare(b.candidate.id);
-  });
+  ranked.sort(compareRanked);
 
-  const page = ranked.slice(0, limit);
-  const nextCursor = page.length === limit && candidates.length > limit ? page[page.length - 1].candidate.id : null;
+  const cursorData = cursor ? decodeCursor(cursor) : null;
+  if (cursor && !cursorData) throw new AppError(400, "Invalid feed cursor");
+
+  let startIndex = 0;
+  if (cursorData) {
+    const cursorItem = {
+      candidate: { id: cursorData.id },
+      score: cursorData.score,
+      matchTier: cursorData.matchTier,
+    };
+    const exactIndex = ranked.findIndex((item) => item.candidate.id === cursorData.id);
+    startIndex = exactIndex >= 0 ? exactIndex + 1 : ranked.findIndex((item) => compareRanked(item, cursorItem) > 0);
+    if (startIndex < 0) startIndex = ranked.length;
+  }
+
+  const remaining = ranked.slice(startIndex);
+  const page = remaining.slice(0, limit);
+  const nextCursor = page.length === limit && startIndex + page.length < ranked.length
+    ? encodeCursor(page[page.length - 1])
+    : null;
   return { items: page, nextCursor };
+}
+
+interface FeedCursor {
+  matchTier: "SCORED" | "BASE";
+  score: number | null;
+  id: string;
+}
+
+function encodeCursor(item: { candidate: { id: string }; score: number | null; matchTier: "SCORED" | "BASE" }) {
+  const cursor: FeedCursor = { matchTier: item.matchTier, score: item.score, id: item.candidate.id };
+  return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+}
+
+function decodeCursor(cursor: string): FeedCursor | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as FeedCursor;
+    if (!parsed.id || (parsed.matchTier !== "SCORED" && parsed.matchTier !== "BASE") || (parsed.score !== null && typeof parsed.score !== "number")) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function compareRanked(
+  a: { candidate: { id: string }; score: number | null; matchTier: "SCORED" | "BASE" },
+  b: { candidate: { id: string }; score: number | null; matchTier: "SCORED" | "BASE" },
+) {
+  if (a.matchTier !== b.matchTier) return a.matchTier === "SCORED" ? -1 : 1;
+  if (a.score !== null && b.score !== null && a.score !== b.score) return b.score - a.score;
+  if (a.score !== null && b.score === null) return -1;
+  if (a.score === null && b.score !== null) return 1;
+  return a.candidate.id.localeCompare(b.candidate.id);
 }

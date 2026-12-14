@@ -17,36 +17,42 @@ export async function getMe(userId: string) {
     },
   });
   if (!user) throw new AppError(404, "User not found");
-  return user;
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    profilePhotoUrl: user.profilePhotoUrl,
+    profileData: user.profileData,
+    roleSchema: user.roleSchema,
+    moduleAnswers: user.moduleAnswers,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
 }
 
 export async function updateMe(userId: string, data: { name?: string; profileData?: object }) {
-  return prisma.user.update({
+  await prisma.user.update({
     where: { id: userId },
     data: {
       ...(data.name !== undefined && { name: data.name }),
       ...(data.profileData !== undefined && { profileData: data.profileData as Prisma.InputJsonValue }),
     },
-    include: { roleSchema: true },
   });
+  return getMe(userId);
 }
 
 export async function assignRole(userId: string, roleSchemaId: string) {
   const role = await prisma.roleSchema.findUnique({ where: { id: roleSchemaId, isActive: true } });
   if (!role) throw new AppError(404, "Active role not found");
 
-  return prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
     await tx.userModuleAnswer.deleteMany({ where: { userId } });
-    return tx.user.update({
+    await tx.user.update({
       where: { id: userId },
       data: { roleSchemaId, profileData: {} },
-      include: {
-        roleSchema: {
-          include: { roleModules: { include: { module: true } } },
-        },
-      },
     });
   });
+  return getMe(userId);
 }
 
 export async function fillModules(userId: string, answers: { module_id: string; data: unknown }[]) {
@@ -127,4 +133,14 @@ export async function getPublicProfile(targetId: string) {
   });
   if (!user) throw new AppError(404, "User not found");
   return user;
+}
+
+export async function updateProfilePhoto(userId: string, profilePhotoUrl: string) {
+  await prisma.user.update({ where: { id: userId }, data: { profilePhotoUrl } });
+  return getMe(userId);
+}
+
+export async function deleteProfilePhoto(userId: string) {
+  await prisma.user.update({ where: { id: userId }, data: { profilePhotoUrl: null } });
+  return getMe(userId);
 }
