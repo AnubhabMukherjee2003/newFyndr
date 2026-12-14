@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import * as authService from "./auth.service";
 
@@ -41,8 +41,11 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 
 export async function refresh(req: Request, res: Response, next: NextFunction) {
   try {
-    // Read from cookies (via cookie-parser) or fallback to request body
-    const token = req.cookies?.refreshToken || req.body.refreshToken;
+    // Prefer an explicit refresh token body over a valid refresh cookie, matching refresh API contract.
+    const token = typeof req.body?.refreshToken === "string" && req.body.refreshToken.trim()
+      ? req.body.refreshToken
+      : req.cookies?.refreshToken;
+      
     if (!token) {
       res.status(400).json({ error: "Refresh token is required" });
       return;

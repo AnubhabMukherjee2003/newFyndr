@@ -86,6 +86,7 @@ export async function saveModuleAnswers(userId: string, answers: { roleModuleId:
   if (!user?.roleSchemaId) throw new AppError(400, "No role assigned yet");
 
   const ids = [...new Set(answers.map((answer) => answer.roleModuleId))];
+  if (ids.length !== answers.length) throw new AppError(400, "Duplicate roleModuleId entries are not allowed");
   const roleModules = await prisma.roleModule.findMany({
     where: { id: { in: ids }, roleSchemaId: user.roleSchemaId },
     include: { module: true },

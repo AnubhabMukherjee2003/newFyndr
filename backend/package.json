@@ -9,7 +9,6 @@
     "start": "node dist/server.js",
     "migrate": "prisma migrate dev",
     "generate": "prisma generate",
-    "seed:dev": "ts-node scripts/seed-dev.ts",
     "seed:admin": "ts-node scripts/seed-admin.ts",
     "postinstall": "prisma generate",
     "deploy:migration": "prisma migrate deploy"

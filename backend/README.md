@@ -19,7 +19,7 @@ Implemented changes:
 - Added normalized onboarding and answer APIs.
 - Refactored feed matching to use role assignments and canonical module identities.
 - Added cursor/limit feed parameters and allow-listed public candidate profiles.
-- Added a repeatable development seed.
+- Added repeatable development seed.
 - Added an initial normalized Prisma migration.
 
 ## Database architecture
@@ -160,8 +160,8 @@ JWT_ACCESS_EXPIRES_IN="15m"
 JWT_REFRESH_EXPIRES_IN="7d"
 PORT=4000
 CORS_ORIGIN="http://localhost:5173,http://localhost:5174"
-DEV_SEED_PASSWORD="replace-with-a-development-password"
-SEED_ADMIN_PASSWORD="replace-with-a-development-password"
+SEED_ADMIN_USERNAME="test-admin@finder.local"
+SEED_ADMIN_PASSWORD="replace-with-a-strong-admin-password"
 ```
 
 Generate Prisma Client and build:
@@ -189,25 +189,20 @@ Start development mode:
 npm run dev
 ```
 
-## Development seed
+## Admin bootstrap
 
-```bash
-npm run seed:dev
+On every server start, `scripts/seed-admin.ts` checks for `SEED_ADMIN_USERNAME` and creates or updates the corresponding account as `ADMIN` when needed.
+
+Configure both values before deployment:
+
+```env
+SEED_ADMIN_USERNAME="test-admin@finder.local"
+SEED_ADMIN_PASSWORD="replace-with-a-strong-admin-password"
 ```
 
-The seed creates:
+If both variables are absent, startup continues without bootstrapping an admin. If only one is configured, startup fails so credentials cannot be partially initialized.
 
-- Admin account
-- Founder and Employee roles
-- Founder-to-Employee role assignment
-- Skills and experience modules
-- REQUIRE rows for Founder
-- Reusable PROVIDE rows for Employee
-- Demo Founder and Employee users
-
-The development accounts and password are created by `scripts/seed-dev.ts` using `DEV_SEED_PASSWORD`. Rotate or remove seeded credentials before using shared or deployed environments.
-
-For an admin-only account:
+Optional manual bootstrap:
 
 ```bash
 npm run seed:admin
