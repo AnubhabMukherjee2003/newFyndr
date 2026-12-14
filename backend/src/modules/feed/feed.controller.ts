@@ -1,9 +1,10 @@
-import { Request, Response, NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 import * as feedService from "./feed.service";
 
 export async function getFeed(req: Request, res: Response, next: NextFunction) {
   try {
-    const feed = await feedService.getFeed(req.user!.userId);
-    res.json(feed);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 20) || 20));
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
+    res.json(await feedService.getFeed(req.user!.userId, cursor, limit));
   } catch (e) { next(e); }
 }

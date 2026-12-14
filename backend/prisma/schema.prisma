@@ -7,53 +7,157 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
-  id           String      @id @default(cuid())
-  name         String
-  email        String      @unique
-  passwordHash String
-  role         UserRole    @default(USER)
-  roleSchemaId String?
-  roleSchema   RoleSchema? @relation(fields: [roleSchemaId], references: [id])
-  profileData  Json        @default("{}")
-  moduleData   Json        @default("[]")
-  createdAt    DateTime    @default(now())
-
-  sentInteractions     Interaction[] @relation("Sender")
-  receivedInteractions Interaction[] @relation("Receiver")
-}
-
 enum UserRole {
   USER
   ADMIN
 }
 
-model RoleSchema {
-  id              String   @id @default(cuid())
-  roleName        String
-  assignedRoles   String[]
-  profileTemplate Json     @default("{}")
-  requireModules  Json     @default("[]")
-  provideModules  Json     @default("[]")
-  createdAt       DateTime @default(now())
-  users           User[]
+enum ModuleDirection {
+  REQUIRE
+  PROVIDE
 }
 
-model Interaction {
-  id         String          @id @default(cuid())
-  senderId   String
-  receiverId String
-  type       InteractionType
-  createdAt  DateTime        @default(now())
+enum ModuleValueType {
+  STRING
+  STRING_ARRAY
+  NUMBER
+  BOOLEAN
+  NUMBER_RANGE
+}
 
-  sender   User @relation("Sender",   fields: [senderId],   references: [id])
-  receiver User @relation("Receiver", fields: [receiverId], references: [id])
+enum ModuleInputType {
+  TEXT
+  TEXTAREA
+  SINGLE_SELECT
+  MULTI_SELECT
+  NUMBER
+  RANGE
+  BOOLEAN
+}
 
-  @@unique([senderId, receiverId])
+enum MatchStrategy {
+  NONE
+  EXACT_MATCH
+  SET_OVERLAP
+  BOOLEAN_EQUAL
+  NUMERIC_MIN
+  RANGE_OVERLAP
 }
 
 enum InteractionType {
   LIKE
   PASS
   MATCH
+}
+
+model User {
+  id                   String             @id @default(cuid())
+  name                 String
+  email                String             @unique
+  passwordHash         String
+  role                 UserRole           @default(USER)
+  profilePhotoUrl      String?
+  roleSchemaId         String?
+  roleSchema           RoleSchema?        @relation(fields: [roleSchemaId], references: [id], onDelete: SetNull)
+  profileData          Json               @default("{}")
+  moduleAnswers        UserModuleAnswer[]
+  sentInteractions     Interaction[]      @relation("InteractionSender")
+  receivedInteractions Interaction[]      @relation("InteractionReceiver")
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+}
+
+model RoleSchema {
+  id                  String           @id @default(cuid())
+  roleName            String           @unique
+  description         String?
+  isActive            Boolean          @default(true)
+  profileTemplate     Json             @default("{}")
+  assignedRoleLinks   RoleAssignment[] @relation("AssignedRoleSource")
+  assignedByRoleLinks RoleAssignment[] @relation("AssignedRoleTarget")
+  roleModules         RoleModule[]     @relation("RoleModuleOwner")
+  targetedRequirements RoleModule[]    @relation("RequirementTargetRole")
+  users               User[]
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+}
+
+model RoleAssignment {
+  id           String     @id @default(cuid())
+  sourceRoleId String
+  sourceRole   RoleSchema @relation("AssignedRoleSource", fields: [sourceRoleId], references: [id], onDelete: Cascade)
+  targetRoleId String
+  targetRole   RoleSchema @relation("AssignedRoleTarget", fields: [targetRoleId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([sourceRoleId, targetRoleId])
+  @@index([targetRoleId])
+}
+
+model Module {
+  id                   String          @id @default(cuid())
+  key                  String          @unique
+  name                 String
+  description          String?
+  providerQuestion     String
+  inputType            ModuleInputType
+  valueType            ModuleValueType
+  options              Json?
+  defaultMatchStrategy MatchStrategy
+  version              Int             @default(1)
+  isActive             Boolean         @default(true)
+  roleModules          RoleModule[]
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+}
+
+model RoleModule {
+  id                  String            @id @default(cuid())
+  roleSchemaId        String
+  roleSchema          RoleSchema        @relation("RoleModuleOwner", fields: [roleSchemaId], references: [id], onDelete: Cascade)
+  moduleId            String
+  module              Module            @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  direction           ModuleDirection
+  requirementQuestion String?
+  targetRoleId        String?
+  targetRole          RoleSchema?       @relation("RequirementTargetRole", fields: [targetRoleId], references: [id], onDelete: Restrict)
+  matchStrategy       MatchStrategy?
+  weight              Float?
+  moduleVersion       Int               @default(1)
+  providerKey         String?           @unique
+  answers             UserModuleAnswer[]
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@unique([roleSchemaId, moduleId, direction, targetRoleId])
+  @@index([moduleId])
+  @@index([targetRoleId])
+}
+
+model UserModuleAnswer {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleModuleId String
+  roleModule   RoleModule @relation(fields: [roleModuleId], references: [id], onDelete: Restrict)
+  value        Json
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([userId, roleModuleId])
+  @@index([roleModuleId])
+}
+
+model Interaction {
+  id         String          @id @default(cuid())
+  senderId   String
+  sender     User            @relation("InteractionSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User            @relation("InteractionReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  type       InteractionType
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, type])
 }

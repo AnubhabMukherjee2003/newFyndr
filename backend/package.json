@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "Finder normalized matching backend",
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn src/app.ts",
@@ -9,7 +9,10 @@
     "start": "node dist/app.js",
     "migrate": "prisma migrate dev",
     "generate": "prisma generate",
-    "postinstall": "prisma generate"
+    "seed:dev": "ts-node src/seed-dev.ts",
+    "seed:admin": "ts-node src/seed-admin.ts",
+    "postinstall": "prisma generate",
+    "deploy:migration": "prisma migrate deploy"
   },
   "keywords": [],
   "author": "",
