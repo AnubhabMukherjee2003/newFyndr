@@ -36,7 +36,9 @@ app.use("/api/modules",      moduleRoutes);
 app.use("/api/admin/modules", adminModuleRoutes);
 app.use("/api/feed",         feedRoutes);
 app.use("/api/interactions", interactionsRoutes);
-app.use("api/health", (req, res) => res.json({ status: "ok" }));
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
 app.use(errorHandler);
 
 export { app };
