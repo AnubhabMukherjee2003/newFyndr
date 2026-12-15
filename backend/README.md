@@ -1,227 +1,923 @@
-# Finder Backend
+# Fynder Backend — Technical Overview & Developer Guide
 
-Express, TypeScript, Prisma, and PostgreSQL backend for the Finder dynamic-role matching platform.
+**Stack:** Node.js · Express · TypeScript · Prisma · PostgreSQL  
+**Purpose:** Dynamic role-based discovery and matching platform  
+**API Base Path:** `/api`
 
-## What changed
+---
 
-The backend has been migrated from role/module JSON fields to a normalized relational model.
+# 1. Dynamic Role Matching Plan
 
-The legacy fields `RoleSchema.assignedRoles`, `RoleSchema.requireModules`, `RoleSchema.provideModules`, and `User.moduleData` are no longer part of the Prisma schema or backend services.
+## 1.1 What is Finder?
 
-Implemented changes:
+Finder is a dynamic role-based matching platform.
 
-- Added reusable `Module` catalogue records.
-- Replaced role eligibility JSON with `RoleAssignment` relations.
-- Replaced role module JSON arrays with `RoleModule` rows in `REQUIRE` or `PROVIDE` direction.
-- Added normalized `UserModuleAnswer` records.
-- Added module contract validation for input type, value type, options, and matching strategy.
-- Added transactional REQUIRE/PROVIDE requirement creation.
-- Added normalized onboarding and answer APIs.
-- Refactored feed matching to use role assignments and canonical module identities.
-- Added cursor/limit feed parameters and allow-listed public candidate profiles.
-- Added repeatable development seed.
-- Added an initial normalized Prisma migration.
+The platform allows users to create profiles based on a selected role, provide information about themselves, define what they are looking for, and discover other users whose profiles match their requirements.
 
-## Database architecture
+Unlike a traditional application where roles and their fields are hardcoded, Finder uses a **dynamic role and module system**.
 
-### Core models
+Examples of roles might include Founder, Employee, Investor, or other personas. These are examples of data configured by an administrator, not fixed backend entities.
 
-- `User`: authentication identity, platform role, Finder persona, ordinary profile data, module answers, and interactions.
-- `RoleSchema`: Finder persona such as Founder or Employee.
-- `RoleAssignment`: source role to eligible target role many-to-many relation.
-- `Module`: reusable canonical module definition and answer contract.
-- `RoleModule`: role/module configuration with `REQUIRE` or `PROVIDE` direction.
-- `UserModuleAnswer`: one current JSON answer for a user and role-module row.
-- `Interaction`: directed LIKE, PASS, or MATCH interaction.
+The backend must support new roles and their requirements without requiring changes to the database schema or application code for every new role.
 
-### Important cardinality
+## 1.2 The three main concepts
 
-- A role can assign one or more eligible target roles through `RoleAssignment`.
-- A source role can have separate REQUIRE rows for the same module across target roles.
-- Multiple source roles reuse one target-role PROVIDE row for the same module.
-- `providerKey` is `targetRoleId:moduleId` for PROVIDE rows.
-- A user's answer attaches to a specific `RoleModule`, not only to a module ID.
-- REQUIRE and PROVIDE answer direction is validated against the user's selected role.
+The matching system is built around three concepts:
+
+### A. Role Schema
+
+A Role Schema represents a type of user or persona on the platform.
+
+Examples:
+- Founder
+- Employee
+- Investor
+
+A role schema defines how a user participates in the matching system.
+
+Roles are created and managed dynamically by administrators.
+
+### B. Module
+
+A Module is a reusable definition of a piece of information.
+
+Examples:
+- Skills
+- Industry
+- Experience
+- Location
+- Funding range
+
+A module defines:
+- Its unique key and display name.
+- The question presented to the user.
+- The expected input type.
+- The expected value type.
+- Available options, where applicable.
+- The matching strategy used when comparing answers.
+
+A module is reusable across multiple role schemas.
+
+For example, the same Skills module can be used by different roles without creating separate copies of its underlying definition.
+
+### C. Role Module
+
+A Role Module connects a Role Schema to a Module.
+
+It defines how that module is used by a particular role.
+
+There are two directions:
+
+- `REQUIRE`: Information a role expects from an eligible target role.
+- `PROVIDE`: Information a role supplies about itself.
+
+For example, one role may require information about skills from another role, while that target role provides its skills through a corresponding PROVIDE configuration.
+
+The question and configuration belong to the Role Module relationship, not exclusively to the reusable Module definition.
+
+## 1.3 Dynamic matching example
+
+Consider two dynamically configured roles:
+
+- Role A
+- Role B
+
+Role A is configured to discover Role B.
+
+The administrator configures:
+- A Role Assignment connecting Role A to Role B.
+- A REQUIRE Role Module for Role A, referencing a module such as Skills and targeting Role B.
+- A PROVIDE Role Module for Role B, referencing the same canonical Skills module.
+
+The users then interact with the platform:
+
+1. A user registers and selects Role A.
+2. The user answers the onboarding questions associated with Role A.
+3. Their answers are stored against the relevant REQUIRE Role Module records.
+4. Another user registers and selects Role B.
+5. That user answers the questions associated with Role B's PROVIDE Role Modules.
+6. When the Role A user requests the feed, the backend finds eligible Role B users.
+7. The backend compares the answers for corresponding canonical modules.
+8. Matching candidates receive a score and coverage value.
+9. The feed returns eligible candidates in the appropriate order.
+
+The backend does not need to know what Role A or Role B represents. It operates on role IDs, module IDs, Role Module records, answers, and matching strategies.
+
+## 1.4 Important matching rules
+
+- A role can be connected to multiple eligible target roles.
+- A source role can have separate REQUIRE configurations for the same module across different target roles.
+- Multiple source roles can reuse one target-role PROVIDE configuration for the same module.
+- REQUIRE and PROVIDE configurations are separate Role Module records.
+- A user's answer belongs to a specific Role Module, not just to a Module.
+- Answers must be compatible with the direction and the user's selected role.
+- Matching compares answers for the same canonical Module.
+- Only comparable, answered requirements contribute to the weighted score.
+
+This design makes role creation and matching data-driven rather than hardcoded.
+
+---
+
+# 2. Backend Architecture
+
+## 2.1 Technology stack
+
+| Component | Technology | Responsibility |
+|---|---|---|
+| Runtime | Node.js 20+ | Backend runtime |
+| Language | TypeScript | Application implementation |
+| HTTP framework | Express | Routing and middleware |
+| ORM | Prisma | Database access and schema management |
+| Database | PostgreSQL | Persistent relational data |
+| Authentication | JWT | Access and refresh token authentication |
+
+## 2.2 Database structure
+
+The backend uses a normalized relational database model.
+
+The earlier implementation relied on JSON fields for role assignments, module requirements, module provisions, and user module data. Those fields have been removed from the current Prisma schema and replaced with relational records.
+
+### Core database models
+
+#### 1. User
+
+Represents an account on the platform.
+
+Responsibilities:
+- Stores authentication identity.
+- Stores platform authorization role.
+- Stores the user's selected Finder role/persona.
+- Stores ordinary profile information.
+- Connects users to their module answers and interactions.
+
+Important distinction:
+
+- `User.role` represents platform access: `USER` or `ADMIN`.
+- The user's selected Finder persona is represented through the role-schema relationship.
+
+#### 2. RoleSchema
+
+Represents a dynamically configured Finder role.
+
+Responsibilities:
+- Defines a role/persona.
+- Connects to eligible target roles.
+- Connects to REQUIRE and PROVIDE Role Module configurations.
+- Provides the structure used to generate onboarding questions.
+
+Role schemas are administrator-managed data, not hardcoded TypeScript enums.
+
+#### 3. RoleAssignment
+
+Represents the relationship between a source role and an eligible target role.
+
+It implements the many-to-many role eligibility relationship.
+
+Example:
+
+`Source Role → Target Role`
+
+This relationship determines which role types can appear as candidates in the source role's feed.
+
+It replaces the previous `RoleSchema.assignedRoles` JSON field.
+
+#### 4. Module
+
+Represents a reusable canonical module definition.
+
+Responsibilities:
+- Stores the module key and name.
+- Defines the question and input contract.
+- Defines the expected answer value type.
+- Stores options for select-based inputs.
+- Defines the matching strategy.
+
+A Module is reusable across different role schemas.
+
+#### 5. RoleModule
+
+Connects a Role Schema to a Module and defines how that module is used.
+
+It contains:
+- The associated role.
+- The associated canonical module.
+- Direction: `REQUIRE` or `PROVIDE`.
+- Role-specific question/configuration.
+- Matching-related configuration and relationships.
+
+Important cardinality rules:
+
+- A source role can have separate REQUIRE rows for the same module across different target roles.
+- Multiple source roles can reuse one target-role PROVIDE row for the same module.
+- The `providerKey` for PROVIDE rows follows the format `targetRoleId:moduleId`.
+
+RoleModule replaces the previous role-level JSON module arrays.
+
+#### 6. UserModuleAnswer
+
+Stores a user's current answer for a specific Role Module.
+
+Responsibilities:
+- Associates an answer with a user.
+- Associates the answer with a specific Role Module.
+- Stores the answer as JSON.
+
+An answer is attached to a Role Module rather than only to a Module.
+
+This is important because the same canonical module can be configured differently across roles and directions.
+
+The backend validates that the answer belongs to a compatible role and direction.
+
+#### 7. Interaction
+
+Stores directed interactions between users.
+
+Supported interaction types:
+- `LIKE`
+- `PASS`
+- `MATCH`
+
+Interactions are used to prevent already-interacted users from repeatedly appearing in the feed and to support match-related functionality.
+
+### Database relationship overview
+
+```text
+User
+ ├── selected Finder Role
+ ├── UserModuleAnswer
+ │    └── RoleModule
+ │         ├── RoleSchema
+ │         └── Module
+ │
+ └── Interaction
+      ├── source User
+      └── target User
+
+
+RoleSchema
+ ├── RoleAssignment
+ │    ├── source Role
+ │    └── target Role
+ │
+ └── RoleModule
+      ├── Module
+      └── direction
+           ├── REQUIRE
+           └── PROVIDE
+```
+
+The diagram is conceptual. The actual Prisma schema defines the concrete relation names, foreign keys, uniqueness constraints, and deletion behaviour.
 
 ### Enums
 
-- User role: `USER`, `ADMIN`
-- Module direction: `REQUIRE`, `PROVIDE`
-- Input type: `TEXT`, `TEXTAREA`, `SINGLE_SELECT`, `MULTI_SELECT`, `NUMBER`, `RANGE`, `BOOLEAN`
-- Value type: `STRING`, `STRING_ARRAY`, `NUMBER`, `BOOLEAN`, `NUMBER_RANGE`
-- Match strategy: `NONE`, `EXACT_MATCH`, `SET_OVERLAP`, `BOOLEAN_EQUAL`, `NUMERIC_MIN`, `RANGE_OVERLAP`
-- Interaction: `LIKE`, `PASS`, `MATCH`
+**Platform user role**
 
-## API architecture
+- `USER`
+- `ADMIN`
 
-All routes are mounted below `/api`.
+**Role Module direction**
 
-### Authentication
+- `REQUIRE`
+- `PROVIDE`
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `POST /api/auth/refresh`
+**Module input type**
 
-Protected routes require `Authorization: Bearer <access-token>`.
+- `TEXT`
+- `TEXTAREA`
+- `SINGLE_SELECT`
+- `MULTI_SELECT`
+- `NUMBER`
+- `RANGE`
+- `BOOLEAN`
 
-### Users
+**Module value type**
 
-- `GET /api/users/me`
-- `PATCH /api/users/me`
-- `POST /api/users/me/role`
-- `POST /api/users/me/modules` — legacy compatibility batch answer endpoint
-- `DELETE /api/users/me/modules/:id` — legacy compatibility answer removal
-- `PUT /api/users/me/module-answers` — normalized batch create/update
-- `DELETE /api/users/me/module-answers/:roleModuleId`
-- `GET /api/users/:id/public-profile` — allow-listed profile DTO
+- `STRING`
+- `STRING_ARRAY`
+- `NUMBER`
+- `BOOLEAN`
+- `NUMBER_RANGE`
 
-### Roles
+**Matching strategy**
 
-- `GET /api/roles`
-- `GET /api/roles/:id/onboarding-schema`
-- `POST /api/admin/roles`
-- `GET /api/admin/roles`
-- `GET /api/admin/roles/:id`
-- `PATCH /api/admin/roles/:id`
-- `DELETE /api/admin/roles/:id`
-- `PUT /api/admin/roles/:id/assigned-roles`
-- `POST /api/admin/roles/:id/requirements`
-- `PATCH /api/admin/role-modules/:roleModuleId`
-- `DELETE /api/admin/role-modules/:roleModuleId`
-- `GET /api/admin/roles/:id/propagation-preview`
+- `NONE`
+- `EXACT_MATCH`
+- `SET_OVERLAP`
+- `BOOLEAN_EQUAL`
+- `NUMERIC_MIN`
+- `RANGE_OVERLAP`
 
-Role mutations require `ADMIN`.
+**Interaction type**
 
-### Modules
+- `LIKE`
+- `PASS`
+- `MATCH`
 
-- `GET /api/modules`
-- `POST /api/admin/modules`
-- `GET /api/admin/modules`
-- `GET /api/admin/modules/:id`
-- `PATCH /api/admin/modules/:id`
-- `DELETE /api/admin/modules/:id`
+## 2.3 Backend architecture and request flow
+
+The backend follows a layered Express application structure.
+
+The general request flow is:
+
+```text
+Client
+  |
+  v
+Express Application
+  |
+  v
+API Routes
+  |
+  v
+Authentication / Authorization Middleware
+  |
+  v
+Controllers
+  |
+  v
+Services
+  |
+  v
+Prisma Client
+  |
+  v
+PostgreSQL
+```
+
+### Routes
+
+Routes define the HTTP endpoints and connect them to the appropriate controller functions.
+
+They organize APIs by feature, such as authentication, users, roles, modules, feed, and interactions.
+
+### Middleware
+
+Middleware handles shared request processing.
+
+Important responsibilities include:
+- Authentication using JWT access tokens.
+- Protecting routes that require a logged-in user.
+- Restricting administrator operations to users with platform role `ADMIN`.
+- Request validation and other shared processing where implemented.
+
+### Controllers
+
+Controllers handle the HTTP layer.
+
+They:
+- Read request parameters, query strings, and bodies.
+- Obtain the authenticated user context.
+- Call the relevant service.
+- Return the appropriate HTTP response.
+
+Business logic should remain in services rather than being duplicated across route handlers.
+
+### Services
+
+Services contain the backend business logic.
+
+Examples:
+- Authentication and account operations.
+- Dynamic role creation and updates.
+- Module contract validation.
+- REQUIRE/PROVIDE configuration management.
+- Onboarding schema generation.
+- User answer validation and persistence.
+- Feed candidate selection and matching.
+- Interaction processing.
+
+### Prisma
+
+Prisma provides the application-to-database interface.
+
+Services use Prisma to:
+- Read and write normalized records.
+- Resolve relational data.
+- Enforce application-level relationship rules.
+- Execute database transactions.
+
+Operations that create related REQUIRE/PROVIDE configurations use transactional handling so the related changes are committed together.
+
+### Database migrations and seed
+
+Prisma migrations track database schema changes.
+
+The development seed provides repeatable development data.
+
+The admin bootstrap script checks configured environment variables and creates or updates the configured administrator account during server startup.
+
+---
+
+# 3. Features and APIs
+
+All API routes are mounted below:
+
+`/api`
+
+Protected endpoints require:
+
+`Authorization: Bearer <access-token>`
+
+Administrator-only endpoints require an authenticated account with platform role `ADMIN`.
+
+The endpoint descriptions below explain the documented API behaviour. Exact request and response contracts should be checked in the corresponding route, controller, service, and validation implementation.
+
+## 3.1 Authentication
+
+Authentication handles account registration, login, and session refresh.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/auth/register` | Register a new user account. |
+| POST | `/api/auth/login` | Authenticate a user and issue authentication tokens. |
+| POST | `/api/auth/refresh` | Refresh the authentication session using the refresh mechanism. |
+
+**Behind the scenes:**
+
+- Registration creates the user's authentication identity.
+- Login validates the supplied credentials and issues JWT authentication tokens.
+- Protected API requests use the access token.
+- Refresh allows the client to obtain a renewed access session through the configured refresh mechanism.
+
+## 3.2 Users and profiles
+
+User APIs manage the authenticated user's profile, role selection, and answers.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/users/me` | Get the current authenticated user's profile. |
+| PATCH | `/api/users/me` | Update ordinary profile information. |
+| POST | `/api/users/me/role` | Assign a Finder role to the current user. |
+| POST | `/api/users/me/modules` | Legacy compatibility batch answer endpoint. |
+| DELETE | `/api/users/me/modules/:id` | Legacy compatibility answer removal endpoint. |
+| PUT | `/api/users/me/module-answers` | Create or update normalized module answers in a batch. |
+| DELETE | `/api/users/me/module-answers/:roleModuleId` | Delete the answer associated with a Role Module. |
+| GET | `/api/users/:id/public-profile` | Return an allow-listed public profile for another user. |
+
+**Behind the scenes:**
+
+- The current-user endpoints derive the user identity from the authenticated request rather than trusting a client-supplied user ID.
+- Role assignment associates the user with a selected Role Schema.
+- The onboarding and answer APIs work with Role Module records.
+- Normalized answers are validated against the user's selected role and the applicable REQUIRE/PROVIDE direction.
+- Public profile responses use an allow-listed DTO so private fields such as email and module answers are not exposed.
+
+**Important:** The `/modules` user endpoints are legacy compatibility APIs. The normalized answer APIs are the preferred implementation for new client integrations.
+
+## 3.3 Public role APIs
+
+These endpoints expose role information needed by clients.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/roles` | List available role schemas. |
+| GET | `/api/roles/:id/onboarding-schema` | Retrieve the onboarding schema for a selected role. |
+
+**Behind the scenes:**
+
+- The role list provides dynamically configured roles.
+- The onboarding-schema endpoint resolves the selected role's configured Role Modules.
+- The response provides the information needed by the client to render role-specific onboarding questions.
+- The onboarding structure is generated from database configuration rather than a hardcoded list of personas.
+
+## 3.4 Administrator role-schema management
+
+These APIs allow administrators to create and manage dynamic roles and their relationships.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/admin/roles` | Create a Role Schema. |
+| GET | `/api/admin/roles` | List Role Schemas. |
+| GET | `/api/admin/roles/:id` | Retrieve a Role Schema by ID. |
+| PATCH | `/api/admin/roles/:id` | Update a Role Schema. |
+| DELETE | `/api/admin/roles/:id` | Delete a Role Schema. |
+| PUT | `/api/admin/roles/:id/assigned-roles` | Configure eligible target roles. |
+| POST | `/api/admin/roles/:id/requirements` | Create REQUIRE/PROVIDE requirement configuration. |
+| PATCH | `/api/admin/role-modules/:roleModuleId` | Update a Role Module configuration. |
+| DELETE | `/api/admin/role-modules/:roleModuleId` | Delete a Role Module configuration. |
+| GET | `/api/admin/roles/:id/propagation-preview` | Preview the effects of role-configuration propagation. |
+
+**Behind the scenes:**
+
+- Role creation stores a new Role Schema.
+- Role updates modify the corresponding role record.
+- Assigned-role updates maintain the normalized RoleAssignment relationships.
+- Requirement creation configures the appropriate Role Module relationships.
+- REQUIRE and PROVIDE rows are created using transactional logic.
+- Role Module updates and deletions operate on individual relational records.
+- The propagation-preview endpoint provides a preview of configuration propagation without assuming that the caller should directly modify related records.
+
+All role mutations require `ADMIN`.
+
+## 3.5 Module management
+
+Modules are reusable definitions used by role schemas.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/modules` | List public/active modules. |
+| POST | `/api/admin/modules` | Create a Module. |
+| GET | `/api/admin/modules` | List modules through the admin API. |
+| GET | `/api/admin/modules/:id` | Retrieve a Module by ID. |
+| PATCH | `/api/admin/modules/:id` | Update a Module. |
+| DELETE | `/api/admin/modules/:id` | Deactivate a Module. |
+
+**Behind the scenes:**
+
+- Module creation stores a reusable canonical definition.
+- Module updates modify the module's metadata and answer contract.
+- Module listing provides the catalogue used by role configuration and client interfaces.
+- The backend validates module contracts before accepting create/update operations.
+
+Validation checks include:
+- Compatibility between input type and value type.
+- Valid options for select-based inputs.
+- Whether the selected matching strategy supports the configured value type.
 
 Module mutations require `ADMIN`.
 
-Module create/update validation rejects incompatible input/value types, invalid select options, and match strategies unsupported by a value type.
+## 3.6 Feed and dynamic matching
 
-### Feed
+The feed is the core discovery feature.
 
-- `GET /api/feed?cursor=<id>&limit=<1-100>`
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/feed?cursor=<id>&limit=<1-100>` | Retrieve matching candidate users with pagination. |
 
-The feed:
+**Behind the scenes:**
 
-- Loads the current user's REQUIRE rows and answers.
-- Loads eligible candidates through `RoleAssignment` links.
-- Excludes the current user and already-interacted users.
-- Matches REQUIRE answers against candidate PROVIDE answers for the same module.
-- Returns weighted score, answer coverage, and `SCORED` or `BASE` tier.
-- Sorts scored candidates before base candidates, then by score and candidate ID.
-- Returns only allow-listed candidate fields, never email or private module answers.
+1. The backend identifies the authenticated user and their selected role.
+2. It loads that role's REQUIRE Role Modules and the user's corresponding answers.
+3. It loads eligible target roles through RoleAssignment relationships.
+4. It finds candidate users belonging to those eligible roles.
+5. It excludes the current user.
+6. It excludes users who have already interacted with the current user in the relevant feed logic.
+7. It compares the current user's REQUIRE answers with candidate users' PROVIDE answers.
+8. It matches answers using the same canonical Module identity.
+9. It calculates weighted scores and answer coverage.
+10. It sorts and returns candidates with cursor/limit pagination.
 
-### Interactions
+The response includes:
+- Candidate profile information.
+- Weighted matching score.
+- Answer coverage.
+- Matching tier: `SCORED` or `BASE`.
 
-- `POST /api/interactions/like/:targetId`
-- `POST /api/interactions/pass/:targetId`
-- `GET /api/interactions/matches`
+Only allow-listed public candidate fields are returned. Private information such as email and private module answers must not be exposed.
 
-## Matching behaviour
+## 3.7 Interactions
 
-- `EXACT_MATCH`: case-insensitive string equality or JSON exact equality.
-- `SET_OVERLAP`: Jaccard similarity for string arrays.
-- `BOOLEAN_EQUAL`: equality for boolean values.
-- `NUMERIC_MIN`: provided value is compared to required minimum.
-- `RANGE_OVERLAP`: overlap length divided by the required range length.
-- `NONE`: no score contribution.
+Interactions record actions between users.
 
-Weighted score is calculated only from comparable answered requirements. Coverage is the comparable weight divided by applicable positive-weight requirements.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/interactions/like/:targetId` | Like another user. |
+| POST | `/api/interactions/pass/:targetId` | Pass on another user. |
+| GET | `/api/interactions/matches` | Retrieve matches. |
 
-## Setup
+**Behind the scenes:**
 
-Requirements:
+- The authenticated user is the source of the interaction.
+- The target user is identified by the route parameter.
+- The interaction is stored as a directed relationship.
+- Interaction records are used by feed logic to exclude previously interacted users.
+- LIKE and reciprocal interaction handling support the match functionality.
+
+---
+
+# 4. Matching Logic
+
+## 4.1 How answers are compared
+
+The backend compares a source user's REQUIRE answer against a candidate user's PROVIDE answer.
+
+The comparison uses:
+- The canonical Module identity.
+- The relevant Role Module configuration.
+- The configured matching strategy.
+- The source and candidate answer values.
+
+The matching strategy determines how two values are compared.
+
+## 4.2 Supported matching strategies
+
+| Strategy | Behaviour |
+|---|---|
+| `NONE` | Does not contribute to the matching score. |
+| `EXACT_MATCH` | Case-insensitive string equality or JSON exact equality. |
+| `SET_OVERLAP` | Calculates Jaccard similarity for string arrays. |
+| `BOOLEAN_EQUAL` | Compares boolean values for equality. |
+| `NUMERIC_MIN` | Compares the provided numeric value against the required minimum. |
+| `RANGE_OVERLAP` | Calculates overlap length divided by the required range length. |
+
+## 4.3 Weighted score
+
+The feed calculates a weighted score using comparable answered requirements.
+
+Only requirements with comparable answers contribute to the score.
+
+A simplified conceptual representation is:
+
+`Weighted Score = Sum of (Requirement Weight × Match Score) / Sum of Comparable Requirement Weights`
+
+The exact implementation in the matching service is authoritative for normalization, edge cases, and response formatting.
+
+## 4.4 Answer coverage
+
+Coverage represents how much of the applicable requirement weight has comparable answers.
+
+Conceptually:
+
+`Coverage = Comparable Requirement Weight / Applicable Positive Requirement Weight`
+
+This helps distinguish a candidate with a strong score across a small number of answered requirements from one with a similarly strong score across more of the applicable requirements.
+
+## 4.5 Feed tiers and ordering
+
+The feed supports two tiers:
+
+- `SCORED`: Candidates with comparable answered requirements that contribute to matching.
+- `BASE`: Candidates without a comparable scored result.
+
+The feed sorts:
+1. Scored candidates before base candidates.
+2. Higher scores before lower scores.
+3. Candidate IDs as a deterministic tie-breaker.
+
+The API also supports cursor and limit parameters.
+
+---
+
+# 5. Environment Setup
+
+## 5.1 Requirements
 
 - Node.js 20+
 - PostgreSQL
+- npm
 
-Install dependencies:
+## 5.2 Install dependencies
 
 ```bash
 npm install
 ```
+
+## 5.3 Environment variables
 
 Create `backend/.env`:
 
 ```env
 DATABASE_URL="postgresql://..."
 DIRECT_URL="postgresql://..."
+
 JWT_ACCESS_SECRET="replace-with-a-long-random-secret"
 JWT_REFRESH_SECRET="replace-with-a-long-random-secret"
+
 JWT_ACCESS_EXPIRES_IN="15m"
 JWT_REFRESH_EXPIRES_IN="7d"
+
 PORT=4000
+
 CORS_ORIGIN="http://localhost:5173,http://localhost:5174"
+
 SEED_ADMIN_USERNAME="test-admin@finder.local"
 SEED_ADMIN_PASSWORD="replace-with-a-strong-admin-password"
 ```
 
-Generate Prisma Client and build:
+Use real environment-specific values. Do not commit secrets or production credentials to source control.
+
+## 5.4 Generate Prisma Client and build
 
 ```bash
 npm run generate
 npm run build
 ```
 
-Apply migration metadata:
+## 5.5 Apply migrations
 
 ```bash
 npm run deploy:migration
 ```
 
-For a disposable database during development, reset and recreate the schema from `prisma/schema.prisma`, but only after confirming `DATABASE_URL` points to dev:
+This applies the migration history configured by the project.
+
+For a disposable development database, the schema can instead be recreated from `prisma/schema.prisma`:
 
 ```bash
 npx prisma db push --force-reset
 ```
 
-Start development mode:
+**Warning:** `--force-reset` destroys existing database data. Confirm that `DATABASE_URL` points to the intended disposable development database before running it. Do not use this command against production or a shared database.
+
+## 5.6 Start development server
 
 ```bash
 npm run dev
 ```
 
-## Admin bootstrap
+---
 
-On every server start, `scripts/seed-admin.ts` checks for `SEED_ADMIN_USERNAME` and creates or updates the corresponding account as `ADMIN` when needed.
+# 6. Admin Bootstrap and Development Seed
 
-Configure both values before deployment:
+## 6.1 Admin bootstrap
+
+The backend includes `scripts/seed-admin.ts`.
+
+On server startup, it checks the configured administrator environment variables and creates or updates the corresponding account as `ADMIN` when needed.
+
+Required configuration:
 
 ```env
 SEED_ADMIN_USERNAME="test-admin@finder.local"
 SEED_ADMIN_PASSWORD="replace-with-a-strong-admin-password"
 ```
 
-If both variables are absent, startup continues without bootstrapping an admin. If only one is configured, startup fails so credentials cannot be partially initialized.
+Behaviour:
+- If both variables are configured, the admin bootstrap runs.
+- If both are absent, startup continues without bootstrapping an admin.
+- If only one is configured, startup fails to prevent partial credential initialization.
 
-Optional manual bootstrap:
+Manual execution:
 
 ```bash
 npm run seed:admin
 ```
 
-## Verification completed
+## 6.2 Development seed
+
+The project includes a repeatable development seed.
+
+Its purpose is to create the data needed for local development and testing.
+
+The seed should be used against the intended development database, not an environment containing production data.
+
+---
+
+# 7. Database Migration Notes
+
+The backend has moved from a JSON-oriented role/module model to a normalized relational model.
+
+The following legacy fields are no longer part of the current Prisma schema or backend services:
+
+- `RoleSchema.assignedRoles`
+- `RoleSchema.requireModules`
+- `RoleSchema.provideModules`
+- `User.moduleData`
+
+Their responsibilities are now handled by:
+
+| Legacy responsibility | Current model |
+|---|---|
+| Role eligibility | `RoleAssignment` |
+| Role requirements | `RoleModule` with `REQUIRE` direction |
+| Role provisions | `RoleModule` with `PROVIDE` direction |
+| User module answers | `UserModuleAnswer` |
+| Reusable module definitions | `Module` |
+
+The project includes an initial normalized Prisma migration.
+
+Before applying schema changes outside development:
+- Review the migration history.
+- Confirm the target database.
+- Back up existing data where necessary.
+- Understand how existing JSON data is migrated or retained.
+- Do not assume that a development schema reset is a production migration strategy.
+
+---
+
+# 8. Verification Status
+
+The following verification has been completed:
 
 - Prisma Client generation succeeds.
 - TypeScript backend build succeeds.
-- Dev database schema was recreated from the normalized Prisma schema.
-- Dev seed completes successfully.
-- Authentication, onboarding, public profile, answer submission, and feed smoke tests pass.
+- Development database schema was recreated from the normalized Prisma schema.
+- Development seed completes successfully.
+- Authentication smoke tests pass.
+- Onboarding smoke tests pass.
+- Public profile smoke tests pass.
+- Normalized answer submission smoke tests pass.
+- Feed smoke tests pass.
 - Public profile responses omit email and private module/answer fields.
 
-## Remaining production work
+These are the documented verification results. They should not be interpreted as proof that every possible API input, authorization case, concurrency condition, or matching edge case has been tested.
 
-- Add dedicated integration tests for all module matchers and API authorization cases.
-- Add test coverage for concurrent requirement creation and reciprocal likes.
-- Add block/report behavior if required by the product.
-- Add cursor stability and filtering tests for larger feeds.
-- Replace or supplement the legacy module answer endpoints with the normalized endpoints in clients.
-- Review and document migration history before applying schema changes outside dev.
+---
+
+# 9. Remaining Production Work
+
+The following items are identified as outstanding work:
+
+1. Add dedicated integration tests for every module matching strategy.
+2. Add API authorization tests covering administrator and ordinary-user access.
+3. Test concurrent REQUIRE/PROVIDE requirement creation.
+4. Test reciprocal LIKE operations and match creation under concurrent requests.
+5. Add cursor stability and filtering tests for larger feeds.
+6. Replace or supplement legacy module-answer endpoints in clients with the normalized endpoints.
+7. Review and document migration history before applying schema changes outside development.
+8. Add block/report functionality if required by the product.
+
+---
+
+# 10. Developer and AI Coding Assistant Guidelines
+
+This section describes the rules that should be followed when extending the backend.
+
+## 10.1 Understand the dynamic model first
+
+Do not assume that Finder roles such as Founder, Employee, or Investor are hardcoded backend entities.
+
+They are examples of dynamically configured Role Schemas.
+
+New functionality should work with arbitrary role IDs and module IDs.
+
+## 10.2 Keep Module and RoleModule responsibilities separate
+
+- `Module` defines the reusable canonical module and answer contract.
+- `RoleModule` defines how a role uses that module.
+- Role-specific questions and REQUIRE/PROVIDE configuration belong to RoleModule.
+- Do not create duplicate Module catalogue records simply because different roles ask different questions about the same information.
+
+## 10.3 Keep answers attached to RoleModule
+
+A `UserModuleAnswer` belongs to a specific Role Module.
+
+Do not redesign answer storage around only a Module ID. The Role Module determines the role-specific context and direction of the answer.
+
+## 10.4 Preserve relational integrity
+
+Use the normalized relations:
+- `RoleAssignment`
+- `Module`
+- `RoleModule`
+- `UserModuleAnswer`
+- `Interaction`
+
+Do not reintroduce the removed legacy JSON fields.
+
+When an operation creates or updates multiple related records, use a database transaction where required to prevent partial configuration.
+
+## 10.5 Validate module contracts
+
+Any new module input or update logic must preserve compatibility between:
+- Input type.
+- Value type.
+- Select options.
+- Matching strategy.
+
+Do not accept a matching strategy that cannot operate on the configured answer value type.
+
+## 10.6 Keep feed matching generic
+
+The feed must:
+- Resolve eligible candidates through RoleAssignment.
+- Compare REQUIRE and PROVIDE answers.
+- Use canonical Module identity.
+- Respect matching strategy and weights.
+- Exclude the current user and already-interacted users.
+- Return only allow-listed public profile data.
+- Preserve deterministic ordering and pagination behaviour.
+
+Do not add hardcoded persona-specific matching branches.
+
+## 10.7 Protect authentication and private data
+
+- Derive the current user from the authenticated request.
+- Do not trust client-supplied user IDs for current-user operations.
+- Restrict administrator mutations to `ADMIN`.
+- Do not expose email or private module answers through public profile or feed responses.
+- Keep JWT secrets and database credentials in environment variables.
+
+## 10.8 Check the existing implementation before changing behaviour
+
+Before implementing a new feature, inspect the relevant:
+- Prisma model and relations.
+- Route definition.
+- Middleware.
+- Controller.
+- Service.
+- Validation logic.
+- Existing tests.
+
+The actual code and Prisma schema are the source of truth for implementation details. This document describes the intended architecture and currently documented behaviour; if code and documentation disagree, verify the implementation and update this document accordingly.
+
+---
+
+# 11. Quick Backend Reference
+
+| Area | Main responsibility |
+|---|---|
+| Authentication | Registration, login, JWT access and refresh |
+| Users | Profile, selected role, onboarding answers |
+| Role Schemas | Dynamic Finder personas |
+| Role Assignments | Eligible source-to-target role relationships |
+| Modules | Reusable question and answer contracts |
+| Role Modules | Role-specific REQUIRE/PROVIDE configuration |
+| User Module Answers | User answers attached to Role Modules |
+| Feed | Candidate discovery, matching score, coverage, pagination |
+| Interactions | LIKE, PASS, MATCH |
+| Admin | Role and module configuration |
+| Prisma | Relational database access and migrations |
+| Seed/Admin Bootstrap | Development data and administrator initialization |
+
+**Core design principle:** Finder is a data-driven dynamic role-matching backend. Roles define who can discover whom, Modules define reusable information contracts, Role Modules define what each role requires or provides, User Module Answers store user responses, and the feed compares those responses to discover relevant candidates.

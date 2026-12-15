@@ -103,7 +103,7 @@ cleanup() {
   trap - EXIT INT TERM
   if [[ "$CLEANUP_STARTED" -eq 1 && -n "${DATABASE_URL:-}" ]]; then
     log "Cleanup: removing only QA-prefixed records"
-    if psql "${DIRECT_URL:-$DATABASE_URL}" -v ON_ERROR_STOP=1 -v test_admin_email="${SEED_ADMIN_USERNAME:-test-admin@finder.local}" -f "$SCRIPT_DIR/cleanup.sql" >>"$LOG_FILE" 2>&1; then
+    if psql "${DIRECT_URL:-$DATABASE_URL}" -v ON_ERROR_STOP=1 -v test_admin_email="${SEED_ADMIN_MAIL:-test-admin@finder.local}" -f "$SCRIPT_DIR/cleanup.sql" >>"$LOG_FILE" 2>&1; then
       CLEANUP_OK=1
       printf 'CLEANUP_PASS\n'
     else
@@ -172,7 +172,7 @@ CLEANUP_STARTED=1
 api_request 'A.1' 'Protected endpoint without token' GET "$BASE_URL/users/me"
 check_status 'Missing token rejected' '401' "$LAST_STATUS"
 
-api_request 'A.2' 'Administrator login' POST "$BASE_URL/auth/login" '' "$(jq -cn --arg e "$SEED_ADMIN_USERNAME" --arg p "$SEED_ADMIN_PASSWORD" '{email:$e,password:$p}')"
+api_request 'A.2' 'Administrator login' POST "$BASE_URL/auth/login" '' "$(jq -cn --arg e "$SEED_ADMIN_MAIL" --arg p "$SEED_ADMIN_PASSWORD" '{email:$e,password:$p}')"
 check_status 'Admin login succeeds' '200' "$LAST_STATUS"
 ADMIN_TOKEN=$(jq -r '.accessToken // empty' <<<"$LAST_BODY")
 if [[ -z "$ADMIN_TOKEN" ]]; then printf 'FATAL: admin token missing\n'; exit 1; fi
@@ -417,7 +417,7 @@ check_status 'Unknown role assignment rejected' '404' "$LAST_STATUS"
 
 api_request 'J.1' 'Refresh with invalid token body' POST "$BASE_URL/auth/refresh" '' '{"refreshToken":"invalid-refresh-token"}'
 check_status 'Invalid refresh token rejected' '4xx' "$LAST_STATUS"
-api_request 'J.1' 'Administrator login before refresh cookie' POST "$BASE_URL/auth/login" '' "$(jq -cn --arg e "$SEED_ADMIN_USERNAME" --arg p "$SEED_ADMIN_PASSWORD" '{email:$e,password:$p}')"
+api_request 'J.1' 'Administrator login before refresh cookie' POST "$BASE_URL/auth/login" '' "$(jq -cn --arg e "$SEED_ADMIN_MAIL" --arg p "$SEED_ADMIN_PASSWORD" '{email:$e,password:$p}')"
 check_status 'Admin login for refresh cookie' '200' "$LAST_STATUS"
 api_request 'J.1' 'Refresh with valid cookie' POST "$BASE_URL/auth/refresh" '' ''
 check_status 'Valid refresh token succeeds' '200' "$LAST_STATUS"
