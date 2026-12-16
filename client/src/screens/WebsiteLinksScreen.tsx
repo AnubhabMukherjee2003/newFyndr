@@ -4,12 +4,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { launchImageLibrary, launchCamera, Asset, ImagePickerResponse } from 'react-native-image-picker';
 import Screen from '../components/Screen';
 import AuthHeader from '../components/AuthHeader';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import UploadModal from '../components/UploadModal';
 import apiService from '../services/api';
 
 export default function WebsiteLinksScreen({ navigation }: { navigation: any }) {
-    const insets = useSafeAreaInsets();
+
     const [website, setWebsite] = useState('');
     const [linkedin, setLinkedin] = useState('');
     const [pitchDeck, setPitchDeck] = useState<Asset | null>(null);
@@ -128,8 +127,7 @@ export default function WebsiteLinksScreen({ navigation }: { navigation: any }) 
     return (
             <Screen
                 scroll
-                keyboardOffset={insets.top + 56}
-                contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: insets.bottom + 24 }}
+                contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24 }}
             >
                     <AuthHeader showBack />
                     <Text style={styles.header}>Website & Links</Text>

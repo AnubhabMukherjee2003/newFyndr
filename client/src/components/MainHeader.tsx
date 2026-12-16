@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ViewStyle, Image } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ViewStyle, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 interface MainHeaderProps {
@@ -32,12 +32,8 @@ export default function MainHeader({
           source={require('../assets/images/MATCH - LOGO.png')}
           style={styles.logoImage}
           resizeMode="contain"
-          accessibilityLabel="FYNDR logo"
+          accessibilityLabel="Match logo"
         />
-        <View style={styles.proTag}>
-          <Icon name="crown" size={17} color="#fff" />
-          <Text style={styles.proText}>PRO</Text>
-        </View>
       </View>
       {onBellPress && (
         <TouchableOpacity onPress={onBellPress} style={styles.bellContainer}>
@@ -69,23 +65,6 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 88,
     height: 24,
-  },
-  proTag: {
-    marginLeft: 10,
-    backgroundColor: '#773DFF',
-    borderRadius: 8,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    // Replace gap with margin if needed for RN version:
-    // gap: 4,
-  },
-  proText: {
-    color: '#fff',
-    fontFamily: 'Inter-Bold',
-    fontSize: 13,
-    marginLeft: 4, // fallback for gap
   },
   bellContainer: {
     marginLeft: 8,

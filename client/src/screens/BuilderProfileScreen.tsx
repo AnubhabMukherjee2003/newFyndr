@@ -179,7 +179,7 @@ export default function BuilderProfileScreen({navigation}: {navigation: any}) {
             {/* Startup Name */}
             <Text style={styles.label}>Startup Name</Text>
             <TextInput style={styles.input} value={startupName} onChangeText={setStartupName}
-              placeholder="e.g. Fyndr" placeholderTextColor="#9B93B6" />
+              placeholder="e.g. Match" placeholderTextColor="#9B93B6" />
 
             {/* One-line description */}
             <Text style={styles.label}>One-line Description</Text>

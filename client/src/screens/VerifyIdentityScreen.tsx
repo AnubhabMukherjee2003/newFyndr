@@ -7,7 +7,6 @@ import { launchCamera, launchImageLibrary, Asset, ImagePickerResponse } from 're
 import axios from 'axios';
 import Background from '../components/Background';
 import AuthHeader from '../components/AuthHeader';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import UploadModal from '../components/UploadModal';
@@ -16,7 +15,7 @@ import apiService from '../services/api';
 export default function VerifyIdentityScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const insets = useSafeAreaInsets();
+
   const [seriousModalVisible, setSeriousModalVisible] = useState(false);
   const [seriousness, setSeriousness] = useState<string | null>(null);
 
@@ -274,7 +273,7 @@ export default function VerifyIdentityScreen() {
   const label = { color: '#fff', fontFamily: 'Inter-Medium', marginBottom: 8 };
 
   return (
-    <Screen scroll keyboardOffset={insets.top + 56}>
+    <Screen scroll>
         <AuthHeader showBack />
 
         <View style={{ marginTop: 10, paddingHorizontal: 18 }}>

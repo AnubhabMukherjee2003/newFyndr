@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_BASE_URL = 'https://fyndr.mahakarshan.com';
+import {API_BASE_URL} from './mobileConfig';
 
 // Storage keys
 const TOKEN_KEY = '@auth_token';
@@ -22,10 +22,13 @@ export interface TrustBoard {
 }
 
 export interface User {
-  id: number;
+  id: string;
+  roleSchema?: import('./matching').Role | null;
+  profileData?: Record<string, unknown>;
+  moduleAnswers?: {roleModuleId: string; value: import('./matching').Answer}[];
   email: string;
   fullName: string;
-  role?: 'builder' | 'joiner' | 'investor';
+  role?: string;
   bio?: string;
   isActive?: boolean;
   profilePhotoKey?: string;
@@ -141,13 +144,6 @@ export interface FeedUser {
   roleProfile?: BuilderProfileData | JoinerProfileData | InvestorProfileData;
 }
 
-export interface MatchItem {
-  matchId: number;
-  matchedAt?: number | string;
-  status?: string;
-  user: FeedUser;
-}
-
 export interface ConversationItem {
   id: number;
   matchId: number;
@@ -184,7 +180,14 @@ function stripReadOnly<T extends Record<string, any>>(data: T): Omit<T, 'id' | '
   return clean;
 }
 
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 class ApiService {
+  private sessionEpoch = 0;
+  private refreshing?: {epoch: number; promise: Promise<string>};
+  onSessionExpired?: () => void;
   private token: string | null = null;
 
   get baseUrl(): string {
@@ -193,13 +196,15 @@ class ApiService {
 
   // ============ Storage Methods ============
   async saveToken(token: string): Promise<void> {
-    await AsyncStorage.setItem(TOKEN_KEY, token);
     this.token = token;
+    await AsyncStorage.setItem(TOKEN_KEY, token);
   }
 
   async getToken(): Promise<string | null> {
     if (this.token) return this.token;
-    this.token = await AsyncStorage.getItem(TOKEN_KEY);
+    const epoch = this.sessionEpoch;
+    const stored = await AsyncStorage.getItem(TOKEN_KEY);
+    if (epoch === this.sessionEpoch && !this.token) this.token = stored;
     return this.token;
   }
 
@@ -222,6 +227,7 @@ class ApiService {
   }
 
   async clearAuth(): Promise<void> {
+    this.sessionEpoch++;
     this.token = null;
     await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, TRUST_BOARD_KEY]);
   }
@@ -232,65 +238,67 @@ class ApiService {
   }
 
   // ============ HTTP Methods ============
-  async request<T>(
-    endpoint: string,
-    options: RequestInit = {},
-  ): Promise<T> {
-    const token = await this.getToken();
-    const headers: Record<string, string> = {
-      ...(options.body ? {'Content-Type': 'application/json'} : {}),
-      ...(options.headers as Record<string, string>),
-    };
+  private async expireSession(epoch: number) {
+    if (epoch !== this.sessionEpoch) return;
+    await this.clearAuth();
+    this.onSessionExpired?.();
+  }
 
-    if (token && !headers.Authorization && !endpoint.includes('/auth/')) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
-    const url = `${API_BASE_URL}${endpoint}`;
-    console.log('📡 API Request:', {
-      method: options.method || 'GET',
-      url,
-      hasToken: !!token,
-    });
-
+  private async renewAccessToken(epoch: number): Promise<string> {
     try {
-      const response = await fetch(url, {
-        ...options,
-        headers,
-      });
-
-      console.log('📡 API Response:', {
-        url,
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok,
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({
-          message: response.statusText,
-        }));
-        // API returns errors as { error: { message } } or { message }
-        const msg =
-          errorBody?.details?.[0]?.message ||
-          errorBody?.error?.message ||
-          (typeof errorBody?.error === 'string' && errorBody.error) ||
-          errorBody?.message ||
-          `Something went wrong (${response.status})`;
-        throw new Error(msg);
-      }
-
-      // Handle 204 No Content
-      if (response.status === 204) {
-        return {} as T;
-      }
-
-      const body = await response.text();
-      return body ? JSON.parse(body) : ({} as T);
+      const result = await this.request<{accessToken: string}>('/api/auth/refresh', {method: 'POST'});
+      if (!result.accessToken) throw new HttpError(401, 'Please sign in again.');
+      if (this.sessionEpoch !== epoch) throw Error('Session changed.');
+      await this.saveToken(result.accessToken);
+      return result.accessToken;
     } catch (error) {
-      console.error('❌ API Request Failed:', error);
+      if (error instanceof HttpError && [400, 401, 403].includes(error.status)) await this.expireSession(epoch);
       throw error;
     }
+  }
+
+  private refreshOnce(epoch: number) {
+    if (!this.refreshing || this.refreshing.epoch !== epoch) {
+      const promise = this.renewAccessToken(epoch).finally(() => {
+        if (this.refreshing?.epoch === epoch) this.refreshing = undefined;
+      });
+      this.refreshing = {epoch, promise};
+    }
+    return this.refreshing.promise;
+  }
+
+  async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const epoch = this.sessionEpoch;
+    const headers = new Headers(options.headers);
+    if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    const useSession = !endpoint.startsWith('/api/auth/') && !headers.has('Authorization');
+    const token = useSession ? await this.getToken() : null;
+    if (token) headers.set('Authorization', 'Bearer ' + token);
+
+    const send = async () => {
+      const response = await fetch(API_BASE_URL + endpoint, {...options, headers, credentials: 'include'});
+      console.log('API', options.method || 'GET', endpoint.split('?')[0], response.status);
+      return response;
+    };
+    let response = await send();
+    if (token && response.status === 401 && epoch === this.sessionEpoch) {
+      const latest = await this.getToken();
+      if (epoch !== this.sessionEpoch || !latest) throw Error('Session changed.');
+      const next = latest === token ? await this.refreshOnce(epoch) : latest;
+      if (epoch !== this.sessionEpoch) throw Error('Session changed.');
+      headers.set('Authorization', 'Bearer ' + next);
+      response = await send();
+      if (response.status === 401) await this.expireSession(epoch);
+    }
+    if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      const detail = error?.details?.[0]?.message || error?.error?.message ||
+        (typeof error?.error === 'string' && error.error) || error?.message;
+      throw new HttpError(response.status, detail || 'Request failed (' + response.status + ')');
+    }
+    const body = await response.text();
+    return body ? JSON.parse(body) : ({} as T);
   }
 
   // ============ Auth APIs ============
@@ -356,7 +364,7 @@ class ApiService {
     return {
       ...raw,
       fullName: raw.fullName ?? raw.name,
-      role: raw.userRole ?? raw.role,
+      role: raw.roleSchema?.roleName,
     };
   }
 
@@ -496,37 +504,6 @@ class ApiService {
       method: 'POST',
       body: JSON.stringify(stripReadOnly(data as any)),
     });
-  }
-
-  // ============ Feed ============
-  async getFeed(filters?: {minExpYr?: number}): Promise<FeedUser[]> {
-    const params = new URLSearchParams();
-    if (filters?.minExpYr !== undefined) params.set('minExpYr', String(filters.minExpYr));
-    const qs = params.toString();
-    const raw = await this.request<any[]>(`/users/feed${qs ? `?${qs}` : ''}`, {method: 'GET'});
-    return raw.map(u => ({ ...u, role: u.userRole ?? u.role }));
-  }
-
-  // ============ Swipe / Likes ============
-  async swipeRight(likedId: number): Promise<{liked: boolean; matched: boolean; match?: any}> {
-    return this.request<{liked: boolean; matched: boolean; match?: any}>('/likes', {
-      method: 'POST',
-      body: JSON.stringify({likedId}),
-    });
-  }
-
-  async getMyLikesCount(): Promise<number> {
-    const res = await this.request<{count: number}>('/likes/me', {method: 'GET'});
-    return res.count ?? 0;
-  }
-
-  // ============ Matches ============
-  async getMyMatches(): Promise<MatchItem[]> {
-    const raw = await this.request<any[]>('/matches/me', {method: 'GET'});
-    return raw.map(m => ({
-      ...m,
-      user: m.user ? { ...m.user, role: m.user.userRole ?? m.user.role } : m.user,
-    }));
   }
 
   // ============ Builder Profile ============

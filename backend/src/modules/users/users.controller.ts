@@ -4,7 +4,17 @@ import * as usersService from "./users.service";
 
 const updateMeSchema = z.object({
   name:        z.string().min(1).optional(),
-  profileData: z.record(z.string(), z.any()).optional(),
+  profileData: z.record(z.string(), z.unknown()).superRefine((fields, ctx) => {
+    for (const [key, value] of Object.entries(fields)) {
+      const field = key.toLowerCase().replace(/[\s_-]+/g, "");
+      if (field === "startupname" && (typeof value !== "string" || !/[\p{L}\p{Nd}]/u.test(value))) {
+        ctx.addIssue({ code: "custom", path: [key], message: "Include at least one letter or digit in the startup name." });
+      }
+      if (field === "teamsize" && (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)) {
+        ctx.addIssue({ code: "custom", path: [key], message: "Enter a whole number of 1 or more." });
+      }
+    }
+  }).optional(),
 });
 
 const assignRoleSchema = z.object({ roleSchemaId: z.string().min(1) });

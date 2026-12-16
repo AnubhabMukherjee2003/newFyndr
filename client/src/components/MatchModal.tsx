@@ -3,14 +3,15 @@ import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors, typography } from '../styles/tokens';
 
-export default function MatchModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export default function MatchModal({ visible, name, onClose, onMatches }: { visible: boolean; name?: string; onClose: () => void; onMatches?: () => void }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.card}>
           <Icon name="heart" size={36} color="#DB42F9" />
           <Text style={styles.title}>It's a Match!</Text>
-          <Text style={styles.subtitle}>You both liked each other</Text>
+          <Text style={styles.subtitle}>{name ? 'You and ' + name + ' liked each other.' : 'You both liked each other.'}</Text>
+          {onMatches && <TouchableOpacity style={styles.button} onPress={onMatches}><Text style={styles.buttonText}>View matches</Text></TouchableOpacity>}
           <TouchableOpacity style={styles.button} onPress={onClose}>
             <Text style={styles.buttonText}>Keep Swiping</Text>
           </TouchableOpacity>

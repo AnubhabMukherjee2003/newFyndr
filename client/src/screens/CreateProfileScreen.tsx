@@ -1,232 +1,118 @@
-import React, { useEffect, useState } from 'react';
-import {
-    View,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    Alert,
-    ActivityIndicator,
-    StyleSheet,
-    Image,
-} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { launchImageLibrary } from 'react-native-image-picker';
+import React, {useEffect, useRef, useState} from 'react';
+import {Text, View} from 'react-native';
+import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import Screen from '../components/Screen';
-import AuthHeader from '../components/AuthHeader';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../navigation/types';
-import apiService from '../services/api';
+import {Action, form} from '../components/MatchingForm';
+import ProfileField, {Draft, fieldValue, profileTemplateField} from '../components/ProfileField';
+import api, {User} from '../services/api';
+import {Answer, finishSetup, matching, message, Question, Schema} from '../services/matching';
+import {RootStackParamList} from '../navigation/types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'CreateProfileScreen'>;
+type Props = NativeStackScreenProps<RootStackParamList, 'CreateProfileScreen' | 'EditProfileScreen'>;
+const questionLabel = (q: Question) => (q.direction === 'REQUIRE' ? q.requirementQuestion : q.module.providerQuestion) || q.module.name;
 
-function getInitials(name?: string): string {
-    if (!name) return '?';
-    return name.trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+export default function CreateProfileScreen({navigation, route}: Props) {
+  const [user, setUser] = useState<User | null>(null);
+  const [schema, setSchema] = useState<Schema | null>(null);
+  const [name, setName] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [fields, setFields] = useState<Record<string, Draft>>({});
+  const [answers, setAnswers] = useState<Record<string, Draft>>({});
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const saving = useRef(false);
+  useEffect(() => {
+    let live = true;
+    setBusy(true);
+    setError('');
+    async function load() {
+      const current = await api.refreshUser();
+      if (!live) return;
+      if (!current.roleSchema) { navigation.replace('OnboardingReason'); return; }
+      const definition = await matching.schema(current.roleSchema.id);
+      if (!live) return;
+      setUser(current);
+      setSchema(definition);
+      setName(current.fullName);
+      setPhoto(current.profilePhotoUrl || '');
+      setFields(Object.fromEntries(Object.keys(definition.profileTemplate || {}).map(key => [key, String(current.profileData?.[key] ?? '')])));
+      setAnswers(Object.fromEntries((current.moduleAnswers || []).map(a => [a.roleModuleId, a.value])));
+    }
+    load().catch(e => {if (live) setError(message(e));}).finally(() => {if (live) setBusy(false);});
+    return () => {live = false;};
+  }, [navigation, attempt]);
+  const questions = (schema?.roleModules || []).filter(q => q.module.isActive);
+  const profileFields = Object.entries(schema?.profileTemplate || {}).map(([key, type]) => ({
+    key, ...profileTemplateField(key, type, fields[key]),
+  }));
+  async function save() {
+    if (!user || !schema || saving.current || profileFields.some(field => field.error)) return;
+    saving.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      if (!name.trim()) throw Error('Enter your name.');
+      const photoUrl = String(fieldValue('url', photo, 'Profile photo') || '');
+      const data = {...user.profileData};
+      for (const {key, value} of profileFields) {
+        if (value === undefined) delete data[key]; else data[key] = value;
+      }
+      const previous = new Map(user.moduleAnswers?.map(a => [a.roleModuleId, a.value]));
+      const updated: {roleModuleId: string; value: Answer}[] = [];
+      const cleared: string[] = [];
+      for (const q of questions) {
+        const value = fieldValue(q.module.inputType, answers[q.id], questionLabel(q));
+        if (value === undefined) { if (previous.has(q.id)) cleared.push(q.id); }
+        else if (JSON.stringify(value) !== JSON.stringify(previous.get(q.id))) updated.push({roleModuleId: q.id, value});
+      }
+      // Refresh the baseline after each successful write so a partial save can be edited and retried.
+      if (name.trim() !== user.fullName || JSON.stringify(data) !== JSON.stringify(user.profileData || {})) {
+        await matching.profile(name.trim(), data);
+        setUser(u => u && ({...u, fullName: name.trim(), profileData: data}));
+      }
+      if (updated.length) {
+        await matching.answers(updated);
+        updated.forEach(a => previous.set(a.roleModuleId, a.value));
+        const saved = Array.from(previous, ([roleModuleId, value]) => ({roleModuleId, value}));
+        setUser(u => u && ({...u, moduleAnswers: saved}));
+      }
+      for (const key of cleared) {
+        await matching.clearAnswer(key);
+        setUser(u => u && ({...u, moduleAnswers: u.moduleAnswers?.filter(a => a.roleModuleId !== key)}));
+      }
+      if (photoUrl !== (user.profilePhotoUrl || '')) {
+        await matching.photo(photoUrl);
+        setUser(u => u && ({...u, profilePhotoUrl: photoUrl}));
+      }
+      await api.refreshUser();
+      await finishSetup(user);
+      if (route.name === 'EditProfileScreen' && navigation.canGoBack()) navigation.goBack();
+      else navigation.reset({index: 0, routes: [{name: 'MainTabNavigator', params: {screen: 'Discover'}}]});
+    } catch (e) { setError(message(e)); }
+    finally { saving.current = false; setBusy(false); }
+  }
+  return <Screen scroll contentContainerStyle={form.page}>
+    <Text style={form.title}>{schema ? schema.roleName + ' profile' : 'Your profile'}</Text>
+    {busy && <Text style={form.body}>{schema ? 'Saving…' : 'Loading profile…'}</Text>}
+    {schema && <View style={{gap: 14}} pointerEvents={busy ? 'none' : 'auto'}>
+      <ProfileField label="Name" type="TEXT" value={name} onChange={v => setName(String(v ?? ''))}/>
+      <ProfileField label="Profile photo URL" type="url" value={photo} onChange={v => setPhoto(String(v ?? ''))}/>
+      {profileFields.map(({key, type, error: fieldError}) => <ProfileField key={key} label={key} type={type} value={fields[key]} error={fieldError}
+        onChange={v => setFields(old => ({...old, [key]: v}))}/>)}
+      {(['PROVIDE', 'REQUIRE'] as const).map(direction => {
+        const group = questions.filter(q => q.direction === direction);
+        if (!group.length) return null;
+        return <View key={direction} style={{gap: 12}}>
+          <Text style={form.label}>{direction === 'PROVIDE' ? 'What you offer' : 'What you’re looking for'}</Text>
+          {group.map(q => <ProfileField key={q.id} label={questionLabel(q)} type={q.module.inputType} options={q.module.options}
+            value={answers[q.id]} onChange={v => setAnswers(old => ({...old, [q.id]: v}))}/>)}
+        </View>;
+      })}
+    </View>}
+    {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
+    {schema ? <Action title="Save profile" active disabled={busy} onPress={save}/> : !busy && <Action title="Try again" onPress={() => setAttempt(a => a + 1)}/>}
+    {!busy && (route.name === 'EditProfileScreen' ? <Action title="Back" onPress={() => navigation.goBack()}/> :
+      <Action title="Choose role" onPress={() => navigation.replace('OnboardingReason')}/>)}
+  </Screen>;
 }
-
-export default function CreateProfileScreen({ navigation, route }: Props) {
-    const insets = useSafeAreaInsets();
-
-    const [fullName, setFullName] = useState('');
-    const [bio, setBio] = useState('');
-    const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-    const [uploadingPhoto, setUploadingPhoto] = useState(false);
-    const [loading, setLoading] = useState(false);
-
-    // Pre-fill from stored user data (name comes from signup)
-    useEffect(() => {
-        apiService.getUser().then(u => {
-            if (u?.fullName) setFullName(u.fullName);
-            if (u?.profilePhotoKey) {
-                setPhotoUrl(`https://optimisedtest.s3.ap-south-1.amazonaws.com/${u.profilePhotoKey}`);
-            }
-        }).catch(() => {});
-    }, []);
-
-    const initials = getInitials(fullName || undefined);
-
-    const handlePickPhoto = () => {
-        launchImageLibrary({ mediaType: 'photo', quality: 0.8 }, async (res) => {
-            if (res.didCancel || !res.assets?.[0]) return;
-            const file = res.assets[0];
-            if (!file.uri) return;
-            setUploadingPhoto(true);
-            try {
-                const formData = new FormData();
-                formData.append('file', { uri: file.uri, type: file.type || 'image/jpeg', name: file.fileName || 'photo.jpg' } as any);
-                const result = await apiService.uploadProfilePhoto(formData);
-                setPhotoUrl(`https://optimisedtest.s3.ap-south-1.amazonaws.com/${result.key}`);
-            } catch (err: any) {
-                Alert.alert('Error', err?.message || 'Could not upload photo.');
-            } finally {
-                setUploadingPhoto(false);
-            }
-        });
-    };
-
-    return (
-        <Screen scroll edges={['top']} keyboardOffset={insets.top + 56} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-            <AuthHeader showBack />
-
-            <Text style={styles.title}>Create Your Profile</Text>
-
-            {/* Avatar */}
-            <View style={styles.avatarContainer}>
-                <TouchableOpacity onPress={handlePickPhoto} activeOpacity={0.85}>
-                    {photoUrl ? (
-                        <Image source={{ uri: photoUrl }} style={styles.avatarCircle} />
-                    ) : (
-                        <View style={styles.avatarCircle}>
-                            <Text style={styles.avatarInitials}>{initials}</Text>
-                        </View>
-                    )}
-                    <View style={styles.cameraBtn}>
-                        {uploadingPhoto
-                            ? <ActivityIndicator size={12} color="#fff" />
-                            : <Icon name="camera" size={14} color="#fff" />
-                        }
-                    </View>
-                </TouchableOpacity>
-            </View>
-
-            {/* Full Name */}
-            <Text style={styles.label}>Full Name</Text>
-            <TextInput
-                value={fullName}
-                onChangeText={setFullName}
-                placeholder="Enter your full name..."
-                placeholderTextColor="rgba(255,255,255,0.4)"
-                style={styles.input}
-            />
-
-            {/* Bio */}
-            <Text style={styles.label}>Bio</Text>
-            <TextInput
-                value={bio}
-                onChangeText={setBio}
-                placeholder="Tell us about yourself..."
-                placeholderTextColor="rgba(255,255,255,0.4)"
-                style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
-                multiline
-                numberOfLines={4}
-            />
-
-            {/* Submit */}
-            <TouchableOpacity
-                style={[styles.submitBtn, loading && { opacity: 0.7 }]}
-                activeOpacity={0.92}
-                disabled={loading}
-                onPress={async () => {
-                    if (!fullName.trim()) { Alert.alert('Required', 'Please enter your full name'); return; }
-                    setLoading(true);
-                    try {
-                        await apiService.updateCurrentUser({
-                            fullName: fullName.trim(),
-                            bio: bio.trim() || undefined,
-                        } as any);
-                        const updatedUser = await apiService.refreshUser();
-                        const role = updatedUser?.role;
-                        const screen =
-                            role === 'builder' ? 'BuilderProfileScreen'
-                            : role === 'joiner' ? 'JoinerProfileScreen'
-                            : 'InvestorProfileScreen';
-                        navigation.navigate(screen);
-                    } catch (err: any) {
-                        Alert.alert('Error', err.message || 'Failed to save profile');
-                    } finally {
-                        setLoading(false);
-                    }
-                }}
-            >
-                <LinearGradient
-                    colors={['#6A00A3', '#C43CFF']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ paddingVertical: 18, alignItems: 'center', borderRadius: 18 }}
-                >
-                    {loading ? (
-                        <ActivityIndicator color="#fff" />
-                    ) : (
-                        <Text style={{ color: '#fff', fontSize: 18, fontFamily: 'Inter-Bold' }}>Continue</Text>
-                    )}
-                </LinearGradient>
-            </TouchableOpacity>
-
-            <View style={{ alignItems: 'center', marginTop: 8 }}>
-                <Text style={{ color: '#fff', opacity: 0.7, fontFamily: 'Inter-Regular', fontSize: 13 }}>
-                    🔒 Your data is encrypted and never shared.
-                </Text>
-            </View>
-        </Screen>
-    );
-}
-
-const styles = StyleSheet.create({
-    title: {
-        color: '#fff',
-        fontSize: 28,
-        fontFamily: 'ZenDots-Regular',
-        textAlign: 'center',
-        marginBottom: 24,
-    },
-    avatarContainer: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 24,
-    },
-    avatarCircle: {
-        width: 96,
-        height: 96,
-        borderRadius: 48,
-        backgroundColor: '#6A00A3',
-        borderWidth: 3,
-        borderColor: '#BC3AFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    avatarInitials: {
-        color: '#fff',
-        fontSize: 32,
-        fontFamily: 'Inter-Bold',
-    },
-    cameraBtn: {
-        position: 'absolute',
-        bottom: 2,
-        right: 2,
-        backgroundColor: '#A445FF',
-        borderRadius: 12,
-        width: 26,
-        height: 26,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 2,
-        borderColor: '#130D2E',
-    },
-    label: {
-        color: '#fff',
-        fontFamily: 'Inter-Medium',
-        fontSize: 15,
-        marginBottom: 8,
-        marginLeft: 4,
-    },
-    input: {
-        backgroundColor: 'rgba(255,255,255,0.05)',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.15)',
-        paddingVertical: 16,
-        paddingHorizontal: 16,
-        color: '#fff',
-        fontFamily: 'Inter-Regular',
-        fontSize: 16,
-        marginBottom: 18,
-    },
-    submitBtn: {
-        borderRadius: 18,
-        overflow: 'hidden',
-        marginTop: 12,
-        marginBottom: 20,
-    },
-});

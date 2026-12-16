@@ -1,5 +1,7 @@
+import {Field} from '../components/MatchingForm';
+import {useAppDialog} from '../components/AppDialog';
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
@@ -8,12 +10,12 @@ import tw from 'twrnc';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import AuthHeader from '../components/AuthHeader';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiService from '../services/api';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function SignupScreen() {
+    const {showDialog, dialog} = useAppDialog();
     const navigation = useNavigation<NavProp>();
     const [email, setEmail] = useState('');
     const [fullName, setFullName] = useState('');
@@ -21,21 +23,21 @@ export default function SignupScreen() {
     const [loading, setLoading] = useState(false);
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
-    const insets = useSafeAreaInsets();
+
 
     const handleSignup = async () => {
         if (!email.trim() || !fullName.trim()) {
-            Alert.alert('Error', 'Please fill all fields');
+            showDialog('Error', 'Please fill all fields');
             return;
         }
 
         if (!email.includes('@')) {
-            Alert.alert('Error', 'Please enter a valid email');
+            showDialog('Error', 'Please enter a valid email');
             return;
         }
 
         if (password.length < 8) {
-            Alert.alert('Password too short', 'Use at least 8 characters.');
+            showDialog('Password too short', 'Use at least 8 characters.');
             return;
         }
 
@@ -45,12 +47,13 @@ export default function SignupScreen() {
             if (signedIn) {
                 navigation.reset({ index: 0, routes: [{ name: 'OnboardingReason' }] });
             } else {
-                navigation.replace('LoginScreen');
-                Alert.alert('Account created', 'Log in with your email and password.');
+                showDialog('Account created', 'Log in with your email and password.', [
+                    {text: 'Log in', onPress: () => navigation.replace('LoginScreen')},
+                ]);
             }
         } catch (error: any) {
             if (error.message?.includes('already exists')) {
-                Alert.alert(
+                showDialog(
                     'Account Exists',
                     'An account with this email already exists. Would you like to login?',
                     [
@@ -59,7 +62,7 @@ export default function SignupScreen() {
                     ]
                 );
             } else {
-                Alert.alert('Error', error.message || 'Could not create account');
+                showDialog('Error', error.message || 'Could not create account');
             }
         } finally {
             setLoading(false);
@@ -67,7 +70,7 @@ export default function SignupScreen() {
     };
 
     return (
-        <Screen scroll keyboardOffset={insets.top + 56}>
+        <Screen scroll>
             <AuthHeader showBack />
             <View style={[tw`items-center`, { paddingHorizontal: isSmall ? 12 : 24, paddingTop: 12 }]}>
                 {/* Illustration */}
@@ -95,7 +98,7 @@ export default function SignupScreen() {
                     ]}>
                         Full Name
                     </Text>
-                    <TextInput
+                    <Field
                         value={fullName}
                         onChangeText={setFullName}
                         placeholder="Enter your full name"
@@ -121,7 +124,7 @@ export default function SignupScreen() {
                     ]}>
                         Email
                     </Text>
-                    <TextInput
+                    <Field
                         value={email}
                         onChangeText={setEmail}
                         placeholder="Enter your email"
@@ -142,7 +145,7 @@ export default function SignupScreen() {
 
                 <View style={tw`w-full mb-6`}>
                     <Text style={[tw`text-white mb-2`, { fontFamily: 'Inter-Medium' }]}>Password</Text>
-                    <TextInput
+                    <Field
                         accessibilityLabel="Password"
                         value={password}
                         onChangeText={setPassword}
@@ -176,7 +179,7 @@ export default function SignupScreen() {
                         style={tw`py-4 items-center`}
                     >
                         {loading ? (
-                            <ActivityIndicator color="#fff" />
+                            <Text accessibilityLiveRegion="polite" style={{color: '#fff', fontFamily: 'Inter-Medium', fontSize: 18}}>Creating account…</Text>
                         ) : (
                             <Text style={[
                                 tw`text-white text-lg font-bold`,
@@ -205,6 +208,7 @@ export default function SignupScreen() {
                     </Text>
                 </Text>
             </View>
+            {dialog}
         </Screen>
     );
 }

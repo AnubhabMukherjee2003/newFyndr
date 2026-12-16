@@ -1,13 +1,10 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import tw from 'twrnc';
 import { RootStackParamList } from '../navigation/types';
-import { navigationRef } from '../navigation/navigationRef';
-import { popRoute } from '../navigation/history';
-import { MainTabParamList } from '../navigation/MainTabNavigator';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -19,7 +16,7 @@ interface AuthHeaderProps {
 
 const AuthHeader: React.FC<AuthHeaderProps> = ({
     showBack = true,
-    title = 'FYNDR',
+    title,
     subtitle = 'SWIPE • MATCH • BUILD',
 }) => {
     const navigation = useNavigation<NavigationProp>();
@@ -32,17 +29,7 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
     const titleFontSize = width < 350 ? 21 : 26;
     const subtitleFontSize = width < 350 ? 9 : 11;
 
-    const handleBack = () => {
-        const previousRoute = popRoute();
-        if (previousRoute) {
-            const tabNames = ['Home', 'Discover', 'Matches', 'Profile'];
-            if (tabNames.includes(previousRoute)) {
-                navigationRef.navigate('MainTabNavigator', { screen: previousRoute as keyof MainTabParamList });
-            } else {
-                navigationRef.navigate(previousRoute as never);
-            }
-        }
-    };
+    const handleBack = () => navigation.goBack();
 
     return (
         <View
@@ -55,7 +42,7 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
             }}
         >
             {/* Back Button */}
-            {showBack && (
+            {showBack && navigation.canGoBack() && (
                 <TouchableOpacity
                     style={{
                         position: 'absolute',
@@ -76,7 +63,7 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
 
             {/* Logo & Subtitle */}
             <View style={{ alignItems: 'center' }}>
-                <Text
+                {title ? <Text
                     style={{
                         color: '#fff',
                         fontSize: titleFontSize,
@@ -85,7 +72,8 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
                     }}
                 >
                     {title}
-                </Text>
+                </Text> : <Image source={require('../assets/images/MATCH - LOGO.png')}
+                    resizeMode="contain" accessibilityLabel="Match logo" style={{width: 104, height: 28}}/>}
                 <Text
                     style={{
                         color: '#aaa',

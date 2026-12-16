@@ -1,7 +1,9 @@
-import React, { useEffect } from 'react';
-import { View, Image, StyleSheet, ActivityIndicator } from 'react-native';
+import {entryScreen} from '../services/matching';
+import React, { useEffect, useState } from 'react';
+import { Text, Image, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Background from '../components/Background';
+import {Action, form} from '../components/MatchingForm';
+import Screen from '../components/Screen';
 import { RootStackParamList } from '../navigation/types';
 import apiService from '../services/api';
 
@@ -10,54 +12,43 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 export default function SplashScreen(props: Props) {
   const { navigation } = props;
 
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    checkAuth();
-  }, []);
-
-  const checkAuth = async () => {
-    try {
-      // Wait a bit to show splash screen
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const isAuthenticated = await apiService.isAuthenticated();
-      
-      if (isAuthenticated) {
-        // User is logged in, go to main app
-        navigation.replace('MainTabNavigator');
-      } else {
-        // User not logged in, go to login
-        navigation.replace('LoginScreen');
-      }
-    } catch (error) {
-      console.error('Auth check error:', error);
-      // On error, go to login
-      navigation.replace('LoginScreen');
+    let live = true;
+    setError('');
+    async function restore() {
+      const signedIn = await apiService.isAuthenticated();
+      const screen = signedIn ? await entryScreen(await apiService.refreshUser()) : 'LoginScreen';
+      if (live) navigation.replace(screen);
     }
-  };
+    restore().catch(e => { if (live) setError(e.message || 'Could not load your profile.'); });
+    return () => {live = false;};
+  }, [navigation, attempt]);
 
   return (
-    <Background>
-      <View style={styles.center}>
-        <Image
-          source={require('../assets/images/logo.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <ActivityIndicator size="large" color="#fff" style={styles.loader} />
-      </View>
-    </Background>
+    <Screen scroll contentContainerStyle={styles.center}>
+      <Image
+        accessibilityLabel="Match logo"
+        source={require('../assets/images/MATCH - LOGO.png')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
+      {error ? <><Text style={form.error}>{error}</Text><Action title="Try again" onPress={() => setAttempt(a => a + 1)}/><Action title="Sign in" onPress={() => navigation.replace("LoginScreen")}/></> : <Text accessibilityLiveRegion="polite" style={[form.body, styles.loader]}>Opening Match…</Text>}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
   logo: {
-    width: 320,
-    height: 320,
+    width: '85%',
+    maxWidth: 320,
+    aspectRatio: 3.72,
   },
   loader: {
     marginTop: 20,

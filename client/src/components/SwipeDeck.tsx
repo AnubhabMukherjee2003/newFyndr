@@ -1,35 +1,17 @@
-import React, { useRef, useState, useMemo, useEffect } from 'react';
-import { View, Text, ImageBackground, StyleSheet, Animated, PanResponder, Dimensions, TouchableOpacity } from 'react-native';
+import React, { useRef, useState, useEffect } from 'react';
+import { View, Text, ImageBackground, StyleSheet, Animated, PanResponder, useWindowDimensions, TouchableOpacity } from 'react-native';
 import type { ImageStyle } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors, gradients, typography } from '../styles/tokens';
 
-// ── Role accent colours (same as DiscoverScreen) ─────────────────────────────
-const ROLE_ACCENT: Record<string, string> = {
-  builder:  '#B44BFF',
-  joiner:   '#00D4FF',
-  investor: '#FFB020',
-};
-const ROLE_BG: Record<string, string> = {
-  builder:  'rgba(180,75,255,0.25)',
-  joiner:   'rgba(0,212,255,0.22)',
-  investor: 'rgba(255,176,32,0.22)',
-};
-
-function getInitials(name?: string): string {
-  if (!name) return '?';
-  const parts = name.trim().split(/\s+/);
-  return parts.length >= 2
-    ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-    : name.slice(0, 2).toUpperCase();
-}
+import {getInitials, roleAccent} from '../styles/discoverCard';
 
 export type Profile = {
   id: string;
   name: string;
   role: string;
-  industry: string;
+  industry?: string;
   image: any;           // { uri } | null | number (require)
   matchPercent?: number;
   verified?: boolean;
@@ -37,8 +19,6 @@ export type Profile = {
   fullData?: any;       // full FeedUser object, passed through for navigation
 };
 
-const { width, height } = Dimensions.get('window');
-const SWIPE_THRESHOLD = width * 0.25;
 const ROTATION = 20;
 const HEADER_HEIGHT = 2;
 
@@ -50,6 +30,7 @@ export default function SwipeDeck({
   onSwipeRight,
   onSuperLike,
   initialIndex = 0,
+  controlledIndex,
   onIndexChange,
   renderDetails,
   disabled = false,
@@ -61,48 +42,59 @@ export default function SwipeDeck({
   onSwipeRight?: (p: Profile) => void;
   onSuperLike?: (p: Profile) => void;
   initialIndex?: number;
+  controlledIndex?: number;
   onIndexChange?: (index: number, profile?: Profile) => void;
   renderDetails?: (profile: Profile) => React.ReactNode;
   disabled?: boolean;
   onDeckEmpty?: () => void;
   onViewDetails?: (p: Profile) => void;
 }) {
-  const [index, setIndex] = useState(initialIndex);
+  const {width, height} = useWindowDimensions();
+  const threshold = width * 0.25;
+  const [localIndex, setIndex] = useState(initialIndex);
+  const index = controlledIndex ?? localIndex;
+  const animating = useRef(false);
   const [lastItem, setLastItem] = useState<Profile | undefined>(undefined);
   const position = useRef(new Animated.ValueXY()).current;
 
-  const panResponder = useMemo(() => (
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => !disabled,
+  const panResponder = PanResponder.create({
+      onMoveShouldSetPanResponder: (_, {dx, dy}) => !disabled && !animating.current &&
+        ((Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) ||
+         (!!onSuperLike && dy < -12 && -dy > Math.abs(dx))),
       onPanResponderMove: Animated.event(
         [null, { dx: position.x, dy: position.y }],
         { useNativeDriver: false },
       ),
       onPanResponderRelease: (_, gesture) => {
-        if (gesture.dx > SWIPE_THRESHOLD) forceSwipe('right');
-        else if (gesture.dx < -SWIPE_THRESHOLD) forceSwipe('left');
-        else if (gesture.dy < -SWIPE_THRESHOLD) forceSwipe('up');
+        if (gesture.dx > threshold) forceSwipe('right');
+        else if (gesture.dx < -threshold) forceSwipe('left');
+        else if (onSuperLike && gesture.dy < -threshold) forceSwipe('up');
         else resetPosition();
       },
-    })
-  ), [disabled]);
+      onPanResponderTerminate: () => resetPosition(),
+  });
 
   const forceSwipe = (direction: 'left' | 'right' | 'up') => {
+    if (disabled || animating.current || !data[index]) return;
+    animating.current = true;
     const x = direction === 'right' ? width : direction === 'left' ? -width : 0;
     const y = direction === 'up' ? -height : 0;
     Animated.timing(position, { toValue: { x, y }, duration: 250, useNativeDriver: false })
-      .start(() => onSwipeComplete(direction));
+      .start(({finished}) => {
+        animating.current = false;
+        if (finished) onSwipeComplete(direction);
+      });
   };
 
   const onSwipeComplete = (direction: 'left' | 'right' | 'up') => {
     const item = data[index];
     setLastItem(item);
     position.setValue({ x: 0, y: 0 });
-    setIndex(prev => {
-      const next = prev + 1;
-      if (next >= data.length) onDeckEmpty && onDeckEmpty();
-      return next;
-    });
+    if (controlledIndex === undefined) {
+      const next = index + 1;
+      setIndex(next);
+      if (next >= data.length) onDeckEmpty?.();
+    }
     if (direction === 'left') onSwipeLeft && onSwipeLeft(item);
     if (direction === 'right') onSwipeRight && onSwipeRight(item);
     if (direction === 'up') onSuperLike && onSuperLike(item);
@@ -112,20 +104,21 @@ export default function SwipeDeck({
     Animated.spring(position, { toValue: { x: 0, y: 0 }, friction: 6, useNativeDriver: false }).start();
   };
 
+  useEffect(() => () => position.stopAnimation(), [position]);
+
   const rotate = position.x.interpolate({
     inputRange: [-width * 1.5, 0, width * 1.5],
     outputRange: [`-${ROTATION}deg`, '0deg', `${ROTATION}deg`],
   });
-  const likeOpacity = position.x.interpolate({ inputRange: [0, SWIPE_THRESHOLD], outputRange: [0, 1], extrapolate: 'clamp' });
-  const passOpacity = position.x.interpolate({ inputRange: [-SWIPE_THRESHOLD, 0], outputRange: [1, 0], extrapolate: 'clamp' });
-  const superOpacity = position.y.interpolate({ inputRange: [-SWIPE_THRESHOLD, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+  const likeOpacity = position.x.interpolate({ inputRange: [0, threshold], outputRange: [0, 1], extrapolate: 'clamp' });
+  const passOpacity = position.x.interpolate({ inputRange: [-threshold, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+  const superOpacity = position.y.interpolate({ inputRange: [-threshold, 0], outputRange: [1, 0], extrapolate: 'clamp' });
 
   const renderCard = (item: Profile, isTop: boolean) => {
     if (!item) return null;
-    const role = (item.role ?? 'builder').toLowerCase();
-    const accent = ROLE_ACCENT[role] ?? '#B44BFF';
-    const roleBg = ROLE_BG[role] ?? 'rgba(180,75,255,0.25)';
-    const hasPhoto = item.image && typeof item.image !== 'number' && item.image?.uri;
+    const accent = roleAccent(item.role);
+    const roleBg = accent + '40';
+    const hasPhoto = typeof item.image === 'number' || !!item.image?.uri;
     const initials = getInitials(item.name);
     const roleLabel = item.role ? item.role.charAt(0).toUpperCase() + item.role.slice(1) : 'Member';
 
@@ -134,7 +127,7 @@ export default function SwipeDeck({
         {/* Photo or initials background */}
         {hasPhoto ? (
           <ImageBackground
-            source={{ uri: item.image.uri }}
+            source={item.image}
             style={styles.cardImage}
             imageStyle={cardImageStyle}
           >
@@ -145,7 +138,7 @@ export default function SwipeDeck({
               style={StyleSheet.absoluteFill}
             />
             <CardOverlay item={item} accent={accent} roleBg={roleBg} roleLabel={roleLabel}
-              likeOpacity={likeOpacity} passOpacity={passOpacity} superOpacity={superOpacity}
+              likeOpacity={likeOpacity} passOpacity={passOpacity} superOpacity={onSuperLike ? superOpacity : undefined}
               onViewDetails={onViewDetails} isTop={isTop} />
           </ImageBackground>
         ) : (
@@ -162,7 +155,7 @@ export default function SwipeDeck({
               style={StyleSheet.absoluteFill}
             />
             <CardOverlay item={item} accent={accent} roleBg={roleBg} roleLabel={roleLabel}
-              likeOpacity={likeOpacity} passOpacity={passOpacity} superOpacity={superOpacity}
+              likeOpacity={likeOpacity} passOpacity={passOpacity} superOpacity={onSuperLike ? superOpacity : undefined}
               onViewDetails={onViewDetails} isTop={isTop} />
           </View>
         )}
@@ -177,7 +170,7 @@ export default function SwipeDeck({
     );
 
     if (!isTop) {
-      return <View style={[styles.card, styles.backCard]}>{content}</View>;
+      return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.card, styles.backCard]}>{content}</View>;
     }
     return disabled ? (
       <View style={styles.card}>{content}</View>
@@ -198,18 +191,20 @@ export default function SwipeDeck({
 
   return (
     <View style={styles.wrapper}>
-      {renderCard(next as any, false)}
-      {renderCard(activeCurrent as any, true)}
+      <View style={styles.stage}>
+        {next && renderCard(next, false)}
+        {activeCurrent && renderCard(activeCurrent, true)}
+      </View>
       {activeCurrent && (
         <View style={styles.actionBar} pointerEvents={disabled ? 'none' : 'auto'}>
           <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Pass"
             style={[styles.circleBtn, styles.passBtn]} onPress={() => forceSwipe('left')}>
             <Icon name="close" size={24} color="#FF5C7A" />
           </TouchableOpacity>
-          <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Super Like"
+          {onSuperLike && <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Super Like"
             style={[styles.circleBtn, styles.superBtn]} onPress={() => forceSwipe('up')}>
             <Icon name="star" size={22} color="#fff" />
-          </TouchableOpacity>
+          </TouchableOpacity>}
           <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Like"
             style={[styles.circleBtn, styles.likeActionBtn]} onPress={() => forceSwipe('right')}>
             <Icon name="heart" size={24} color="#fff" />
@@ -229,7 +224,7 @@ function CardOverlay({
   item: Profile; accent: string; roleBg: string; roleLabel: string;
   likeOpacity: Animated.AnimatedInterpolation<number>;
   passOpacity: Animated.AnimatedInterpolation<number>;
-  superOpacity: Animated.AnimatedInterpolation<number>;
+  superOpacity?: Animated.AnimatedInterpolation<number>;
   onViewDetails?: (p: Profile) => void;
   isTop: boolean;
 }) {
@@ -244,10 +239,10 @@ function CardOverlay({
           <Animated.View style={[styles.decisionLabel, styles.passLabel, { opacity: passOpacity }]}>
             <Text style={styles.passText}>PASS ✗</Text>
           </Animated.View>
-          <Animated.View style={[styles.decisionLabel, styles.superLabel, { opacity: superOpacity }]}>
+          {superOpacity && <Animated.View style={[styles.decisionLabel, styles.superLabel, { opacity: superOpacity }]}>
             <Icon name="star" size={16} color="#fff" />
             <Text style={styles.superText}> SUPER</Text>
-          </Animated.View>
+          </Animated.View>}
         </>
       )}
 
@@ -293,9 +288,10 @@ const styles = StyleSheet.create({
     position: 'relative',
     height: '100%',
   },
+  stage: {flex: 1, width: '100%', alignItems: 'center'},
   card: {
-    width: '88%',
-    height: '90%',
+    width: '96%',
+    height: '96%',
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOpacity: 0.3,
@@ -311,12 +307,12 @@ const styles = StyleSheet.create({
   backCard: {
     transform: [{ scale: 0.97 }, { translateY: 12 }],
     opacity: 0.25,
-    top: 30,
+    top: 4,
     position: 'absolute',
   },
   cardImage: {
     width: '100%',
-    height: '55%',
+    flex: 1,
     position: 'relative',
   },
   initialsWrap: {
@@ -417,6 +413,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   detailsContainer: {
+    backgroundColor: '#221B3A',
     position: 'relative',
     width: '100%',
   },
@@ -438,7 +435,7 @@ const styles = StyleSheet.create({
   superLabel: { alignSelf: 'center', top: 16, borderColor: '#FFB020', flexDirection: 'row', alignItems: 'center' },
   superText: { color: '#FFB020', fontFamily: 'Inter-Bold', fontSize: 14 },
   actionBar: {
-    flex: 1,
+    paddingTop: 8,
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',

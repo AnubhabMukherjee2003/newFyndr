@@ -1,5 +1,8 @@
+import {Field} from '../components/MatchingForm';
+import {useAppDialog} from '../components/AppDialog';
+import {entryScreen} from '../services/matching';
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
@@ -8,43 +11,43 @@ import tw from 'twrnc';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import AuthHeader from '../components/AuthHeader';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiService from '../services/api';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function LoginScreen() {
+    const {showDialog, dialog} = useAppDialog();
     const navigation = useNavigation<NavProp>();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
-    const insets = useSafeAreaInsets();
+
 
     const handleLogin = async () => {
         if (!email.trim()) {
-            Alert.alert('Error', 'Please enter your email');
+            showDialog('Error', 'Please enter your email');
             return;
         }
 
         if (!email.includes('@')) {
-            Alert.alert('Error', 'Please enter a valid email');
+            showDialog('Error', 'Please enter a valid email');
             return;
         }
 
         if (!password) {
-            Alert.alert('Password required', 'Enter your password to log in.');
+            showDialog('Password required', 'Enter your password to log in.');
             return;
         }
 
         setLoading(true);
         try {
             await apiService.login(email.trim().toLowerCase(), password);
-            navigation.reset({ index: 0, routes: [{ name: 'MainTabNavigator' }] });
+            navigation.reset({ index: 0, routes: [{ name: await entryScreen(await apiService.getUser()) }] });
         } catch (error: any) {
             if (error.message?.includes('not found')) {
-                Alert.alert(
+                showDialog(
                     'Account Not Found',
                     'No account found with this email. Would you like to sign up?',
                     [
@@ -53,7 +56,7 @@ export default function LoginScreen() {
                     ]
                 );
             } else {
-                Alert.alert('Error', error.message || 'Could not log in');
+                showDialog('Error', error.message || 'Could not log in');
             }
         } finally {
             setLoading(false);
@@ -61,7 +64,7 @@ export default function LoginScreen() {
     };
 
     return (
-        <Screen scroll keyboardOffset={insets.top + 56}>
+        <Screen scroll>
             <View style={[tw`items-center`, { paddingHorizontal: isSmall ? 12 : 24, paddingTop: 12 }]}>
                 <AuthHeader showBack />
 
@@ -79,7 +82,7 @@ export default function LoginScreen() {
                         { fontFamily: 'ZenDots-Regular' }
                     ]}
                 >
-                    Welcome To{'\n'}FYNDR
+                    Welcome To{'\n'}Match
                 </Text>
 
                 {/* Email input */}
@@ -93,7 +96,7 @@ export default function LoginScreen() {
                         Enter Your Email
                     </Text>
 
-                    <TextInput
+                    <Field
                         value={email}
                         onChangeText={setEmail}
                         placeholder="Enter your email"
@@ -114,7 +117,7 @@ export default function LoginScreen() {
 
                 <View style={tw`w-full mb-6`}>
                     <Text style={[tw`text-white mb-2`, { fontFamily: 'Inter-Medium' }]}>Password</Text>
-                    <TextInput
+                    <Field
                         accessibilityLabel="Password"
                         value={password}
                         onChangeText={setPassword}
@@ -148,7 +151,7 @@ export default function LoginScreen() {
                         style={tw`py-4 items-center`}
                     >
                         {loading ? (
-                            <ActivityIndicator color="#fff" />
+                            <Text accessibilityLiveRegion="polite" style={{color: '#fff', fontFamily: 'Inter-Medium', fontSize: 18}}>Logging in…</Text>
                         ) : (
                             <Text
                                 style={[
@@ -182,6 +185,7 @@ export default function LoginScreen() {
                     </Text>
 
                 </View>
+                {dialog}
             </Screen>
     );
 }
