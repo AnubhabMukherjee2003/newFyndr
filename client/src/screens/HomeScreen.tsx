@@ -1,7 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, Image, StyleSheet, ImageBackground } from 'react-native';
 import Screen from '../components/Screen';
-import {Action} from '../components/MatchingForm';
+import {browseCache} from '../services/browseCache';
+import {type FeedPage, feedProfileParams, matching, message, type FeedItem, type Match} from '../services/matching';
+import PersonCard from '../components/PersonCard';
+import {Action, form} from '../components/MatchingForm';
 import MainHeader from '../components/MainHeader';
 import apiService, { User } from '../services/api';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,13 +17,35 @@ function getInitials(name?: string): string {
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const [user, setUser] = useState<User | null>(null);
 
+  const [suggestions, setSuggestions] = useState<FeedItem[] | null>(null);
+  const [recent, setRecent] = useState<Match[] | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   useFocusEffect(
     useCallback(() => {
-      // Refresh from API so presigned URLs are always valid
-      apiService.refreshUser()
-        .then(setUser)
-        .catch(() => apiService.getUser().then(setUser).catch(() => {}));
-    }, [])
+      let live = true;
+      setLoading(true); setError('');
+      const recentMatches = (rows: Match[]) => rows.slice().sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 3);
+      const page = browseCache.peek<FeedPage>('feed');
+      const matches = browseCache.peek<Match[]>('matches');
+      setSuggestions(page?.items.slice(0, 3) ?? null);
+      setRecent(matches ? recentMatches(matches) : null);
+      const me = browseCache.peek<User>('me');
+      if (me) setUser(me);
+      else void apiService.getUser().then(saved => {if (live && saved) setUser(current => current ?? saved);}).catch(() => {});
+      Promise.allSettled([
+        apiService.refreshUser().then(me => {if (live) setUser(me);}),
+        matching.feed().then(result => {if (live) setSuggestions(result.items.slice(0, 3));}),
+        matching.matches().then(rows => {if (live) setRecent(recentMatches(rows));}),
+      ]).then(results => {
+        if (!live) return;
+        const failure = results.find(result => result.status === 'rejected');
+        if (failure?.status === 'rejected') setError(message(failure.reason));
+        setLoading(false);
+      });
+      return () => {live = false;};
+    }, [attempt])
   );
 
   const initials = getInitials(user?.fullName);
@@ -46,7 +71,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             <View>
               <Text style={{ color: '#fff', fontSize: 16, fontFamily: 'Inter-Medium' }}>Hi, {firstName} 👋</Text>
               <Text style={{ color: '#C8C8E4', fontSize: 13, fontFamily: 'Inter-Regular' }}>
-                {user?.role ? user.role : "Let's Get You Ready To Make Your First Connection."}
+                {user?.roleSchema?.roleName || "Let's Get You Ready To Make Your First Connection."}
               </Text>
             </View>
           </View>
@@ -76,6 +101,20 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
 
           {/* Matches */}
           <View style={{padding: 18, gap: 12}}>
+            {!!error && <><Text style={form.error}>{error}</Text><Action title="Try again" onPress={() => setAttempt(n => n + 1)}/></>}
+            {loading && !suggestions && !recent && <Text style={form.body}>Loading profiles…</Text>}
+            {suggestions && <>
+                <Text style={form.label}>Suggested profiles</Text>
+                {suggestions.length ? suggestions.map(row => <PersonCard key={row.candidate.id} person={row.candidate} role={row.candidate.role} score={row.score} tier={row.matchTier}>
+                  <Action title="View profile" onPress={() => navigation.navigate('UserDetailScreen', feedProfileParams(row))}/>
+                </PersonCard>) : <Text style={form.body}>You’re caught up on suggestions.</Text>}
+              </>}
+            {recent && <>
+                <Text style={form.label}>Recent matches</Text>
+                {recent.length ? recent.map(row => <PersonCard key={row.id} person={row.receiver} role={row.receiver.roleSchema}>
+                  <Action title="View profile" onPress={() => navigation.navigate('UserDetailScreen', {personId: row.receiver.id})}/>
+                </PersonCard>) : <Text style={form.body}>A match appears when you both like each other.</Text>}
+              </>}
             <Action title="Discover profiles" active onPress={() => navigation.navigate("Discover")}/>
             <Action title="View matches" onPress={() => navigation.navigate("Matches")}/>
           </View>

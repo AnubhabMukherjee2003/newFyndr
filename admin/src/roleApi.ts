@@ -1,4 +1,7 @@
+import type {CatalogueModule} from './moduleContract';
+
 export interface Role {
+  description?: string | null;
   id: string;
   roleName: string;
   isActive: boolean;
@@ -6,7 +9,7 @@ export interface Role {
 }
 export interface RoleDetails extends Role {
   assignedRoleLinks: {targetRoleId: string}[];
-  roleModules: {id: string; direction: 'PROVIDE' | 'REQUIRE'; requirementQuestion?: string; targetRoleId?: string; module: {name: string; providerQuestion: string}}[];
+  roleModules: {id: string; direction: 'PROVIDE' | 'REQUIRE'; requirementQuestion?: string; targetRoleId?: string; weight: number | null; matchStrategy: string | null; module: CatalogueModule}[];
 }
 export interface Preview {
   assignedTargets: {targetRoleId: string; targetRoleName: string; provideModules: string[]}[];

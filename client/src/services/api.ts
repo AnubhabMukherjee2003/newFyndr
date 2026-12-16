@@ -1,3 +1,4 @@
+import {browseCache} from './browseCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {API_BASE_URL} from './mobileConfig';
@@ -229,7 +230,7 @@ class ApiService {
   async clearAuth(): Promise<void> {
     this.sessionEpoch++;
     this.token = null;
-    await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, TRUST_BOARD_KEY]);
+    await Promise.all([browseCache.reset(), AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, TRUST_BOARD_KEY])]);
   }
 
   async isAuthenticated(): Promise<boolean> {
@@ -298,6 +299,11 @@ class ApiService {
       throw new HttpError(response.status, detail || 'Request failed (' + response.status + ')');
     }
     const body = await response.text();
+    if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
+    if (options.method && options.method !== 'GET') {
+      if (endpoint.startsWith('/api/users/me')) browseCache.invalidate('me', 'feed', 'matches');
+      if (endpoint.startsWith('/api/interactions/')) browseCache.invalidate('feed', 'matches');
+    }
     return body ? JSON.parse(body) : ({} as T);
   }
 
@@ -333,6 +339,7 @@ class ApiService {
 
     await this.clearAuth();
     try {
+      browseCache.start(user.id);
       await this.saveUser(user);
       if (user.trustBoard) await this.saveTrustBoard(user.trustBoard);
       await this.saveToken(token);
@@ -348,13 +355,11 @@ class ApiService {
   }
 
   /** Fetch fresh enriched user (with trustBoard + preview URLs) and persist to AsyncStorage */
-  async refreshUser(): Promise<User> {
-    const user = await this.getCurrentUser();
-    await this.saveUser(user);
-    if (user.trustBoard) {
-      await this.saveTrustBoard(user.trustBoard);
-    }
-    return user;
+  async refreshUser(force = false): Promise<User> {
+    return browseCache.read('me', () => this.getCurrentUser(), force, 60_000, async user => {
+      await this.saveUser(user);
+      if (user.trustBoard) await this.saveTrustBoard(user.trustBoard);
+    });
   }
 
   // ============ User APIs ============

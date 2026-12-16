@@ -24,7 +24,7 @@ export default function DiscoverCard({item, disabled, onOpen, onLike, onPass}: P
   const city = candidate.profileData?.city ?? candidate.profileData?.City;
 
   return <View style={[styles.card, {borderColor: accent}]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={'View profile: ' + name + ', ' + role}
+    <Pressable accessibilityRole="button" accessibilityLabel={'View profile: ' + name + ', ' + role + ', ' + (score == null ? 'No match score yet' : Math.round(score * 100) + '% match')}
       onPress={onOpen} style={[styles.portrait, {backgroundColor: accent + '2E'}]}>
       {photo && photo !== failedPhoto ? (
         <Image source={{uri: photo}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailedPhoto(photo)}/>
@@ -39,7 +39,9 @@ export default function DiscoverCard({item, disabled, onOpen, onLike, onPass}: P
         <Text style={[styles.role, {color: accent}]} numberOfLines={1}>{role}</Text>
       </View>
       <View style={styles.caption}>
-        {score != null && <Text style={[styles.score, {color: accent}]}>{Math.round(score * 100)}% match</Text>}
+        <Text style={[styles.score, {color: score == null ? colors.textSecondary : accent}]}>
+          {score == null ? 'No match score yet' : Math.round(score * 100) + '% match'}
+        </Text>
         <Text style={styles.name} numberOfLines={2}>{name}</Text>
         {typeof city === 'string' && city.trim() !== '' && <Text style={styles.city} numberOfLines={1}>{city}</Text>}
       </View>

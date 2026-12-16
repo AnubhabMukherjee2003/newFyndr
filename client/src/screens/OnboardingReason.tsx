@@ -15,11 +15,11 @@ export default function OnboardingReason({navigation}: NativeStackScreenProps<Ro
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
   const lock = useRef(false);
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     setBusy(true);
     setError('');
     try {
-      const [list, current] = await Promise.all([matching.roles(), api.refreshUser()]);
+      const [list, current] = await Promise.all([matching.roles(force), api.refreshUser(force)]);
       setRoles(list);
       setUser(current);
     } catch (e) { setError(message(e)); }
@@ -34,7 +34,7 @@ export default function OnboardingReason({navigation}: NativeStackScreenProps<Ro
     setError('');
     try {
       // Assigning even the current role on the server deletes existing answers.
-      const current = await api.refreshUser();
+      const current = await api.refreshUser(true);
       if (current.roleSchema?.id !== user.roleSchema?.id) {
         setUser(current);
         throw Error('Your role has changed. Review your selection and try again.');
@@ -62,7 +62,7 @@ export default function OnboardingReason({navigation}: NativeStackScreenProps<Ro
       {!!role.description && <Text style={form.body}>{role.description}</Text>}
       <Action title={role.id === user?.roleSchema?.id ? 'Continue with current role' : 'Select ' + role.roleName} disabled={busy || !user} onPress={() => choose(role)}/>
     </View>)}
-    {!busy && (!!error || !roles.length) && <Action title="Check again" onPress={load}/>}
+    {!busy && (!!error || !roles.length) && <Action title="Check again" onPress={() => load(true)}/>}
     {navigation.canGoBack() && <Action title="Back" disabled={busy} onPress={() => navigation.goBack()}/>}
     <Action title="Sign out" disabled={busy} onPress={async () => { await api.logout(); navigation.reset({index: 0, routes: [{name: 'LoginScreen'}]}); }}/>
     {dialog}

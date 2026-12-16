@@ -28,5 +28,5 @@ export type RootStackParamList = {
     JoinerProfileScreen: undefined;
     InvestorProfileScreen: undefined;
     SwipeScreen: { profiles: any[]; initialIndex?: number } | undefined;
-    UserDetailScreen: { personId: string };
+    UserDetailScreen: { personId: string; fromFeed?: boolean; score?: number | null; coverage?: number; matchTier?: 'BASE' | 'SCORED' };
 };

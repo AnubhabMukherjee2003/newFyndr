@@ -11,14 +11,15 @@ export const form = StyleSheet.create({
   card: {backgroundColor: colors.card, padding: 16, borderRadius: 16, gap: 10, borderWidth: 1, borderColor: colors.cardBorder},
   row: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10},
   input: {borderWidth: 1, borderColor: '#63587E', color: colors.textPrimary, backgroundColor: colors.card, paddingHorizontal: 12, minHeight: 46, borderRadius: 10},
-  button: {borderWidth: 1, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 16, borderColor: '#775899', alignItems: 'center'},
-  active: {backgroundColor: '#7135A6'},
+  button: {minHeight: 46, justifyContent: 'center', borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: '#271E3C', borderColor: '#75628F', alignItems: 'center'},
+  pressed: {opacity: 0.78},
+  active: {backgroundColor: '#7034AA', borderColor: '#9867C9'},
   disabled: {opacity: 0.5},
   buttonText: {fontFamily: typography.fonts.medium, color: colors.textPrimary, fontSize: 15},
 });
 export function Action({title, onPress, active, disabled}: {title: string; onPress: () => void; active?: boolean; disabled?: boolean}) {
   return <Pressable accessibilityRole="button" accessibilityState={{disabled, selected: active}} disabled={disabled} onPress={onPress}
-    style={[form.button, active && form.active, disabled && form.disabled]}><Text style={form.buttonText}>{title}</Text></Pressable>;
+    style={({pressed}) => [form.button, active && form.active, pressed && form.pressed, disabled && form.disabled]}><Text style={form.buttonText}>{title}</Text></Pressable>;
 }
 export function Field({onFocus, onBlur, style, ...props}: TextInputProps) {
   const [focused, setFocused] = useState(false);

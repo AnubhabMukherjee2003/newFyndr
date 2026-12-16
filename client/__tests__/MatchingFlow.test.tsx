@@ -4,6 +4,7 @@ import {Modal} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../src/services/api';
 import {beginSetup, entryScreen, finishSetup, matching} from '../src/services/matching';
+import ImagePicker from 'react-native-image-crop-picker';
 import ProfileField, {fieldValue} from '../src/components/ProfileField';
 import CreateProfileScreen from '../src/screens/CreateProfileScreen';
 import {Action} from '../src/components/MatchingForm';
@@ -39,6 +40,29 @@ test('role selection never reassigns the current role and erases its answers', a
   expect(assign).not.toHaveBeenCalled();
   expect(navigation.replace).toHaveBeenCalledWith('CreateProfileScreen');
   await act(async () => tree!.unmount());
+});
+
+test('photo changes stay in the draft until saved and removal clears a saved photo', async () => {
+  const previous = 'https://example.test/avatar.jpg';
+  const photo = jest.spyOn(matching, 'photo').mockResolvedValue({});
+  jest.spyOn(api, 'refreshUser').mockResolvedValue({...user, profilePhotoUrl: previous});
+  jest.spyOn(matching, 'schema').mockResolvedValue({...role, profileTemplate: {}, roleModules: []});
+  let tree: renderer.ReactTestRenderer;
+  const navigation = {canGoBack: () => true, goBack: jest.fn()};
+  await act(async () => {tree = renderer.create(<CreateProfileScreen navigation={navigation as any} route={{name: 'EditProfileScreen'} as any}/>);});
+  const press = (title: string) => tree.root.findAllByType(Action).find(a => a.props.title === title)!.props.onPress();
+  jest.mocked(ImagePicker.openPicker).mockRejectedValueOnce({code: 'E_PICKER_CANCELLED'});
+  await act(async () => press('Change photo'));
+  expect(photo).not.toHaveBeenCalled();
+  jest.mocked(ImagePicker.openPicker).mockResolvedValueOnce({mime: 'image/jpeg', data: '/9j/2Q=='} as never);
+  await act(async () => press('Change photo'));
+  expect(photo).not.toHaveBeenCalled();
+  await act(async () => press('Save profile'));
+  expect(photo).toHaveBeenLastCalledWith('data:image/jpeg;base64,/9j/2Q==');
+  await act(async () => press('Remove photo'));
+  await act(async () => press('Save profile'));
+  expect(photo).toHaveBeenLastCalledWith('');
+  await act(async () => tree.unmount());
 });
 
 test('profile values retain false, zero, arrays and numeric ranges', () => {

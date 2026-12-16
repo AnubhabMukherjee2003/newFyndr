@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import MainHeader from '../components/MainHeader';
+import {browseCache} from '../services/browseCache';
 import Screen from '../components/Screen';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,9 +26,12 @@ export default function ProfileScreen() {
 
     useFocusEffect(
         useCallback(() => {
-            apiService.refreshUser()
-                .then(setUser)
-                .catch(() => apiService.getUser().then(setUser).catch(() => {}));
+            let live = true;
+            const user = browseCache.peek<User>('me');
+            if (user) setUser(user);
+            else apiService.getUser().then(saved => {if (live && saved) setUser(current => current ?? saved);}).catch(() => {});
+            apiService.refreshUser().then(current => {if (live) setUser(current);}).catch(() => {});
+            return () => { live = false; };
         }, [])
     );
 

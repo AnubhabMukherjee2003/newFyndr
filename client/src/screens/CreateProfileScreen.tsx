@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
+import ProfilePhotoPicker from '../components/ProfilePhotoPicker';
 import Screen from '../components/Screen';
 import {Action, form} from '../components/MatchingForm';
 import ProfileField, {Draft, fieldValue, profileTemplateField} from '../components/ProfileField';
@@ -30,7 +31,7 @@ export default function CreateProfileScreen({navigation, route}: Props) {
       const current = await api.refreshUser();
       if (!live) return;
       if (!current.roleSchema) { navigation.replace('OnboardingReason'); return; }
-      const definition = await matching.schema(current.roleSchema.id);
+      const definition = await matching.schema(current.roleSchema.id, attempt > 0);
       if (!live) return;
       setUser(current);
       setSchema(definition);
@@ -53,7 +54,6 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     setError('');
     try {
       if (!name.trim()) throw Error('Enter your name.');
-      const photoUrl = String(fieldValue('url', photo, 'Profile photo') || '');
       const data = {...user.profileData};
       for (const {key, value} of profileFields) {
         if (value === undefined) delete data[key]; else data[key] = value;
@@ -81,9 +81,9 @@ export default function CreateProfileScreen({navigation, route}: Props) {
         await matching.clearAnswer(key);
         setUser(u => u && ({...u, moduleAnswers: u.moduleAnswers?.filter(a => a.roleModuleId !== key)}));
       }
-      if (photoUrl !== (user.profilePhotoUrl || '')) {
-        await matching.photo(photoUrl);
-        setUser(u => u && ({...u, profilePhotoUrl: photoUrl}));
+      if (photo !== (user.profilePhotoUrl || '')) {
+        await matching.photo(photo);
+        setUser(u => u && ({...u, profilePhotoUrl: photo}));
       }
       await api.refreshUser();
       await finishSetup(user);
@@ -97,7 +97,7 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     {busy && <Text style={form.body}>{schema ? 'Saving…' : 'Loading profile…'}</Text>}
     {schema && <View style={{gap: 14}} pointerEvents={busy ? 'none' : 'auto'}>
       <ProfileField label="Name" type="TEXT" value={name} onChange={v => setName(String(v ?? ''))}/>
-      <ProfileField label="Profile photo URL" type="url" value={photo} onChange={v => setPhoto(String(v ?? ''))}/>
+      <ProfilePhotoPicker value={photo} onChange={setPhoto}/>
       {profileFields.map(({key, type, error: fieldError}) => <ProfileField key={key} label={key} type={type} value={fields[key]} error={fieldError}
         onChange={v => setFields(old => ({...old, [key]: v}))}/>)}
       {(['PROVIDE', 'REQUIRE'] as const).map(direction => {

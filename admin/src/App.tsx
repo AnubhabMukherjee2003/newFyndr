@@ -1,13 +1,15 @@
 import {useEffect, useState} from 'react';
 import type {FormEvent} from 'react';
+import ModuleCatalogue from './ModuleCatalogue';
+import OnboardingPreview from './OnboardingPreview';
 import RoleMatching from './RoleMatching';
 import {accountId, errorMessage, request, rolePath, sessionEvent} from './roleApi';
 import type {Role, Preview} from './roleApi';
 import './App.css';
 
-type Draft = {original: Role | null; id: string; name: string; active: boolean; fields: {key: string; type: string}[]};
+type Draft = {original: Role | null; id: string; name: string; description: string; active: boolean; fields: {key: string; type: string}[]};
 const makeDraft = (role: Role | null): Draft => ({
-  original: role, id: role?.id || '', name: role?.roleName || '', active: role?.isActive ?? true,
+  original: role, id: role?.id || '', name: role?.roleName || '', description: role?.description || '', active: role?.isActive ?? true,
   fields: Object.entries(role?.profileTemplate || {}).map(([key,type]) => ({key,type})),
 });
 
@@ -25,7 +27,7 @@ function App() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [configure, setConfigure] = useState<Role | null>(null);
-  const [tab, setTab] = useState<'roles'|'preview'>('roles');
+  const [tab, setTab] = useState<'roles'|'modules'|'preview'>('roles');
   const [previewId, setPreviewId] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewError, setPreviewError] = useState('');
@@ -35,6 +37,7 @@ function App() {
       const next = localStorage.getItem('admin_token');
       setToken(next);
       if (!next) {
+        setLoading(true);
         setRoles([]); setConfigure(null); setPreview(null); setNotice('');
         setLoginError('Your session expired. Sign in again to continue.');
         setEditorError('');
@@ -45,14 +48,14 @@ function App() {
   }, []);
   function signOut() {
     localStorage.removeItem('admin_token');
-    setToken(null); setRoles([]); setDraft(null); setConfigure(null);
+    setLoading(true); setToken(null); setRoles([]); setDraft(null); setConfigure(null);
     setTab('roles'); setPreviewId(''); setNotice(''); setLoginError('');
   }
   useEffect(() => {
     if (!token) return;
     let live = true;
     async function load() {
-      setLoading(true); setError('');
+      setError('');
       try {
         const account = await request<{role: string}>('/users/me', token);
         if (!live) return;
@@ -98,7 +101,7 @@ function App() {
       if (!draft.original && id && roles.some(r => r.id === id)) throw new Error('This ID is already in use.');
       const fields = draft.fields.map(f => [f.key.trim(), f.type]);
       if (fields.some(([key]) => !key) || new Set(fields.map(([key]) => key)).size !== fields.length) throw new Error('Give each profile field a unique name.');
-      const body = {roleName, isActive: draft.active, profileTemplate: Object.fromEntries(fields)};
+      const body = {roleName, description: draft.description.trim() || null, isActive: draft.active, profileTemplate: Object.fromEntries(fields)};
       const saved = draft.original
         ? await request<Role>(rolePath(draft.original.id), token, 'PATCH', body)
         : await request<Role>('/admin/roles', token, 'POST', {...body, ...(id ? {id} : {})});
@@ -130,10 +133,11 @@ function App() {
     <header className="dashboard-header"><h1>Matchmaking Engine <span className="neon-text">Admin</span></h1>
       <button className="secondary-btn" onClick={signOut}>Sign out</button></header>
     <nav className="tabs"><button className={'tab-btn ' + (tab === 'roles' ? 'active' : '')} onClick={() => setTab('roles')}>Role Schemas</button>
+      <button className={'tab-btn ' + (tab === 'modules' ? 'active' : '')} onClick={() => setTab('modules')}>Module catalogue</button>
       <button className={'tab-btn ' + (tab === 'preview' ? 'active' : '')} onClick={() => {setPreview(null); setPreviewError(''); setTab('preview'); if (tab === 'preview') setRevision(n => n + 1);}}>Propagation Hints</button></nav>
     <main className="glass-panel panel-container">
       {loading ? <p>Loading roles…</p> : error ? <><p role="alert">{error}</p><button className="secondary-btn" onClick={() => setRevision(n => n+1)}>Try again</button></> :
-        tab === 'roles' ? <>
+        tab === 'modules' ? <ModuleCatalogue token={token}/> : tab === 'roles' ? <>
           <div className="panel-header"><h2>Configured Role Schemas</h2><button className="neon-btn" onClick={() => open(null)}>+ Add Role Schema</button></div>
           {notice && <p role="status">{notice}</p>}
           {roles.length === 0 ? <p>No role schemas created yet.</p> : <div className="table-scroll"><table className="custom-table"><thead><tr>
@@ -147,6 +151,7 @@ function App() {
           <h2>Propagation preview</h2>
           {roles.length ? <label className="field preview-field">Source role<select value={previewId} onChange={e => {setPreview(null); setPreviewError(''); setPreviewId(e.target.value);}}>
             <option value="">Choose a role</option>{roles.map(r => <option key={r.id} value={r.id}>{r.roleName}</option>)}</select></label> : <p>Create a role to preview its matching configuration.</p>}
+          {roles.some(r => r.id === previewId && r.isActive) && <OnboardingPreview key={previewId} roleId={previewId} token={token}/>}
           {previewError && <p role="alert">{previewError}</p>}
           {previewId && !preview && !previewError && <p>Loading preview…</p>}
           {preview && (preview.assignedTargets.length ? preview.assignedTargets.map(t => <p key={t.targetRoleId}>{t.targetRoleName} · {t.provideModules.join(', ') || 'No provider modules'}</p>) : <p>No assigned roles.</p>)}
@@ -158,6 +163,7 @@ function App() {
       {editorError && <p role="alert">{editorError}</p>}
       <label className="field">Unique ID (optional)<input disabled={!!draft.original} value={draft.id} placeholder="Generated if empty" onChange={e => setDraft({...draft, id: e.target.value})}/></label>
       <label className="field">Display Name<input required value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})}/></label>
+      <label className="field">Description<input value={draft.description} onChange={e => setDraft({...draft, description: e.target.value})}/></label>
       <label className="check-field"><input type="checkbox" checked={draft.active} onChange={e => setDraft({...draft, active: e.target.checked})}/> Active in mobile onboarding</label>
       <h3>Profile fields</h3>
       {draft.fields.map((field, index) => <div className="kv-row" key={index}>

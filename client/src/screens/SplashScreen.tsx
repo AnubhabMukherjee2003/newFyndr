@@ -1,3 +1,4 @@
+import {browseCache} from '../services/browseCache';
 import {entryScreen} from '../services/matching';
 import React, { useEffect, useState } from 'react';
 import { Text, Image, StyleSheet } from 'react-native';
@@ -19,7 +20,15 @@ export default function SplashScreen(props: Props) {
     setError('');
     async function restore() {
       const signedIn = await apiService.isAuthenticated();
-      const screen = signedIn ? await entryScreen(await apiService.refreshUser()) : 'LoginScreen';
+      const saved = signedIn ? await apiService.getUser() : null;
+      if (!live) return;
+      if (saved) await browseCache.restore(saved.id);
+      if (!live) return;
+      const current = signedIn ? await apiService.refreshUser(true).catch(e => {
+        if (saved && e instanceof TypeError && /network|fetch|internet/i.test(e.message)) return saved;
+        throw e;
+      }) : null;
+      const screen = signedIn ? await entryScreen(current) : 'LoginScreen';
       if (live) navigation.replace(screen);
     }
     restore().catch(e => { if (live) setError(e.message || 'Could not load your profile.'); });
