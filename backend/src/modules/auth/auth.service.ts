@@ -21,7 +21,7 @@ export async function register(name: string, email: string, password: string) {
 export async function login(email: string, password: string) {
   const emailLower = email.toLowerCase().trim();
   const user = await prisma.user.findUnique({ where: { email: emailLower } });
-  if (!user) throw new AppError(401, "Invalid credentials");
+  if (!user || !user.isActive) throw new AppError(401, "Invalid credentials");
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) throw new AppError(401, "Invalid credentials");
@@ -34,7 +34,7 @@ export async function refresh(refreshToken: string) {
     const payload = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as JwtPayload;
     // Verify user still exists
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
-    if (!user) throw new AppError(401, "User not found");
+    if (!user || !user.isActive) throw new AppError(401, "User not found");
     
     return signTokens(user.id, user.role as "USER" | "ADMIN");
   } catch (e) {

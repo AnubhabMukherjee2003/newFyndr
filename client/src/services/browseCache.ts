@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-type Entry = {value: unknown; time: number};
+export type Validator<T> = {previous?: T; tag?: string};
+type Entry = {value: unknown; time: number; tag?: string};
 const ttl = 60_000;
 const maxAge = 24 * 60 * ttl;
 const diskKeys = {feed: '@match/browse/v1/feed', matches: '@match/browse/v1/matches'};
@@ -23,7 +24,7 @@ export class BrowseCache {
         const name = key === diskKeys.feed ? 'feed' : 'matches';
         const valid = name === 'matches' ? Array.isArray(record.value) : Array.isArray(record.value?.items);
         if (record.owner === owner && valid && Date.now() - record.time < maxAge && !entries.has(name)) {
-          entries.set(name, {value: record.value, time: record.time});
+          entries.set(name, {value: record.value, time: record.time, tag: typeof record.tag === 'string' ? record.tag : undefined});
         }
       } catch { /* Ignore incomplete snapshots. */ }
     }
@@ -43,19 +44,20 @@ export class BrowseCache {
     if (entry && Date.now() - entry.time < maxAge) return entry.value as T;
   }
 
-  async read<T>(key: string, fetchValue: () => Promise<T>, force = false, lifetime = ttl, onFresh?: (value: T) => Promise<void>): Promise<T> {
+  async read<T>(key: string, fetchValue: (validator: Validator<T>) => Promise<T>, force = false, lifetime = ttl, onFresh?: (value: T) => Promise<void>): Promise<T> {
     const entry = this.entries.get(key);
     const pending = this.pending.get(key);
     if (pending) return pending as Promise<T>;
     if (!force && entry && Date.now() - entry.time < lifetime) return entry.value as T;
-    const request = Promise.resolve().then(fetchValue).then(async value => {
+    const validator: Validator<T> = entry && Date.now() - entry.time < maxAge ? {previous: entry.value as T, tag: entry.tag} : {};
+    const request = Promise.resolve().then(() => fetchValue(validator)).then(async value => {
       if (this.pending.get(key) !== request) throw Error('This view changed. Refresh to see the latest version.');
-      const next = {time: Date.now(), value};
+      const next = {time: Date.now(), value, tag: validator.tag};
       this.entries.set(key, next);
       // Bound the number of separately visited profile and schema entries.
       const detailKeys = [...this.entries.keys()].filter(k => k.startsWith('person/') || k.startsWith('schema/'));
       if (detailKeys.length > 20) this.entries.delete(detailKeys[0]);
-      if (this.owner && listKey(key)) {
+      if (this.owner && listKey(key) && value !== entry?.value) {
         const payload = JSON.stringify({...next, owner: this.owner});
         // Avatar data URLs can make a list too large for one Android storage row.
         const write = payload.length <= 350_000 ? AsyncStorage.setItem(diskKeys[key], payload) : AsyncStorage.removeItem(diskKeys[key]);

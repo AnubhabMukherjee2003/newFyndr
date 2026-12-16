@@ -1,74 +1,128 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
+import { env } from "../../config/env";
 
-export async function like(senderId: string, receiverId: string) {
-  if (senderId === receiverId) throw new AppError(400, "Cannot like yourself");
+export const publicPerson = {
+  id: true,
+  name: true,
+  profilePhotoUrl: true,
+  profileData: true,
+  roleSchema: { select: { id: true, roleName: true, description: true } },
+} as const;
 
-  const receiver = await prisma.user.findUnique({
-    where: { id: receiverId },
-    select: { id: true },
-  });
-  if (!receiver) throw new AppError(404, "Target user not found");
-
+async function swipe(
+  userId: string,
+  targetId: string,
+  type: "LIKE" | "PASS",
+  superLike = false
+) {
+  if (userId === targetId) throw new AppError(400, "Choose another profile");
   return prisma.$transaction(async (tx) => {
-    await tx.interaction.upsert({
-      where: { senderId_receiverId: { senderId, receiverId } },
-      create: { senderId, receiverId, type: "LIKE" },
-      update: { type: "LIKE" },
+    // Lock both members in the same order so simultaneous reciprocal likes produce one match.
+    const active = await tx.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT id FROM "User" WHERE id IN (${userId}, ${targetId}) AND "isActive" ORDER BY id FOR UPDATE`
+    );
+    if (active.length !== 2) throw new AppError(404, "Profile unavailable");
+    const pair = { senderId: userId, receiverId: targetId };
+    const previous = await tx.interaction.findUnique({
+      where: { senderId_receiverId: pair },
     });
-
-    const reverse = await tx.interaction.findUnique({
-      where: { senderId_receiverId: { senderId: receiverId, receiverId: senderId } },
-      select: { type: true },
-    });
-
-    if (reverse?.type === "LIKE") {
-      await tx.interaction.updateMany({
-        where: { senderId, receiverId },
-        data: { type: "MATCH" },
-      });
-      await tx.interaction.updateMany({
-        where: { senderId: receiverId, receiverId: senderId },
-        data: { type: "MATCH" },
-      });
-      return { matched: true };
+    if (previous) {
+      if (previous.type === "MATCH") return { matched: true };
+      if (previous.type === type && previous.superLike === superLike)
+        return { matched: false, passed: type === "PASS" };
+      throw new AppError(409, "Rewind your previous swipe first.");
     }
-
-    return { matched: false };
-  });
-}
-
-export async function pass(senderId: string, receiverId: string) {
-  if (senderId === receiverId) throw new AppError(400, "Cannot pass yourself");
-
-  // Verify receiver exists
-  const receiverExists = await prisma.user.findUnique({ where: { id: receiverId } });
-  if (!receiverExists) throw new AppError(404, "Target user not found");
-
-  await prisma.interaction.upsert({
-    where:  { senderId_receiverId: { senderId, receiverId } },
-    create: { senderId, receiverId, type: "PASS" },
-    update: { type: "PASS" },
-  });
-  return { passed: true };
-}
-
-export async function getMatches(userId: string) {
-  const matches = await prisma.interaction.findMany({
-    where: { senderId: userId, type: "MATCH" },
-    select: {
-      id: true,
-      createdAt: true,
-      receiver: {
-        select: {
-          id: true,
-          name: true,
-          profilePhotoUrl: true,
-          profileData: true,
-          roleSchema: { select: { id: true, roleName: true, description: true } },
-        },
+    if (env.DAILY_SWIPE_LIMIT) {
+      const start = new Date();
+      start.setUTCHours(0, 0, 0, 0);
+      const count = await tx.swipeEvent.count({
+        where: { userId, createdAt: { gte: start } },
+      });
+      if (count >= env.DAILY_SWIPE_LIMIT)
+        throw new AppError(
+          429,
+          "Daily swipe limit reached. Try again tomorrow."
+        );
+    }
+    await tx.swipeEvent.create({ data: { userId, targetId } });
+    const reverse = await tx.interaction.findUnique({
+      where: {
+        senderId_receiverId: { senderId: targetId, receiverId: userId },
       },
-    },
+    });
+    const matched = type === "LIKE" && reverse?.type === "LIKE";
+    await tx.interaction.create({
+      data: { ...pair, type: matched ? "MATCH" : type, superLike },
+    });
+    if (matched) {
+      await tx.interaction.update({
+        where: { id: reverse.id },
+        data: { type: "MATCH" },
+      });
+      await tx.notice.createMany({
+        data: [
+          { userId, actorId: targetId, kind: "match" },
+          { userId: targetId, actorId: userId, kind: "match" },
+        ],
+      });
+    } else if (type === "LIKE") {
+      await tx.notice.create({
+        data: {
+          userId: targetId,
+          actorId: userId,
+          kind: superLike ? "super_like" : "like",
+        },
+      });
+    }
+    return { matched, passed: type === "PASS" };
   });
-  return matches;
+}
+
+export const like = (userId: string, target: string) =>
+  swipe(userId, target, "LIKE");
+export const pass = (userId: string, target: string) =>
+  swipe(userId, target, "PASS");
+export const superLike = (userId: string, target: string) =>
+  swipe(userId, target, "LIKE", true);
+
+export async function rewind(userId: string) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const event = await tx.swipeEvent.findFirst({
+      where: { userId, undone: false },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    if (!event) throw new AppError(409, "No swipe to rewind.");
+    const removed = await tx.interaction.deleteMany({
+      where: {
+        senderId: userId,
+        receiverId: event.targetId,
+        type: { in: ["PASS", "LIKE"] },
+      },
+    });
+    if (!removed.count)
+      throw new AppError(409, "A mutual match cannot be rewound.");
+    await tx.notice.deleteMany({
+      where: {
+        userId: event.targetId,
+        actorId: userId,
+        kind: { in: ["like", "super_like"] },
+      },
+    });
+    await tx.swipeEvent.update({
+      where: { id: event.id },
+      data: { undone: true },
+    });
+    return { rewound: true };
+  });
+}
+
+export function getMatches(userId: string) {
+  return prisma.interaction.findMany({
+    where: { senderId: userId, type: "MATCH", receiver: { isActive: true } },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, createdAt: true, receiver: { select: publicPerson } },
+  });
 }

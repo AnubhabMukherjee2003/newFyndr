@@ -38,6 +38,22 @@ test('warm Home, Discover, Matches and Profile share reads, while pull-to-refres
   expect(transport).toHaveBeenCalledTimes(11);
 });
 
+test('a feed refresh reuses a validated list without transferring its photos again', async () => {
+  const changed = {...page, nextCursor: 'new-page'};
+  const transport = jest.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(page), {headers: {etag: '"one"'}}))
+    .mockResolvedValueOnce(new Response(null, {status: 304}))
+    .mockResolvedValueOnce(new Response(JSON.stringify(changed), {headers: {etag: '"two"'}}));
+  global.fetch = transport;
+  const first = await matching.feed();
+  expect(await matching.feed(null, true)).toBe(first);
+  expect(transport.mock.calls[1][1].headers.get('If-None-Match')).toBe('"one"');
+  expect(transport.mock.calls[1][1].headers.get('Authorization')).toBe('Bearer test-token');
+  browseCache.invalidate('feed');
+  expect(await matching.feed()).toEqual(changed);
+  expect(transport.mock.calls[2][1].headers.has('If-None-Match')).toBe(false);
+});
+
 test('expired lists stay readable during failed refresh; refresh succeeds on retry', async () => {
   let now = 1000000;
   jest.spyOn(Date, 'now').mockImplementation(() => now);

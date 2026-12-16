@@ -21,6 +21,7 @@ export interface Schema extends Role {
   roleModules: Question[];
 }
 export interface Person {
+  createdAt?: string;
   id: string;
   name: string;
   profilePhotoUrl?: string | null;
@@ -46,11 +47,22 @@ export const matching = {
   clearAnswer: (key: string) => api.request(me + '/module-answers/' + id(key), {method: 'DELETE'}),
   photo: (url: string) => api.request(me + '/profile-photo', url ? json('POST', {profilePhotoUrl: url}) : {method: 'DELETE'}),
   feed: (cursor?: string | null, force = false) => {
-    const load = () => api.request<FeedPage>('/api/feed?limit=20' + (cursor ? '&cursor=' + id(cursor) : ''));
-    return cursor ? load() : browseCache.read('feed', load, force);
+    const path = '/api/feed?limit=20' + (cursor ? '&cursor=' + id(cursor) : '');
+    const read = async (validator?: import('./browseCache').Validator<FeedPage>) => {
+      const page = await api.request<FeedPage>(path, {}, validator);
+      if (page === validator?.previous) return page;
+      for (const {candidate} of page.items) {
+        if (candidate.profilePhotoUrl?.startsWith('/api/media/photo/')) {
+          candidate.profilePhotoUrl = api.baseUrl + candidate.profilePhotoUrl;
+        }
+      }
+      return page;
+    };
+    return cursor ? read() : browseCache.read<FeedPage>('feed', read, force);
   },
-  interact: (action: 'like' | 'pass', personId: string) => api.request<{matched?: boolean}>('/api/interactions/' + action + '/' + id(personId), {method: 'POST'}),
-  matches: (force = false) => browseCache.read('matches', () => api.request<Match[]>('/api/interactions/matches'), force),
+  rewind: () => api.request('/api/interactions/rewind',{method:'POST'}),
+  interact: (action: 'like' | 'pass' | 'super-like', personId: string) => api.request<{matched?: boolean}>('/api/interactions/' + action + '/' + id(personId), {method: 'POST'}),
+  matches: (force = false) => browseCache.read<Match[]>('matches', v => api.request('/api/interactions/matches', {}, v), force),
   publicProfile: (personId: string) => browseCache.read('person/' + personId, () => api.request<PublicProfile>('/api/users/' + id(personId) + '/public-profile')),
 };
 

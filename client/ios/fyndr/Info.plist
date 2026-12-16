@@ -33,6 +33,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Record a short introduction for your profile.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Include sound in your introduction video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo to show on your Match profile.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

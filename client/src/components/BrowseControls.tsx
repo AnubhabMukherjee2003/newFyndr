@@ -1,0 +1,232 @@
+import React, { useState } from 'react';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { getInitials } from '../styles/discoverCard';
+import { colors, typography } from '../styles/tokens';
+
+type ButtonProps = {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  emphasized?: boolean;
+  caption?: string;
+};
+export function ToolButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  active,
+  emphasized,
+  caption,
+}: ButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, selected: active }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.tool,
+        caption && s.withText,
+        (active || emphasized) && s.active,
+        pressed && s.pressed,
+        disabled && s.disabled,
+      ]}
+    >
+      <Icon
+        name={icon}
+        size={21}
+        color={active ? '#F2DCFF' : colors.textSecondary}
+      />
+      {!!caption && <Text style={s.caption}>{caption}</Text>}
+    </Pressable>
+  );
+}
+
+export function SearchBox({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <View style={s.search}>
+      <Icon name="magnify" size={21} color={colors.textSecondary} />
+      <TextInput
+        accessibilityLabel={placeholder}
+        placeholder={placeholder}
+        placeholderTextColor="#BFB1CA"
+        returnKeyType="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={100}
+        style={s.input}
+        value={value}
+        onChangeText={onChange}
+      />
+      {!!value && (
+        <ToolButton
+          icon="close"
+          label="Clear search"
+          onPress={() => onChange('')}
+        />
+      )}
+    </View>
+  );
+}
+
+export function BrowseRow({
+  title,
+  detail,
+  label,
+  onPress,
+  icon,
+  photo,
+  unread,
+  trailing,
+}: {
+  title: string;
+  detail?: string;
+  label?: string;
+  onPress?: () => void;
+  icon?: string;
+  photo?: string | null;
+  unread?: boolean;
+  trailing?: React.ReactNode;
+}) {
+  const [failed, setFailed] = useState<string>();
+  return (
+    <View style={s.row}>
+      <Pressable
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => [s.rowBody, pressed && s.pressed]}
+      >
+        <View style={s.avatar}>
+          {icon ? (
+            <Icon name={icon} color="#DFBBF7" size={22} />
+          ) : (
+            <Text style={s.initials}>{getInitials(title)}</Text>
+          )}
+          {!!photo && failed !== photo && (
+            <Image
+              source={{ uri: photo }}
+              style={StyleSheet.absoluteFill}
+              onError={() => setFailed(photo)}
+              resizeMode="cover"
+            />
+          )}
+        </View>
+        <View style={s.copy}>
+          <Text style={s.name}>{title}</Text>
+          {!!detail && (
+            <Text numberOfLines={2} style={s.detail}>
+              {detail}
+            </Text>
+          )}
+        </View>
+        {unread && <View style={s.dot} />}
+        {!!onPress && <Icon name="chevron-right" size={19} color="#BAAFCB" />}
+      </Pressable>
+      {trailing}
+    </View>
+  );
+}
+const s = StyleSheet.create({
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 13,
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#51415E',
+  },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    color: 'white',
+    fontSize: 15,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  tool: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 15,
+  },
+  withText: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    gap: 7,
+    backgroundColor: colors.card,
+  },
+  caption: {
+    fontFamily: typography.fonts.medium,
+    color: colors.textPrimary,
+    fontSize: 14,
+  },
+  active: { backgroundColor: '#513361' },
+  pressed: { opacity: 0.65 },
+  disabled: { opacity: 0.42 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#544761',
+  },
+  rowBody: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    minHeight: 64,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#392943',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  initials: {
+    color: '#EDD7FF',
+    fontFamily: typography.fonts.bold,
+    fontSize: 16,
+  },
+  copy: { flex: 1, gap: 3 },
+  name: {
+    fontFamily: typography.fonts.bold,
+    color: colors.textPrimary,
+    fontSize: 16,
+  },
+  detail: {
+    fontFamily: typography.fonts.regular,
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#D59BFF' },
+});

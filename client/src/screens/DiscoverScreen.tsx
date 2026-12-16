@@ -1,10 +1,14 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {FlatList, Pressable, StyleSheet, useWindowDimensions, Text, View} from 'react-native';
+import {FlatList, StyleSheet, useWindowDimensions, Text, View} from 'react-native';
 import {useFocusEffect, useIsFocused, useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
+import {useCommunityAvailable} from '../services/capabilities';
+import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import MatchModal from '../components/MatchModal';
+import {PeopleFilters} from '../components/PeopleFilters';
+import {includesPerson, type PeopleQuery} from '../services/peopleQuery';
 import DiscoverCard from '../components/DiscoverCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {Action, form} from '../components/MatchingForm';
@@ -12,13 +16,15 @@ import {FeedPage, FeedItem, feedProfileParams, matching, message} from '../servi
 import {RootStackParamList} from '../navigation/types';
 
 export default function DiscoverScreen() {
+  const community = useCommunityAvailable();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [filters,setFilters]=useState<PeopleQuery>({});
   const [items, setItems] = useState<FeedItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [cards, setCards] = useState(false);
+  const [cards, setCards] = useState(true);
   const {height} = useWindowDimensions();
   const focused = useIsFocused();
   const [matchedName, setMatchedName] = useState<string | null>(null);
@@ -57,10 +63,8 @@ export default function DiscoverScreen() {
     void load();
     return () => { version.current++; locked.current = false; };
   }, [load]));
-  useEffect(() => {
-    if (focused && !busy && !error && cursor && items.length <= 3) void load(cursor);
-  }, [focused, busy, error, cursor, items.length, load]);
-  async function interact(action: 'like' | 'pass', row: FeedItem) {
+
+  async function interact(action: 'like' | 'pass' | 'super-like', row: FeedItem) {
     if (locked.current) return;
     const request = ++version.current;
     locked.current = true;
@@ -70,17 +74,21 @@ export default function DiscoverScreen() {
       const result = await matching.interact(action, row.candidate.id);
       if (request !== version.current) return;
       setItems(old => old.filter(item => item.candidate.id !== row.candidate.id));
-      if (action === 'like' && result.matched) setMatchedName(row.candidate.name);
+      if (result.matched) setMatchedName(row.candidate.name);
     } catch (e) { if (request === version.current) setError(message(e)); }
     finally { if (request === version.current) {locked.current = false; setBusy(false);} }
   }
-  const deck = items.slice(0, 2).map(({candidate, score}) => ({
+  const visible = React.useMemo(() => items.filter(({candidate}) => includesPerson(candidate,candidate.role?.roleName,candidate.createdAt,filters)),[items,filters]);
+  useEffect(() => {
+    if (focused && !busy && !error && cursor && visible.length <= 3) void load(cursor);
+  }, [focused, busy, error, cursor, visible.length, load]);
+  const deck = visible.slice(0, 2).map(({candidate, score}) => ({
     id: candidate.id, name: candidate.name, role: candidate.role?.roleName ?? '',
     image: candidate.profilePhotoUrl ? {uri: candidate.profilePhotoUrl} : null,
     matchPercent: score == null ? undefined : score * 100,
   }));
-  return <Screen><FlatList key={cards ? 'swipe' : 'grid'} numColumns={cards ? 1 : 2}
-    columnWrapperStyle={cards ? undefined : styles.gridRow} contentContainerStyle={styles.page} data={cards ? items.slice(0, 1) : items}
+  return <Screen><FlatList keyboardShouldPersistTaps="handled" key={cards ? 'swipe' : 'grid'} numColumns={cards ? 1 : 2} initialNumToRender={cards ? 1 : 4} maxToRenderPerBatch={4} windowSize={5}
+    columnWrapperStyle={cards ? undefined : styles.gridRow} contentContainerStyle={styles.page} data={cards ? visible.slice(0, 1) : visible}
     refreshing={refreshing} onRefresh={async () => {
       if (locked.current) return;
       setRefreshing(true);
@@ -89,23 +97,23 @@ export default function DiscoverScreen() {
     onEndReached={() => {if (!cards && !busy && !error && cursor) void load(cursor);}} onEndReachedThreshold={0.3}
     keyExtractor={row => row.candidate.id} ListHeaderComponent={<View style={{gap: 12}}>
       <View style={styles.heading}><Text style={form.title}>Discover</Text>
-        <Action title="Refresh" disabled={busy} onPress={() => load(null, true)}/></View>
-      <View style={styles.modes}>
-        {(['Grid', 'Swipe'] as const).map(mode => {
-          const swipe = mode === 'Swipe';
-          return <Pressable key={mode} accessibilityRole="button" accessibilityState={{selected: cards === swipe}}
-            onPress={() => setCards(swipe)} style={[styles.mode, cards === swipe && styles.selected]}>
-            <Text style={form.buttonText}>{mode}</Text>
-          </Pressable>;
-        })}
-      </View>
+        <View style={styles.tools}>
+      {community && <ToolButton icon="undo-variant" label="Rewind last swipe" disabled={busy} onPress={async () => {
+        if (locked.current) return; locked.current=true; setBusy(true);
+        try {await matching.rewind(); locked.current=false; await load(null,true);}
+        catch(e){setError(message(e));} finally {locked.current=false;setBusy(false);}
+      }}/>}
+        <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></View></View>
+      <View style={styles.tools}><View style={{flex:1}}><PeopleFilters value={filters} onApply={setFilters}/></View>
+        <ToolButton icon={cards?'view-grid-outline':'cards-outline'} label={cards?'Switch to grid view':'Switch to swipe view'} onPress={()=>setCards(!cards)}/></View>
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
       {busy && items.length === 0 && <Text style={form.body}>Updating feed…</Text>}
     </View>}
-    ListEmptyComponent={!busy && !error && !cursor ? <Text style={form.body}>You’re caught up. Check back for more profiles.</Text> : null}
+    ListEmptyComponent={!busy && !error && !cursor ? <Text style={form.body}>{Object.values(filters).some(Boolean) ? 'No profiles match these filters.' : 'You’re caught up. Check back for more profiles.'}</Text> : null}
     renderItem={({item}) => cards ? (
       <View style={{height: Math.max(360, Math.min(620, height * 0.66))}}>
         <SwipeDeck key={item.candidate.id} data={deck} controlledIndex={0} disabled={busy}
+          onSuperLike={community ? () => void interact('super-like', item) : undefined}
           onSwipeLeft={() => void interact('pass', item)} onSwipeRight={() => void interact('like', item)}
           onViewDetails={profile => {
             const selected = items.find(row => row.candidate.id === profile.id);
@@ -121,7 +129,7 @@ export default function DiscoverScreen() {
     ) : <DiscoverCard item={item} disabled={busy}
       onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}
       onPass={() => void interact('pass', item)} onLike={() => void interact('like', item)}/>}
-    ListFooterComponent={cursor && (!cards || !items.length) ? <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/> : null}/>
+    ListFooterComponent={cursor && (!cards || !visible.length) ? <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/> : null}/>
     {matchedName !== null && <MatchModal visible name={matchedName} onClose={() => setMatchedName(null)} onMatches={() => {
       setMatchedName(null);
       navigation.navigate('MainTabNavigator', {screen: 'Matches'});
@@ -133,7 +141,5 @@ const styles = StyleSheet.create({
   page: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 16},
   gridRow: {justifyContent: 'space-between'},
   heading: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-  modes: {flexDirection: 'row', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.07)', padding: 3},
-  mode: {flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10},
-  selected: {backgroundColor: '#7930B2'},
+  tools: {flexDirection:'row',alignItems:'center'},
 });

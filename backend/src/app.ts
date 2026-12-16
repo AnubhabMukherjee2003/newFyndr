@@ -1,3 +1,5 @@
+import community from "./modules/community/community.routes";
+import media from "./modules/community/media.routes";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
@@ -28,6 +30,8 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+app.use("/api/community",community);
+app.use("/api/media",media);
 app.use("/api/auth",         authRoutes);
 app.use("/api/users",        usersRoutes);
 app.use("/api/roles",        publicRoleRoutes);
@@ -37,7 +41,7 @@ app.use("/api/admin/modules", adminModuleRoutes);
 app.use("/api/feed",         feedRoutes);
 app.use("/api/interactions", interactionsRoutes);
 app.get("/api/health", (req, res) => {
-  res.status(200).json({ status: "ok" });
+  res.status(200).json({ status: "ok", features: {community: true} });
 });
 app.use(errorHandler);
 

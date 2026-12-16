@@ -36,9 +36,9 @@ export default function MainHeader({
         />
       </View>
       {onBellPress && (
-        <TouchableOpacity onPress={onBellPress} style={styles.bellContainer}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Notifications" onPress={onBellPress} style={styles.bellContainer}>
           <Icon name="bell-outline" size={30} color="#fff" />
-          <View style={styles.bellBadge} />
+
         </TouchableOpacity>
       )}
     </View>

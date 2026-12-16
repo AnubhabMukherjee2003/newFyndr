@@ -1,10 +1,15 @@
 import { NextFunction, Request, Response } from "express";
+import {linkedPhoto} from "../community/photo";
 import * as feedService from "./feed.service";
 
 export async function getFeed(req: Request, res: Response, next: NextFunction) {
   try {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 20) || 20));
     const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
-    res.json(await feedService.getFeed(req.user!.userId, cursor, limit));
+    const page = await feedService.getFeed(req.user!.userId, cursor, limit);
+    for (const {candidate} of page.items) {
+      candidate.profilePhotoUrl = linkedPhoto(candidate.id, candidate.profilePhotoUrl);
+    }
+    res.json(page);
   } catch (e) { next(e); }
 }

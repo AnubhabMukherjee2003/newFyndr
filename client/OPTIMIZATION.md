@@ -15,9 +15,24 @@ The server confirms profile edits, likes and passes before the client invalidate
 - Load the two lists, disconnect and reopen them. Restore the connection and tap Refresh. Switch accounts and confirm the previous account's cached rows never appear.
 - On a physical Android device, measure time to first visible card on cold and warm visits and check scrolling in a photo-heavy feed. Compare the same dataset and network in a release-mode build.
 
+## Discover photo measurements
+
+On a Vivo V2111 using the hosted development API, one photo accounted for 32,575 of the 32,837 characters in a one-card JSON response (99.2%). Three full refreshes took 1,745–2,864 ms, with a median of 1,758 ms. Conditional refreshes of the same feed returned HTTP 304 with zero response-body bytes in 1,696 and 1,883 ms. These samples measure the request from the app, including network and server work. They establish a transfer saving, not a reliable improvement in first-card latency.
+
+The local backend returns a versioned image link for uploaded JPEG, PNG and WebP photos by default. The native image loader can download visible photos independently of text and scores. A separately tested 16,340-byte PNG occupied 122 characters in the local feed JSON, and the image endpoint returned the original bytes with private caching. Replacing a photo changes the URL. Signed links last through the mobile list cache window. External photo URLs continue to load directly.
+
+## Testing the community features locally
+
+The Android USB test build uses application ID `com.fyndr.localtest`. It connects to the local API on port 4092 and Metro on 8082 through `adb reverse`. The normal Match build uses the configured API origin. The community menus appear when the connected API advertises the feature in `GET /api/health`.
+
+- Discover uses the role assignments configured in admin. Assign two roles to each other, create one member in each role and fill their profiles. A percentage needs a weighted requirement and comparable answers on both profiles.
+- One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe.
+- Under **Profile → Trust profile & documents**, add a LinkedIn profile, commitment, intro video, pitch deck or up to three additional PDFs. A viewer opens these through the person's profile details. Profile deactivation signs the member out and hides them from server results.
+- The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. `DAILY_SWIPE_LIMIT` is an optional server-wide UTC daily limit. Billing and plan-specific entitlements are deferred.
+
 ## Next steps in priority order
 
-1. Measure request durations and payload sizes for the feed and matches. If photo payloads dominate, serve small cacheable thumbnail URLs and fetch larger images only on detail views.
+1. Measure cold first-card and image paint in a release build on a representative multi-photo feed. Check whether uploaded source images also need smaller derived thumbnails.
 2. Refresh stale visible lists when connectivity returns. Share one reconnect request per list and use backoff after repeated failures.
 3. If users need to finish onboarding without a connection, persist a draft per account and role. Check schema version and changed answers before an explicit retry. Queued interaction writes would also need idempotency and conflict handling on the server.
 4. If larger datasets slow the first feed request, profile database reads and ranking before changing pagination. Verify identical ordering, scores and eligibility on a representative dataset.

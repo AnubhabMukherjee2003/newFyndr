@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, Image, StyleSheet, ImageBackground } from 'react-native';
+import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
 import {browseCache} from '../services/browseCache';
 import {type FeedPage, feedProfileParams, matching, message, type FeedItem, type Match} from '../services/matching';
@@ -15,6 +16,7 @@ function getInitials(name?: string): string {
 }
 
 export default function HomeScreen({ navigation }: { navigation: any }) {
+  const community = useCommunityAvailable();
   const [user, setUser] = useState<User | null>(null);
 
   const [suggestions, setSuggestions] = useState<FeedItem[] | null>(null);
@@ -53,7 +55,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   return (
     <Screen scroll contentContainerStyle={{paddingBottom: 8}}>
             {/* Header Row */}
-            <MainHeader />
+            <MainHeader onBellPress={community ? ()=>navigation.navigate('Community',{view:'notices'}) : undefined}/>
 
           {/* Welcome / Profile Row */}
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, marginTop: 8, marginBottom: 14 }}>

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { prisma } from "../lib/prisma";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import { AppError } from "./errorHandler";
@@ -16,7 +17,7 @@ declare global {
   }
 }
 
-export function authenticate(req: Request, _res: Response, next: NextFunction) {
+export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer "))
     return next(new AppError(401, "No token provided"));
@@ -24,9 +25,14 @@ export function authenticate(req: Request, _res: Response, next: NextFunction) {
   try {
     const token   = header.split(" ")[1];
     const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as JwtPayload;
-    req.user      = payload;
-    next();
+    if (typeof payload.userId !== "string" || !["ADMIN", "USER"].includes(payload.role)) throw Error("Invalid account token");
+    req.user = payload;
   } catch {
-    next(new AppError(401, "Invalid or expired token"));
+    return next(new AppError(401, "Invalid or expired token"));
   }
+  try {
+    const account = await prisma.user.findUnique({where: {id: req.user.userId}, select: {isActive: true}});
+    if (!account?.isActive) return next(new AppError(401, "Account unavailable"));
+    next();
+  } catch (e) {next(e);}
 }

@@ -19,17 +19,18 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
   if (!currentUser.roleSchemaId || !currentUser.roleSchema) throw new AppError(400, "Assign a role before viewing feed");
 
   const eligibleRoleIds = currentUser.roleSchema.assignedRoleLinks.map((link) => link.targetRoleId);
-  const interacted = await prisma.interaction.findMany({ where: { senderId: userId }, select: { receiverId: true } });
-  const excludedIds = [userId, ...interacted.map((row) => row.receiverId)];
 
   const candidates = await prisma.user.findMany({
     where: {
-      id: { notIn: excludedIds },
+      id: { not: userId },
+      isActive: true,
+      receivedInteractions: {none: {senderId: userId}},
       roleSchemaId: { in: eligibleRoleIds },
     },
-    include: {
+    select: {
+      id: true, name: true, createdAt: true, roleSchemaId: true, profilePhotoUrl: true, profileData: true,
       roleSchema: { select: { id: true, roleName: true, description: true } },
-      moduleAnswers: { include: { roleModule: { include: { module: true } } } },
+      moduleAnswers: { select: { value: true, roleModule: {select: {roleSchemaId: true, moduleId: true, direction: true}} } },
     },
     orderBy: { id: "asc" },
   });
@@ -71,6 +72,7 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
       candidate: {
         id: candidate.id,
         name: candidate.name,
+        createdAt: candidate.createdAt,
         profilePhotoUrl: candidate.profilePhotoUrl,
         profileData: candidate.profileData,
         role: candidate.roleSchema,

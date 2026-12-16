@@ -4,6 +4,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import MainHeader from '../components/MainHeader';
 import {browseCache} from '../services/browseCache';
+import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,6 +21,7 @@ function getInitials(name?: string): string {
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ProfileScreen() {
+  const community = useCommunityAvailable();
     const {showDialog, dialog} = useAppDialog();
     const nav = useNavigation<NavProp>();
     const [user, setUser] = useState<User | null>(null);
@@ -85,6 +87,14 @@ export default function ProfileScreen() {
                         label={user?.roleSchema ? "Change role · " + user.roleSchema.roleName : "Choose your role"}
                         onPress={() => nav.navigate("OnboardingReason")}
                     />
+                    {community && <><ProfileMenuItem icon="shield-account" color="#BC3AFF" label="Trust profile & documents" onPress={()=>nav.navigate('TrustProfile')}/>
+                    <ProfileMenuItem icon="account-off" color="#FF839A" label="Deactivate account" onPress={()=>{
+                        showDialog('Deactivate account?', 'Your profile will be hidden and you will be signed out.', [
+                            {text:'Cancel',style:'cancel'}, {text:'Deactivate',style:'destructive',onPress:async()=>{
+                                try{await apiService.request('/api/community/me/deactivate',{method:'POST'});await apiService.logout();nav.reset({index:0,routes:[{name:'LoginScreen'}]});}
+                                catch(e){showDialog('Could not deactivate',e instanceof Error?e.message:'Try again.');}
+                            }}]);
+                    }}/></>}
                     <ProfileMenuItem icon="account-edit" color="#BC3AFF" label="Edit profile" onPress={() => nav.navigate("EditProfileScreen")} />
                 </View>
 

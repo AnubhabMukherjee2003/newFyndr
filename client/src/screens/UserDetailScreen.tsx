@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
+import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
 import {Action, form} from '../components/MatchingForm';
 import MatchModal from '../components/MatchModal';
@@ -10,6 +11,7 @@ import {matching, message, PublicProfile} from '../services/matching';
 import {RootStackParamList} from '../navigation/types';
 
 export default function UserDetailScreen({navigation, route}: NativeStackScreenProps<RootStackParamList, 'UserDetailScreen'>) {
+  const community = useCommunityAvailable();
   const [person, setPerson] = useState<PublicProfile | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -42,6 +44,7 @@ export default function UserDetailScreen({navigation, route}: NativeStackScreenP
     {person ? <>
       <PersonCard person={person} role={person.roleSchema} details score={route.params.score}
         tier={route.params.matchTier} coverage={route.params.coverage}/>
+      {community && <Action title="Trust profile & documents" onPress={()=>navigation.navigate('TrustProfile',{personId:person.id})}/>}
       {route.params.fromFeed && <>
         <View style={form.row}>
           <View style={{flex: 1}}><Action title="Pass" disabled={sending || matched} onPress={() => respond('pass')}/></View>

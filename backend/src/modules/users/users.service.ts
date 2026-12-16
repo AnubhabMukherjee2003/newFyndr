@@ -123,7 +123,7 @@ export async function clearModule(userId: string, moduleId: string) {
 
 export async function getPublicProfile(targetId: string) {
   const user = await prisma.user.findUnique({
-    where: { id: targetId },
+    where: { id: targetId, isActive: true },
     select: {
       id: true,
       name: true,

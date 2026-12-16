@@ -1,4 +1,4 @@
-import {browseCache} from './browseCache';
+import {browseCache, type Validator} from './browseCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {API_BASE_URL} from './mobileConfig';
@@ -268,10 +268,11 @@ class ApiService {
     return this.refreshing.promise;
   }
 
-  async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  async request<T>(endpoint: string, options: RequestInit = {}, validator?: Validator<T>): Promise<T> {
     const epoch = this.sessionEpoch;
     const headers = new Headers(options.headers);
-    if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    if (validator?.tag && validator.previous !== undefined) headers.set('If-None-Match', validator.tag);
+    if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const useSession = !endpoint.startsWith('/api/auth/') && !headers.has('Authorization');
     const token = useSession ? await this.getToken() : null;
     if (token) headers.set('Authorization', 'Bearer ' + token);
@@ -292,12 +293,14 @@ class ApiService {
       if (response.status === 401) await this.expireSession(epoch);
     }
     if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
+    if (response.status === 304 && validator?.previous !== undefined && headers.has('If-None-Match')) return validator.previous;
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       const detail = error?.details?.[0]?.message || error?.error?.message ||
         (typeof error?.error === 'string' && error.error) || error?.message;
       throw new HttpError(response.status, detail || 'Request failed (' + response.status + ')');
     }
+    if (validator) validator.tag = response.headers.get('ETag') ?? undefined;
     const body = await response.text();
     if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
     if (options.method && options.method !== 'GET') {

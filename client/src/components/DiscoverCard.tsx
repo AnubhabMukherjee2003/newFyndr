@@ -26,12 +26,9 @@ export default function DiscoverCard({item, disabled, onOpen, onLike, onPass}: P
   return <View style={[styles.card, {borderColor: accent}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={'View profile: ' + name + ', ' + role + ', ' + (score == null ? 'No match score yet' : Math.round(score * 100) + '% match')}
       onPress={onOpen} style={[styles.portrait, {backgroundColor: accent + '2E'}]}>
-      {photo && photo !== failedPhoto ? (
-        <Image source={{uri: photo}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailedPhoto(photo)}/>
-      ) : (
-        <View style={[styles.initials, {borderColor: accent}]}>
-          <Text style={[styles.initialsText, {color: accent}]}>{getInitials(name)}</Text>
-        </View>
+      <View style={[styles.initials, {borderColor: accent}]}><Text style={[styles.initialsText, {color: accent}]}>{getInitials(name)}</Text></View>
+      {photo && photo !== failedPhoto && (
+        <Image source={{uri: photo}} style={StyleSheet.absoluteFill} resizeMode="cover" resizeMethod="resize" onError={() => setFailedPhoto(photo)}/>
       )}
       <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(24,18,50,0.94)']}
         start={{x: 0, y: 0.45}} end={{x: 0, y: 1}} style={StyleSheet.absoluteFill}/>
@@ -49,11 +46,11 @@ export default function DiscoverCard({item, disabled, onOpen, onLike, onPass}: P
     <View style={styles.actions}>
       <Pressable accessibilityRole="button" accessibilityLabel={'Pass on ' + name} disabled={disabled} onPress={onPass}
         style={({pressed}) => [styles.action, pressed && styles.pressed]}>
-        <Icon name="close" size={20} color="#FF839A"/>
+        <Icon name="close" size={17} color="#FF839A"/><Text style={styles.actionLabel}>Pass</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={'Like ' + name} disabled={disabled} onPress={onLike}
         style={({pressed}) => [styles.action, pressed && styles.pressed]}>
-        <Icon name="heart" size={20} color={accent}/>
+        <Icon name="heart" size={17} color={accent}/><Text style={styles.actionLabel}>Like</Text>
       </Pressable>
     </View>
   </View>;
@@ -72,6 +69,7 @@ const styles = StyleSheet.create({
   city: {color: colors.textSecondary, fontSize: 12, fontFamily: typography.fonts.regular},
   score: {fontSize: 12, fontFamily: typography.fonts.bold, marginBottom: 3},
   actions: {flexDirection: 'row', backgroundColor: colors.background},
-  action: {flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center'},
+  action: {flex: 1, minHeight: 46, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center'},
+  actionLabel: {fontFamily: typography.fonts.medium, fontSize: 13, color: colors.textPrimary},
   pressed: {backgroundColor: colors.cardBorder},
 });

@@ -6,6 +6,11 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
  *
  * @type {import('@react-native/metro-config').MetroConfig}
  */
-const config = {};
+// The separate USB test build has its own application ID, session, and local API.
+const config = process.env.MATCH_USB_TEST === '1' ? {
+  resolver: {resolveRequest(context, name, platform) {
+    return context.resolveRequest(context, name === './mobileConfig' ? './mobileConfig.usb' : name, platform);
+  }},
+} : {};
 
 module.exports = mergeConfig(getDefaultConfig(__dirname), config);
