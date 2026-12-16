@@ -1,8 +1,8 @@
 import {Field} from '../components/MatchingForm';
 import {useAppDialog} from '../components/AppDialog';
 import {entryScreen} from '../services/matching';
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Image } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
@@ -23,6 +23,7 @@ export default function LoginScreen() {
     const [loading, setLoading] = useState(false);
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
+    const passwordField = useRef<TextInput>(null);
 
 
     const handleLogin = async () => {
@@ -98,6 +99,9 @@ export default function LoginScreen() {
 
                     <Field
                         value={email}
+                        returnKeyType="next"
+                        submitBehavior="submit"
+                        onSubmitEditing={() => passwordField.current?.focus()}
                         onChangeText={setEmail}
                         placeholder="Enter your email"
                         keyboardType="email-address"
@@ -119,6 +123,7 @@ export default function LoginScreen() {
                     <Text style={[tw`text-white mb-2`, { fontFamily: 'Inter-Medium' }]}>Password</Text>
                     <Field
                         accessibilityLabel="Password"
+                        ref={passwordField}
                         value={password}
                         onChangeText={setPassword}
                         placeholder="Enter your password"

@@ -2,7 +2,7 @@
 
 This folder contains a repeatable, QA-record-only HTTP scenario for the Finder backend.
 
-## Safety rules
+## Scenario runner safety rules
 
 - Never run against production or a shared database.
 - The runner requires `ALLOW_TEST_DB=1`.
@@ -129,3 +129,18 @@ The scenario also verifies:
 - Module deactivation for modules still used by role configurations.
 - Invalid role assignments and invalid normalized answer payloads.
 - Post-cleanup queries for users, roles, assignments, modules, role modules, answers, interactions, and test administrator preservation.
+
+
+## Two-member Postman test
+
+1. Import either the [developer collection](../postman/Finder_API_Simple_Developer_Collection.json) or the [QA collection](../postman/Finder_Postman_Collection_Organized.json). Set `baseUrl` to the server origin without `/api`. Send **API health** and check for `features.community: true`.
+2. Use two active onboarded test members who have never swiped on each other. For testing Discover on the phone as well, assign their roles to each other in admin. Log in through `POST /api/auth/login` separately with each member’s email and password. Copy the returned access tokens into local Postman values `flowTokenA` and `flowTokenB`.
+3. Run only **09 - Like to match to chat** in the Collection Runner, in its listed order, for one iteration. Both member IDs and the message ID are captured inside the run. Other folders contain independent setup, mutation and cleanup examples.
+4. A’s first Like returns `matched: false`. B sees A in incoming likes. B’s Like returns `matched: true` and A sees B in matches. A sends a message, B reads that exact message, and marking it read updates one row.
+5. The match and message persist. Use a fresh pair to repeat the initial incoming-like assertion. A 409 on a Like can indicate a previous conflicting swipe. A 401 calls for a fresh member access token.
+
+## Local community integration scenario
+
+With a disposable database, apply the repository migrations, generate Prisma Client and start the API on `http://127.0.0.1:4092`. From `backend/`, supply the test admin email and password to the script via `SEED_ADMIN_MAIL` and `SEED_ADMIN_PASSWORD`, then run `node test/community.local.cjs`. The server bootstrap uses `SEED_ADMIN_USERNAME` for its email setting.
+
+The script creates or reuses the USB test roles, replaces their assigned targets and creates test members. It checks signed photo bytes, likes, rewind, chat retry, unread counts, notices, trust-file downloads and member deactivation. By default it deactivates the remaining test members after a successful run. Roles and stored test data persist. The Bash cleanup described above belongs to the other scenario.

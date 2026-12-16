@@ -447,6 +447,7 @@ User APIs manage the authenticated user's profile, role selection, and answers.
 |---|---|---|
 | GET | `/api/users/me` | Get the current authenticated user's profile. |
 | PATCH | `/api/users/me` | Update ordinary profile information. |
+| POST, DELETE | `/api/users/me/profile-photo` | Set a profile photo using `profilePhotoUrl`, or clear it. |
 | POST | `/api/users/me/role` | Assign a Finder role to the current user. |
 | POST | `/api/users/me/modules` | Legacy compatibility batch answer endpoint. |
 | DELETE | `/api/users/me/modules/:id` | Legacy compatibility answer removal endpoint. |
@@ -493,8 +494,8 @@ These APIs allow administrators to create and manage dynamic roles and their rel
 | DELETE | `/api/admin/roles/:id` | Delete a Role Schema. |
 | PUT | `/api/admin/roles/:id/assigned-roles` | Configure eligible target roles. |
 | POST | `/api/admin/roles/:id/requirements` | Create REQUIRE/PROVIDE requirement configuration. |
-| PATCH | `/api/admin/role-modules/:roleModuleId` | Update a Role Module configuration. |
-| DELETE | `/api/admin/role-modules/:roleModuleId` | Delete a Role Module configuration. |
+| PATCH | `/api/admin/roles/role-modules/:roleModuleId` | Update a Role Module configuration. |
+| DELETE | `/api/admin/roles/role-modules/:roleModuleId` | Delete a Role Module configuration. |
 | GET | `/api/admin/roles/:id/propagation-preview` | Preview the effects of role-configuration propagation. |
 
 **Behind the scenes:**
@@ -573,6 +574,8 @@ Interactions record actions between users.
 |---|---|---|
 | POST | `/api/interactions/like/:targetId` | Like another user. |
 | POST | `/api/interactions/pass/:targetId` | Pass on another user. |
+| POST | `/api/interactions/super-like/:targetId` | Send an incoming Like marked as a Super Like. |
+| POST | `/api/interactions/rewind` | Undo the latest eligible one-way swipe. A mutual match returns 409. |
 | GET | `/api/interactions/matches` | Retrieve matches. |
 
 **Behind the scenes:**
@@ -584,6 +587,28 @@ Interactions record actions between users.
 - LIKE and reciprocal interaction handling support the match functionality.
 
 ---
+
+## 3.8 Community and media
+
+`GET /api/health` advertises `features.community: true` in this implementation. A reciprocal Like returns `matched: true`. In the match list, `receiver.id` is the peer user ID for chat. The interaction row also has its own ID.
+
+| Method | Endpoint under `/api` | Contract |
+|---|---|---|
+| GET | `/community/likes` | Incoming likes, sender, Super Like indicator and count |
+| GET | `/community/conversations` | Active mutual matches, last message and unread count |
+| GET, POST | `/community/conversations/:peer/messages` | Read history, or send `body` and `clientKey`. Reuse the same key, peer and body to retry a send. |
+| POST | `/community/conversations/:peer/read` | Mark received messages read with an `ids` array |
+| GET, POST | `/community/notices` (GET), `/community/notices/read` (POST) | List the member’s inbox or mark notice IDs read |
+| POST | `/community/me/deactivate` | Deactivate the signed-in member and clear the refresh cookie |
+| GET | `/media/profile/:id` | Trust fields and signed asset paths for an active member. Use `me` for yourself. |
+| PATCH | `/media/me` | Send both `linkedinUrl` and `commitment`. Either field accepts null. |
+| PUT, DELETE | `/media/me/:slot` | Replace a file with multipart field `file`, or remove it. Intro MP4/MOV up to 16 MiB, PDF slots up to 8 MiB. The API also accepts the legacy pitch slot. |
+| GET | `/media/asset/:id?ticket=…` | Download with the returned 10-minute ticket. Byte ranges are supported. |
+| GET | `/media/photo/:id/:version/:expires/:signature` | Download the signed photo path returned in Discover for a stored JPEG, PNG or WebP. |
+
+Messages and notices return up to 50 items with a `next` cursor for the optional `before` parameter. Read requests accept 1–100 IDs. The optional `DAILY_SWIPE_LIMIT` caps swipes per member per UTC day. Billing, plan-based entitlements and identity verification are pending.
+
+The backend registers `GET /api/admin/roles/hints`, but its handler expects a missing route parameter. Use the role-specific propagation preview. Both [developer](postman/Finder_API_Simple_Developer_Collection.json) and [QA](postman/Finder_Postman_Collection_Organized.json) collections include the registered routes. See the [two-member test](test/README.md#two-member-postman-test).
 
 # 4. Matching Logic
 
@@ -774,7 +799,7 @@ Their responsibilities are now handled by:
 | User module answers | `UserModuleAnswer` |
 | Reusable module definitions | `Module` |
 
-The project includes an initial normalized Prisma migration.
+The initial normalized migration is followed by the [community migration](prisma/migrations/20261216000100_community/migration.sql) for member activity, messaging, notices, swipes and stored media. Apply outstanding migrations and regenerate Prisma Client for the deployed backend.
 
 Before applying schema changes outside development:
 - Review the migration history.
@@ -787,7 +812,7 @@ Before applying schema changes outside development:
 
 # 8. Verification Status
 
-The following verification has been completed:
+The following checks were recorded for the normalized backend. For community changes, the [test guide](test/README.md) describes the local integration scenario and the hosted acceptance flow. Verify the deployed server and database separately.
 
 - Prisma Client generation succeeds.
 - TypeScript backend build succeeds.
@@ -915,7 +940,8 @@ The actual code and Prisma schema are the source of truth for implementation det
 | Role Modules | Role-specific REQUIRE/PROVIDE configuration |
 | User Module Answers | User answers attached to Role Modules |
 | Feed | Candidate discovery, matching score, coverage, pagination |
-| Interactions | LIKE, PASS, MATCH |
+| Interactions | Like, pass, mutual match, Super Like and rewind |
+| Community and media | Incoming likes, conversations, notices, trust files, signed photos and member deactivation |
 | Admin | Role and module configuration |
 | Prisma | Relational database access and migrations |
 | Seed/Admin Bootstrap | Development data and administrator initialization |

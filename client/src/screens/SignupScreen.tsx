@@ -1,7 +1,7 @@
 import {Field} from '../components/MatchingForm';
 import {useAppDialog} from '../components/AppDialog';
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Image } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
@@ -23,6 +23,8 @@ export default function SignupScreen() {
     const [loading, setLoading] = useState(false);
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
+    const passwordField = useRef<TextInput>(null);
+    const emailField = useRef<TextInput>(null);
 
 
     const handleSignup = async () => {
@@ -100,6 +102,9 @@ export default function SignupScreen() {
                     </Text>
                     <Field
                         value={fullName}
+                        returnKeyType="next"
+                        submitBehavior="submit"
+                        onSubmitEditing={() => emailField.current?.focus()}
                         onChangeText={setFullName}
                         placeholder="Enter your full name"
                         autoCapitalize="words"
@@ -125,7 +130,11 @@ export default function SignupScreen() {
                         Email
                     </Text>
                     <Field
+                        ref={emailField}
                         value={email}
+                        returnKeyType="next"
+                        submitBehavior="submit"
+                        onSubmitEditing={() => passwordField.current?.focus()}
                         onChangeText={setEmail}
                         placeholder="Enter your email"
                         keyboardType="email-address"
@@ -147,6 +156,7 @@ export default function SignupScreen() {
                     <Text style={[tw`text-white mb-2`, { fontFamily: 'Inter-Medium' }]}>Password</Text>
                     <Field
                         accessibilityLabel="Password"
+                        ref={passwordField}
                         value={password}
                         onChangeText={setPassword}
                         placeholder="At least 8 characters"

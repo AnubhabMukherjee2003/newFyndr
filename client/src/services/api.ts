@@ -64,8 +64,6 @@ export interface WebsiteLinksData {
   id?: number;
   website?: string;
   linkedin?: string;
-  pitchDeckKey?: string;
-  pitchDeckName?: string;
   demoLink?: string;
   githubLink?: string;
   notionLink?: string;
@@ -89,8 +87,6 @@ export interface BuilderProfileData {
   fundingStatus?: string;
   website?: string;
   linkedin?: string;
-  pitchDeckKey?: string;
-  pitchDeckName?: string;
   demoLink?: string;
   githubLink?: string;
   notionLink?: string;

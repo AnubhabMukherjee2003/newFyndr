@@ -278,7 +278,7 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
           borderBottomLeftRadius: 15,
           borderBottomRightRadius: 15,
         }}>
-          <Icon name="microphone-message" size={20} color="#FFD477" style={{ marginRight: 7 }} />
+          <Icon name="microphone-outline" size={20} color="#FFD477" style={{ marginRight: 7 }} />
           <Text style={{
             color: '#fff',
             fontFamily: 'Inter-Regular',

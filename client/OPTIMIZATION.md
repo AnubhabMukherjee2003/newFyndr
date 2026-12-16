@@ -27,7 +27,7 @@ The Android USB test build uses application ID `com.fyndr.localtest`. It connect
 
 - Discover uses the role assignments configured in admin. Assign two roles to each other, create one member in each role and fill their profiles. A percentage needs a weighted requirement and comparable answers on both profiles.
 - One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe.
-- Under **Profile → Trust profile & documents**, add a LinkedIn profile, commitment, intro video, pitch deck or up to three additional PDFs. A viewer opens these through the person's profile details. Profile deactivation signs the member out and hides them from server results.
+- Under **Profile → Trust profile & documents**, add a LinkedIn profile, commitment, intro video or up to three additional PDFs. A viewer opens these through the person's profile details. Profile deactivation signs the member out and hides them from server results.
 - The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. `DAILY_SWIPE_LIMIT` is an optional server-wide UTC daily limit. Billing and plan-specific entitlements are deferred.
 
 ## Next steps in priority order

@@ -87,14 +87,14 @@ export default function ProfileScreen() {
                         label={user?.roleSchema ? "Change role · " + user.roleSchema.roleName : "Choose your role"}
                         onPress={() => nav.navigate("OnboardingReason")}
                     />
-                    {community && <><ProfileMenuItem icon="shield-account" color="#BC3AFF" label="Trust profile & documents" onPress={()=>nav.navigate('TrustProfile')}/>
-                    <ProfileMenuItem icon="account-off" color="#FF839A" label="Deactivate account" onPress={()=>{
+                    <ProfileMenuItem disabled={!community} icon="shield-account" color="#BC3AFF" label="Trust profile & documents" onPress={()=>nav.navigate('TrustProfile')}/>
+                    <ProfileMenuItem disabled={!community} icon="account-off" color="#FF839A" label="Deactivate account" onPress={()=>{
                         showDialog('Deactivate account?', 'Your profile will be hidden and you will be signed out.', [
                             {text:'Cancel',style:'cancel'}, {text:'Deactivate',style:'destructive',onPress:async()=>{
                                 try{await apiService.request('/api/community/me/deactivate',{method:'POST'});await apiService.logout();nav.reset({index:0,routes:[{name:'LoginScreen'}]});}
                                 catch(e){showDialog('Could not deactivate',e instanceof Error?e.message:'Try again.');}
                             }}]);
-                    }}/></>}
+                    }}/>
                     <ProfileMenuItem icon="account-edit" color="#BC3AFF" label="Edit profile" onPress={() => nav.navigate("EditProfileScreen")} />
                 </View>
 
@@ -113,19 +113,25 @@ function ProfileMenuItem({
     icon,
     color,
     label,
+    disabled = false,
     onPress,
 }: {
     icon: string;
     color: string;
     label: string;
+    disabled?: boolean;
     onPress?: () => void;
 }) {
     return (
-        <TouchableOpacity style={styles.menuItem} onPress={onPress}>
+        <TouchableOpacity style={styles.menuItem} accessibilityRole="button" accessibilityState={{disabled}}
+            disabled={disabled} onPress={onPress}>
             <View style={[styles.menuIcon, { backgroundColor: color + '20' }]}>
                 <Icon name={icon} size={22} color={color} />
             </View>
-            <Text style={styles.menuLabel}>{label}</Text>
+            <View style={{flex: 1}}>
+                <Text style={styles.menuLabel}>{label}</Text>
+                {disabled && <Text style={styles.availability}>Currently unavailable on this server</Text>}
+            </View>
         </TouchableOpacity>
     );
 }
@@ -225,6 +231,7 @@ const styles = StyleSheet.create({
         fontSize: 17,
         fontFamily: 'Inter-Medium',
     },
+    availability: {color: '#C8C0D2', fontSize: 13, marginTop: 3},
     logoutBtn: {
         flexDirection: 'row',
         alignItems: 'center',

@@ -1,7 +1,6 @@
 # Finder Admin Web App — Implementation Plan
 
-> Audience: the developer/AI coding assistant building the Finder admin web application.
-> Backend source of truth: the current Finder backend README and Postman collection. This document describes the normalized dynamic-role backend, not the older role-specific API architecture still visible in parts of `client/`.
+The admin web app implements role and module configuration. See the [admin README](admin/README.md) for setup and the [backend test guide](backend/test/README.md#two-member-postman-test) for the downstream member test.
 
 ## 1. Purpose and scope
 
@@ -17,7 +16,7 @@ The admin panel is a configuration tool. It is not the user-facing onboarding, d
 
 ### Authorization
 
-All `/api/admin/*` routes require an authenticated administrator (`ADMIN`). A normal user token must not grant access. The admin UI should hide admin navigation when unauthenticated, but backend authorization remains the security boundary.
+Configuration writes require an authenticated administrator (`ADMIN`). The server also allows an authenticated member to read `GET /api/admin/roles`. The dashboard checks the platform role from `GET /api/users/me`. The admin UI should hide admin navigation when unauthenticated, but backend authorization remains the security boundary.
 
 ## 2. API inventory
 
@@ -50,8 +49,8 @@ Send `Authorization: Bearer <accessToken>` for protected requests and `Content-T
 | PUT | `/api/admin/roles/:id/assigned-roles` | Configure the target roles that users with this source role may discover/match with. |
 | POST | `/api/admin/roles/:id/requirements` | Create REQUIRE/PROVIDE RoleModule configuration for a role/relationship. |
 | GET | `/api/admin/roles/:id/propagation-preview` | Preview the effects/propagation of a role configuration change. |
-| PATCH | `/api/admin/role-modules/:roleModuleId` | Edit an existing RoleModule configuration. |
-| DELETE | `/api/admin/role-modules/:roleModuleId` | Remove a RoleModule configuration. |
+| PATCH | `/api/admin/roles/role-modules/:roleModuleId` | Edit an existing RoleModule configuration. |
+| DELETE | `/api/admin/roles/role-modules/:roleModuleId` | Remove a RoleModule configuration. |
 
 #### Module catalogue management
 
@@ -158,8 +157,8 @@ The data model distinguishes:
 The configuration UI should make the source/target relationship explicit. An administrator should be able to see which role is asking for a requirement, which target role supplies the corresponding answer, which canonical module is involved, and which direction applies.
 
 - Add configuration using `POST /api/admin/roles/:id/requirements`.
-- Edit an existing configuration using `PATCH /api/admin/role-modules/:roleModuleId`.
-- Remove it using `DELETE /api/admin/role-modules/:roleModuleId`.
+- Edit an existing configuration using `PATCH /api/admin/roles/role-modules/:roleModuleId`.
+- Remove it using `DELETE /api/admin/roles/role-modules/:roleModuleId`.
 - Use backend-returned IDs and values. Do not synthesize `providerKey` or other persisted identifiers in the browser unless the API contract explicitly requires it.
 - The backend uses a canonical provider identity for PROVIDE configurations (`targetRoleId:moduleId`); treat it as backend-owned unless the request schema says otherwise.
 - Validate that the selected Module's input/value/matching contract is compatible with the RoleModule configuration. The backend remains authoritative.
@@ -203,25 +202,14 @@ The configuration UI should make the source/target relationship explicit. An adm
 - **Do not expose user answers or private profile data** in the admin UI unless a separately authorized API is introduced.
 - **Do not assume undocumented endpoints exist.** The current API list does not establish user moderation, chat administration, subscriptions, audit logs, or analytics endpoints.
 
-## 7. Suggested implementation order
+## Implemented in the admin
 
-1. API client, token/session handling, route guards, and login.
-2. Module catalogue CRUD.
-3. Role schema CRUD.
-4. Assigned target-role configuration.
-5. REQUIRE/PROVIDE configuration.
-6. Propagation preview.
-7. Onboarding schema preview.
-8. Error handling, responsive layout, and integration tests against staging.
+- Email/password sign-in checks the platform role. Local Vite proxies `/api`, and a protected request that receives a 401 shares a refresh attempt and retries with the renewed access token.
+- Role Schemas supports create, edit, delete, activation and dynamic profile fields. Matching settings saves assigned target roles and configures REQUIRE entries for reusable modules. The backend maintains the corresponding PROVIDE entries.
+- Module catalogue supports create, edit and removal. Propagation Hints uses the selected role’s propagation preview. Active roles also have an onboarding schema preview.
 
-## 8. Acceptance checklist
+## Pending verification and backend follow-up
 
-- [ ] Non-admin users cannot access admin APIs or protected admin pages.
-- [ ] Admin can create, list, inspect, update, and delete role schemas.
-- [ ] Admin can create, list, inspect, update, and delete modules.
-- [ ] Admin can configure assigned target roles.
-- [ ] Admin can add, edit, and remove RoleModule configurations.
-- [ ] Admin can view propagation preview.
-- [ ] Admin can preview the generated onboarding schema.
-- [ ] The UI does not hardcode a fixed set of role personas.
-- [ ] No request body or response field is invented; forms follow the actual backend contract.
+- On the target deployment, verify admin refresh across access-token expiry, ordinary-member denial at dashboard entry, and a fresh two-role setup through to a mobile match.
+- The unscoped `GET /api/admin/roles/hints` handler expects a role ID absent from that route. The admin uses `GET /api/admin/roles/:id/propagation-preview`. The backend owner can define or retire the unscoped route.
+- Member messaging, media and account deactivation are member-facing features. The server exposes no corresponding admin moderation or billing workflow.

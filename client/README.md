@@ -1,4 +1,12 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Match mobile app
+
+The React Native client supports email/password sign-in, dynamic role onboarding, profile photos, Discover, matches and mutual-match chat. The mobile API origin is set in [mobileConfig.ts](src/services/mobileConfig.ts). It should be an origin such as `https://fyndr.mahakarshan.com`; request paths already include `/api`.
+
+## Test a match
+
+Use two active test members with mutually discoverable roles. Complete both profiles, Like from A to B, then Like back as B. Open Matches and send a message. The recipient can open the thread and mark it read. The app checks `GET /api/health` for `features.community` when determining server availability for community actions.
+
+See the [implementation plan](../implementation_plan_client.md) for available features and pending billing and verification work, the [mobile testing notes](OPTIMIZATION.md) for cache and media checks, and the [Postman test](../backend/test/README.md#two-member-postman-test) to exercise the same flow directly.
 
 # Getting Started
 

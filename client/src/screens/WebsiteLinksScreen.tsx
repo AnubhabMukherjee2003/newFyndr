@@ -1,23 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { launchImageLibrary, launchCamera, Asset, ImagePickerResponse } from 'react-native-image-picker';
 import Screen from '../components/Screen';
 import AuthHeader from '../components/AuthHeader';
-import UploadModal from '../components/UploadModal';
 import apiService from '../services/api';
 
 export default function WebsiteLinksScreen({ navigation }: { navigation: any }) {
 
     const [website, setWebsite] = useState('');
     const [linkedin, setLinkedin] = useState('');
-    const [pitchDeck, setPitchDeck] = useState<Asset | null>(null);
-    const [pitchDeckKey, setPitchDeckKey] = useState('');
-    const [pitchDeckName, setPitchDeckName] = useState('');
     const [demo, setDemo] = useState('');
     const [github, setGithub] = useState('');
     const [notion, setNotion] = useState('');
-    const [uploadModalVisible, setUploadModalVisible] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -27,8 +21,6 @@ export default function WebsiteLinksScreen({ navigation }: { navigation: any }) 
                 if (data) {
                     setWebsite(data.website ?? '');
                     setLinkedin(data.linkedin ?? '');
-                    setPitchDeckKey(data.pitchDeckKey ?? '');
-                    setPitchDeckName(data.pitchDeckName ?? '');
                     setDemo(data.demoLink ?? '');
                     setGithub(data.githubLink ?? '');
                     setNotion(data.notionLink ?? '');
@@ -38,70 +30,12 @@ export default function WebsiteLinksScreen({ navigation }: { navigation: any }) 
             .finally(() => setLoading(false));
     }, []);
 
-    // Upload logic (same style as VerifyIdentityScreen)
-    const pickPitchDeck = () => {
-        setUploadModalVisible(true);
-    };
-
-    const openPitchDeckGallery = () => {
-        setUploadModalVisible(false);
-        launchImageLibrary(
-            {
-                mediaType: 'mixed', // accepts PDF and images
-                quality: 0.8,
-            },
-            (res: ImagePickerResponse) => {
-                if (res.didCancel) return;
-                if (res.errorCode) {
-                    Alert.alert('Error', res.errorMessage || 'Upload failed.');
-                    return;
-                }
-                if (res.assets && res.assets[0]) {
-                    handlePitchDeck(res.assets[0]);
-                }
-            }
-        );
-    };
-
-    const openPitchDeckCamera = () => {
-        setUploadModalVisible(false);
-        launchCamera(
-            {
-                mediaType: 'photo',
-                quality: 0.8,
-                saveToPhotos: false,
-            },
-            (res: ImagePickerResponse) => {
-                if (res.didCancel) return;
-                if (res.errorCode) {
-                    Alert.alert('Error', res.errorMessage || 'Camera failed.');
-                    return;
-                }
-                if (res.assets && res.assets[0]) {
-                    handlePitchDeck(res.assets[0]);
-                }
-            }
-        );
-    };
-
-    const handlePitchDeck = (file: Asset) => {
-        if (file.fileSize && file.fileSize > 5 * 1024 * 1024) {
-            Alert.alert('Too Large', 'Please select a file smaller than 5MB.');
-            return;
-        }
-        setPitchDeck(file);
-        setPitchDeckName(file.fileName ?? '');
-        // Note: pitch deck upload to S3 would go here; for now store name only
-    };
-
     const handleUpdate = async () => {
         setSaving(true);
         try {
             await apiService.saveMyWebsiteLinks({
                 website: website.trim(),
                 linkedin: linkedin.trim(),
-                pitchDeckKey,
-                pitchDeckName,
                 demoLink: demo.trim(),
                 githubLink: github.trim(),
                 notionLink: notion.trim(),
@@ -161,20 +95,6 @@ export default function WebsiteLinksScreen({ navigation }: { navigation: any }) 
                         textContentType="URL"
                     />
 
-                    {/* Pitch Deck */}
-                    <Text style={styles.label}>Pitch deck</Text>
-                    <UploadBox
-                        placeholder="Upload"
-                        icon="upload-outline"
-                        onPress={pickPitchDeck}
-                    />
-                    {(pitchDeck || pitchDeckName) && (
-                        <UploadedFile
-                            name={pitchDeck?.fileName ?? pitchDeckName ?? 'file'}
-                            onRemove={() => { setPitchDeck(null); setPitchDeckKey(''); setPitchDeckName(''); }}
-                        />
-                    )}
-
                     <Text style={styles.label}>Product demo / video link</Text>
                     <TextInput
                         style={styles.input}
@@ -233,60 +153,7 @@ export default function WebsiteLinksScreen({ navigation }: { navigation: any }) 
                     <Text style={styles.footerNote}>
                         🔒 Your data is encrypted and never shared.
                     </Text>
-                    <UploadModal
-                        visible={uploadModalVisible}
-                        onClose={() => setUploadModalVisible(false)}
-                        onCamera={openPitchDeckCamera}
-                        onGallery={openPitchDeckGallery}
-                    />
             </Screen>
-    );
-}
-
-/* ---------- Reusable Components ---------- */
-function UploadBox({ placeholder, icon, onPress }: { placeholder: string; icon: string; onPress?: () => void }) {
-    return (
-        <TouchableOpacity
-            onPress={onPress}
-            activeOpacity={0.8}
-            style={{
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.15)',
-                backgroundColor: 'rgba(255,255,255,0.05)',
-                borderRadius: 14,
-                paddingVertical: 16,
-                paddingHorizontal: 14,
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 8,
-            }}
-        >
-            <Text style={{ color: 'rgba(255,255,255,0.5)', fontFamily: 'Inter-Regular' }}>{placeholder}</Text>
-            <Icon name={icon} size={18} color="#fff" />
-        </TouchableOpacity>
-    );
-}
-
-function UploadedFile({ name, onRemove }: { name: string; onRemove?: () => void }) {
-    return (
-        <View
-            style={{
-                backgroundColor: '#0E2A2F',
-                borderRadius: 14,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 12,
-            }}
-        >
-            <Text style={{ color: '#fff', fontFamily: 'Inter-Medium' }}>{name}</Text>
-            <TouchableOpacity onPress={onRemove}>
-                <Icon name="close" size={16} color="red" />
-            </TouchableOpacity>
-        </View>
     );
 }
 

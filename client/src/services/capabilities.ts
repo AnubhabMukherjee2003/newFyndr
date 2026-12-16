@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { API_BASE_URL } from './mobileConfig';
 
 let known: boolean | undefined;
@@ -28,11 +29,18 @@ export function useCommunityAvailable() {
   const [available, setAvailable] = useState(known ?? false);
   useEffect(() => {
     let live = true;
-    void load().then(value => {
-      if (live) setAvailable(value);
+    function refresh() {
+      void load().then(value => {
+        if (live) setAvailable(value);
+      });
+    }
+    refresh();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
     });
     return () => {
       live = false;
+      subscription.remove();
     };
   }, []);
   return available;

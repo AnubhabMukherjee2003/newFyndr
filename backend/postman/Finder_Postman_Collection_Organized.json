@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "finder-api-deployment-collection",
     "name": "Finder API - Postman Collection",
-    "description": "Simplified six-folder collection for the deployed Finder API. Uses https://fyndr.mahakarshan.com by default; change the baseUrl collection variable for another environment. Existing request bodies, response tests, token/ID capture scripts, and normalized {{baseUrl}} URLs are preserved. The collection includes QA data-creation requests; run against a disposable/staging database, not production.",
+    "description": "Finder API reference and deployment scenarios. Uses https://fyndr.mahakarshan.com by default; change the baseUrl collection variable for another environment. Existing request bodies, response tests, token/ID capture scripts, and normalized {{baseUrl}} URLs are preserved. The collection includes QA data-creation requests; run against a disposable/staging database, not production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1950,6 +1950,50 @@
               }
             }
           ]
+        },
+        {
+          "name": "Update test module description",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/modules/{{moduleIndustryId}}",
+            "description": "Edit a reusable QA module.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Industry used for QA matching\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -3160,6 +3204,152 @@
                   "    Object.values(x).forEach(visit); }; visit(data);",
                   "  if (data && data.nextCursor) { const current = pm.collectionVariables.get('feedCursor1'); if (!current) pm.collectionVariables.set('feedCursor1',data.nextCursor); else pm.collectionVariables.set('feedCursor2',data.nextCursor); }",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List active roles for onboarding",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roles",
+            "description": "Public role catalogue.",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview role propagation",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/roles/{{roleFounderId}}/propagation-preview",
+            "description": "Returns assigned targets and their PROVIDE modules.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspect unscoped hints route",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/roles/hints",
+            "description": "Known backend issue: this route passes an absent role ID to the same handler as the role-specific preview. Use Preview role propagation for a working request.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update requirement weight",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/roles/role-modules/{{roleFounder_industry_requireId}}",
+            "description": "Use a REQUIRE configuration ID on a test role.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weight\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete unused test role",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/roles/{{disposableRoleId}}",
+            "description": "Requires a role without assigned members or module configurations.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
                 ]
               }
             }
@@ -4740,6 +4930,154 @@
               }
             }
           ]
+        },
+        {
+          "name": "Edit current profile",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Edit the signed-in test member’s display name.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{founder1Token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman test member\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read public profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/{{employee2UserId}}/public-profile",
+            "description": "Read the display fields of an active member by user ID.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{founder1Token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save answer by module key (compatibility)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users/me/modules",
+            "description": "For this example select a STRING module and edit the sample value to satisfy its configured options. The mobile form saves RoleModule IDs through PUT /users/me/module-answers.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{founder1Token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"module_id\": \"{{legacyModuleKey}}\",\n      \"data\": \"Example answer\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clear answer by module key (compatibility)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/me/modules/{{legacyModuleKey}}",
+            "description": "Clears the test member’s answer for the selected key.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{founder1Token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -4763,7 +5101,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/feed?limit=20",
-            "description": "H.1 Founder feed page 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide."
+            "description": "H.1 Founder feed page 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide. Device-uploaded photos can appear as signed relative paths in items[].candidate.profilePhotoUrl. This request saves one for Download Discover photo."
           },
           "event": [
             {
@@ -4781,6 +5119,10 @@
                   "    if (x.direction && x.id && x.module && x.module.key && x.roleSchemaId) { const rid=x.roleSchemaId; const rolePrefix = rid===pm.collectionVariables.get('roleFounderId')?'roleFounder':rid===pm.collectionVariables.get('roleEmployeeId')?'roleEmployee':rid===pm.collectionVariables.get('roleInvestorId')?'roleInvestor':'roleUnknown'; const key = x.module.key.replace(/^qa_/, ''); pm.collectionVariables.set(rolePrefix+'_'+key+'_'+x.direction.toLowerCase()+'Id',x.id); }",
                   "    Object.values(x).forEach(visit); }; visit(data);",
                   "  if (data && data.nextCursor) { const current = pm.collectionVariables.get('feedCursor1'); if (!current) pm.collectionVariables.set('feedCursor1',data.nextCursor); else pm.collectionVariables.set('feedCursor2',data.nextCursor); }",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  const row = pm.response.json().items.find(x => x.candidate && String(x.candidate.profilePhotoUrl).startsWith('/api/media/photo/'));",
+                  "  pm.collectionVariables.set('signedPhotoPath', row ? row.candidate.profilePhotoUrl : '');",
                   "}"
                 ]
               }
@@ -5122,7 +5464,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/health",
-            "description": "Checks that the deployed API is reachable. Verified on 2026-12-15; expected HTTP 200 and {\"status\":\"ok\"}."
+            "description": "Public health and capability check. The community-enabled server returns {\"status\":\"ok\",\"features\":{\"community\":true}}. The app checks this flag to show community menus."
           },
           "event": [
             {
@@ -5132,6 +5474,923 @@
                 "exec": [
                   "pm.test('API health returns HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('API health status is ok', function () { pm.expect(pm.response.json().status).to.eql('ok'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Community and swipes",
+      "description": "Use test members with Discover-eligible roles. A one-way Like appears for the recipient. Like back to enable conversations. Use the same signed-in member when reading and marking items.",
+      "item": [
+        {
+          "name": "Super Like a member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/interactions/super-like/{{employee2UserId}}",
+            "description": "Use a Discover candidate user ID. The response includes matched. A configured daily limit also applies to Super Likes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rewind latest swipe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/interactions/rewind",
+            "description": "Undoes the most recent outstanding one-way swipe. Returns 409 when there is no swipe to rewind or the swipe became a mutual match."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List incoming likes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/likes",
+            "description": "Returns count and items with sender and superLike. Sign in as the recipient of a one-way Like."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations",
+            "description": "Returns active mutual matches with id, lastMessage, lastAt and unread. Copy the desired peer id into chatPeerId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send a message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations/{{chatPeerId}}/messages",
+            "description": "Send to a mutual match. Body length is 1–4000 characters and clientKey is 8–100 characters. Reuse the same key only to retry the same message to the same peer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Hello from Postman\",\n  \"clientKey\": \"{{messageClientKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List messages",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations/{{chatPeerId}}/messages",
+            "description": "Newest first, up to 50 messages. For older messages, add before in Params using the previous response’s next value. Switch to the recipient and select the sender as chatPeerId to test read receipts."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const unread = pm.response.json().items.find(m => !m.mine && !m.readAt);",
+                  "  pm.collectionVariables.set('incomingMessageId', unread ? unread.id : '');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark messages read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations/{{chatPeerId}}/read",
+            "description": "Provide 1–100 received message IDs for this peer. Returns the number updated.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{incomingMessageId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List notices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Returns up to 50 notifications, newest first. Add before in Params with the previous response’s next value to fetch an older page."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const unread = pm.response.json().items.find(n => !n.readAt);",
+                  "  pm.collectionVariables.set('noticeId', unread ? unread.id : '');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark notices read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/notices/read",
+            "description": "Provide 1–100 notice IDs belonging to the signed-in member. Returns the number updated.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{noticeId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate disposable member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{disposableMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/me/deactivate",
+            "description": "Deactivates the member associated with disposableMemberToken, hides their profile and clears the refresh cookie. Use a separate test account for this request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Profile media",
+      "description": "Use a test profile to try uploads and replacements. Signed downloads use the path returned by the API, including its signature or ticket.",
+      "item": [
+        {
+          "name": "Update trust profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/media/me",
+            "description": "Send both fields. linkedinUrl accepts an HTTPS LinkedIn URL and commitment allows up to 160 characters. Send null to clear either value.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"linkedinUrl\": \"https://www.linkedin.com/in/example\",\n  \"commitment\": \"Available part time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload profile media",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/media/me/{{mediaSlot}}",
+            "description": "Select a local file in Body > form-data. intro accepts MP4 or MOV up to 16 MiB. document1–3 and pitch accept a PDF up to 8 MiB. Upload replaces the file in the chosen slot. The mobile UI omits pitch.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read profile media",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/media/profile/{{mediaOwnerId}}",
+            "description": "Returns linkedinUrl, commitment and assets. Set mediaOwnerId to me or an active member ID. Each asset path includes a 10-minute ticket."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const asset = pm.response.json().assets[0];",
+                  "  pm.collectionVariables.set('signedAssetPath', asset ? asset.path : '');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download signed asset",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{signedAssetPath}}",
+            "description": "Run Read profile media for a member with an uploaded asset first. The response contains file bytes. Optional Range header, for example bytes=0-1023, returns 206.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('File or byte range returned', function () { pm.expect(pm.response.code).to.be.oneOf([200, 206]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download Discover photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{signedPhotoPath}}",
+            "description": "Run the first feed request with a candidate who has an uploaded photo. Returns JPEG, PNG or WebP bytes. Refresh the feed if the link expires.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove profile media",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/media/me/{{mediaSlot}}",
+            "description": "Removes the file from this slot on the signed-in member’s profile."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Like to match to chat",
+      "description": "Run this folder alone in order. Log in to two distinct active, onboarded test accounts and set flowTokenA and flowTokenB to their access tokens. Start with a pair with no previous swipes. IDs are captured for this run. On a repeat, use a fresh pair for the one-way Like check.",
+      "item": [
+        {
+          "name": "Identify member A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Captures the signed-in member ID for this run.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Identify member A\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql('USER');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('flowMemberA', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify member B",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Captures the signed-in member ID for this run.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Identify member B\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql('USER');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.id).not.to.eql(pm.variables.get('flowMemberA'));",
+                  "  pm.variables.set('flowMemberB', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A likes B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/like/{{flowMemberB}}",
+            "description": "Start with two members who have never swiped on each other.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"A likes B\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.matched).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B sees the incoming Like",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/likes",
+            "description": "Checks the incoming sender before reciprocating.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B sees the incoming Like\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.items.some(row => row.sender.id === pm.variables.get('flowMemberA'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B likes A back",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/like/{{flowMemberA}}",
+            "description": "The reciprocal Like creates the mutual match.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B likes A back\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.matched).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sees B in matches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "Matches identify the other member under receiver.id.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"A sees B in matches\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.some(row => row.receiver.id === pm.variables.get('flowMemberB'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sends B a message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberB}}/messages",
+            "description": "A fresh client key identifies this test message.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Hello from the match test\",\n  \"clientKey\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"A sends B a message\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.mine).to.eql(true);",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('flowMessage', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B opens messages from A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberA}}/messages",
+            "description": "Checks the exact message that A just sent.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B opens messages from A\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.items.some(m => m.id === pm.variables.get('flowMessage') && m.mine === false)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B marks the message read",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberA}}/read",
+            "description": "Marks only the message created in this run.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{flowMessage}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B marks the message read\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.count).to.eql(1);",
+                  "});"
                 ]
               }
             }
@@ -5355,6 +6614,84 @@
       "key": "feedCursor2",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "chatPeerId",
+      "value": "",
+      "type": "string",
+      "description": "Choose a mutual match user ID from List conversations."
+    },
+    {
+      "key": "messageClientKey",
+      "value": "{{$guid}}",
+      "type": "string",
+      "description": "Use a new key for each message. For a retry, set a fixed key before the first send and reuse it with the same peer and body."
+    },
+    {
+      "key": "incomingMessageId",
+      "value": "",
+      "type": "string",
+      "description": "List messages captures an unread incoming message ID if available."
+    },
+    {
+      "key": "noticeId",
+      "value": "",
+      "type": "string",
+      "description": "List notices captures an unread notice ID if available."
+    },
+    {
+      "key": "mediaOwnerId",
+      "value": "me",
+      "type": "string",
+      "description": "Use me or the user ID of an active member."
+    },
+    {
+      "key": "mediaSlot",
+      "value": "document1",
+      "type": "string",
+      "description": "intro, document1, document2, document3, or the backend pitch slot."
+    },
+    {
+      "key": "signedAssetPath",
+      "value": "",
+      "type": "string",
+      "description": "Read profile media captures the first asset path with its ticket."
+    },
+    {
+      "key": "signedPhotoPath",
+      "value": "",
+      "type": "string",
+      "description": "The first feed request captures the first locally hosted signed photo path on that page."
+    },
+    {
+      "key": "disposableMemberToken",
+      "value": "",
+      "type": "string",
+      "description": "For the deactivation request only. Supply the access token for a disposable test member."
+    },
+    {
+      "key": "disposableRoleId",
+      "value": "",
+      "type": "string",
+      "description": "Unused test role to delete. Set explicitly for this request."
+    },
+    {
+      "key": "legacyModuleKey",
+      "value": "",
+      "type": "string",
+      "description": "Key of a STRING module assigned to the signed-in test member for the compatibility example."
+    },
+    {
+      "key": "flowTokenA",
+      "value": "",
+      "type": "string",
+      "description": "Access token for disposable test member A. Set locally before running folder 09."
+    },
+    {
+      "key": "flowTokenB",
+      "value": "",
+      "type": "string",
+      "description": "Access token for disposable test member B. Set locally before running folder 09."
     }
   ]
 }

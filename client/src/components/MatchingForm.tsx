@@ -21,7 +21,7 @@ export function Action({title, onPress, active, disabled}: {title: string; onPre
   return <Pressable accessibilityRole="button" accessibilityState={{disabled, selected: active}} disabled={disabled} onPress={onPress}
     style={({pressed}) => [form.button, active && form.active, pressed && form.pressed, disabled && form.disabled]}><Text style={form.buttonText}>{title}</Text></Pressable>;
 }
-export function Field({onFocus, onBlur, style, ...props}: TextInputProps) {
+export function Field({onFocus, onBlur, style, ...props}: TextInputProps & {ref?: React.Ref<TextInput>}) {
   const [focused, setFocused] = useState(false);
   return <TextInput {...props} underlineColorAndroid="transparent" selectionColor="#CF9CFF"
     placeholderTextColor={props.placeholderTextColor ?? '#AAA0B8'}

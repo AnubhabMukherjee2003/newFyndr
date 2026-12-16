@@ -137,14 +137,13 @@ export default function TrustProfileScreen({
     await Linking.openURL(api.baseUrl + asset.path);
   }
   const documents = ['document1', 'document2', 'document3'];
-  const assets = profile?.assets ?? [];
+  const assets = (profile?.assets ?? []).filter(asset => asset.slot === 'intro' || documents.includes(asset.slot));
   const nextDocument = documents.find(
     slot => !assets.some(a => a.slot === slot),
   );
   const slots = mine
     ? [
         'intro',
-        'pitch',
         ...documents.filter(slot => assets.some(a => a.slot === slot)),
       ]
     : assets.map(a => a.slot);
@@ -258,7 +257,7 @@ export default function TrustProfileScreen({
               )}
               {!profile.commitment &&
                 !profile.linkedinUrl &&
-                !profile.assets.length && (
+                !assets.length && (
                   <Text style={form.body}>No trust details shared yet.</Text>
                 )}
             </View>
@@ -271,8 +270,6 @@ export default function TrustProfileScreen({
                 const title =
                   slot === 'intro'
                     ? 'Intro video'
-                    : slot === 'pitch'
-                    ? 'Pitch deck'
                     : 'Document ' + slot.slice(-1);
                 const pick =
                   slot === 'intro'

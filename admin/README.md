@@ -1,73 +1,16 @@
-# React + TypeScript + Vite
+# Finder admin
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The dashboard configures the roles and questions used by mobile onboarding and Discover. Sign in with an account whose platform role is `ADMIN`.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From `admin/`, run `npm ci` and `npm run dev`. Vite forwards browser requests under `/api` to `http://localhost:4000/api` by default. To test another server, set `VITE_API_BASE` in `.env.local` to its full API base including `/api`, then restart Vite. For a production build, set the target before running `npm run build`. The admin uses a bearer access token and the refresh cookie.
 
-## React Compiler
+## Configure two members for Discover
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Under **Role Schemas**, create two active roles and define the profile fields each member should complete.
+2. In each role’s **Matching settings**, assign the other as a discoverable target.
+3. In **Module catalogue**, create a comparable module, for example an investment stage with single-select options. Add a weighted requirement for the target in matching settings. Check the generated questions in **Propagation Hints**.
+4. Onboard a test member into each role. Matching answers give Discover data for a score. The reciprocal Like test uses their member access tokens.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+The [admin plan](../implementation_plan_admin.md) records implemented screens and pending release checks. The [Postman instructions](../backend/test/README.md#two-member-postman-test) cover Like, match and chat.
