@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, TextInputProps} from 'react-native';
+import {ActivityIndicator, View, Pressable, StyleSheet, Text, TextInput, TextInputProps} from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {colors, typography} from '../styles/theme';
 
 export const form = StyleSheet.create({
@@ -17,9 +18,13 @@ export const form = StyleSheet.create({
   disabled: {opacity: 0.5},
   buttonText: {fontFamily: typography.fonts.medium, color: colors.textPrimary, fontSize: 15},
 });
-export function Action({title, onPress, active, disabled}: {title: string; onPress: () => void; active?: boolean; disabled?: boolean}) {
-  return <Pressable accessibilityRole="button" accessibilityState={{disabled, selected: active}} disabled={disabled} onPress={onPress}
-    style={({pressed}) => [form.button, active && form.active, pressed && form.pressed, disabled && form.disabled]}><Text style={form.buttonText}>{title}</Text></Pressable>;
+export function Spinner({label, color = '#D2A8FF'}: {label: string; color?: string}) {
+  return <ActivityIndicator accessible accessibilityRole="progressbar" accessibilityLabel={label} color={color}/>;
+}
+
+export function Action({title, onPress, active, disabled, busy}: {title: string; onPress: () => void; active?: boolean; disabled?: boolean; busy?: boolean}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{disabled: disabled || busy, selected: active, busy}} disabled={disabled || busy} onPress={onPress}
+    style={({pressed}) => [form.button, active && form.active, pressed && form.pressed, disabled && form.disabled]}>{busy ? <Spinner label={title} color="white"/> : <Text style={form.buttonText}>{title}</Text>}</Pressable>;
 }
 export function Field({onFocus, onBlur, style, ...props}: TextInputProps & {ref?: React.Ref<TextInput>}) {
   const [focused, setFocused] = useState(false);
@@ -28,4 +33,16 @@ export function Field({onFocus, onBlur, style, ...props}: TextInputProps & {ref?
     style={[form.input, style, focused && {borderColor: '#C597F5'}]}
     onFocus={event => {setFocused(true); onFocus?.(event);}}
     onBlur={event => {setFocused(false); onBlur?.(event);}}/>;
+}
+
+export function PasswordField({style, ...props}: TextInputProps & {ref?: React.Ref<TextInput>}) {
+  const [visible, setVisible] = useState(false);
+  return <View style={{justifyContent: 'center'}}>
+    <Field {...props} secureTextEntry={!visible} style={[style, {paddingRight: 54}]}/>
+    <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+      disabled={props.editable === false} hitSlop={2} onPress={() => setVisible(v => !v)}
+      style={{position: 'absolute', right: 2, height: 44, width: 44, alignItems: 'center', justifyContent: 'center'}}>
+      <Icon name={visible ? 'eye-off-outline' : 'eye-outline'} size={22} color="#DDCAE8"/>
+    </Pressable>
+  </View>;
 }

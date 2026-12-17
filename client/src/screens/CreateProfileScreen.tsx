@@ -3,7 +3,7 @@ import {Text, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import ProfilePhotoPicker from '../components/ProfilePhotoPicker';
 import Screen from '../components/Screen';
-import {Action, form} from '../components/MatchingForm';
+import {Spinner, Action, form} from '../components/MatchingForm';
 import ProfileField, {Draft, fieldValue, profileTemplateField} from '../components/ProfileField';
 import api, {User} from '../services/api';
 import {Answer, finishSetup, matching, message, Question, Schema} from '../services/matching';
@@ -94,7 +94,7 @@ export default function CreateProfileScreen({navigation, route}: Props) {
   }
   return <Screen scroll contentContainerStyle={form.page}>
     <Text style={form.title}>{schema ? schema.roleName + ' profile' : 'Your profile'}</Text>
-    {busy && <Text style={form.body}>{schema ? 'Saving…' : 'Loading profile…'}</Text>}
+    {busy && !schema && <Spinner label="Loading profile"/>}
     {schema && <View style={{gap: 14}} pointerEvents={busy ? 'none' : 'auto'}>
       <ProfileField label="Name" type="TEXT" value={name} onChange={v => setName(String(v ?? ''))}/>
       <ProfilePhotoPicker value={photo} onChange={setPhoto}/>
@@ -111,7 +111,7 @@ export default function CreateProfileScreen({navigation, route}: Props) {
       })}
     </View>}
     {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
-    {schema ? <Action title="Save profile" active disabled={busy} onPress={save}/> : !busy && <Action title="Try again" onPress={() => setAttempt(a => a + 1)}/>}
+    {schema ? <Action title="Save profile" active busy={busy} onPress={save}/> : !busy && <Action title="Try again" onPress={() => setAttempt(a => a + 1)}/>}
     {!busy && (route.name === 'EditProfileScreen' ? <Action title="Back" onPress={() => navigation.goBack()}/> :
       <Action title="Choose role" onPress={() => navigation.replace('OnboardingReason')}/>)}
   </Screen>;

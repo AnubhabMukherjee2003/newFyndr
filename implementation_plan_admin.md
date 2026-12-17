@@ -1,6 +1,6 @@
 # Finder Admin Web App — Implementation Plan
 
-The admin web app implements role and module configuration. See the [admin README](admin/README.md) for setup and the [backend test guide](backend/test/README.md#two-member-postman-test) for the downstream member test.
+The current admin is the Angular import from commit `1abdba6`. This plan describes the normalized role and module integration target. See the [admin README](admin/README.md) for setup and the [backend test guide](backend/test/README.md#two-member-postman-test) for the downstream member test.
 
 ## 1. Purpose and scope
 
@@ -202,11 +202,15 @@ The configuration UI should make the source/target relationship explicit. An adm
 - **Do not expose user answers or private profile data** in the admin UI unless a separately authorized API is introduced.
 - **Do not assume undocumented endpoints exist.** The current API list does not establish user moderation, chat administration, subscriptions, audit logs, or analytics endpoints.
 
-## Implemented in the admin
+## Previous React admin implementation
+
+These features describe the previous React dashboard. Porting and validating them in the imported Angular app remains pending.
 
 - Email/password sign-in checks the platform role. Local Vite proxies `/api`, and a protected request that receives a 401 shares a refresh attempt and retries with the renewed access token.
 - Role Schemas supports create, edit, delete, activation and dynamic profile fields. Matching settings saves assigned target roles and configures REQUIRE entries for reusable modules. The backend maintains the corresponding PROVIDE entries.
 - Module catalogue supports create, edit and removal. Propagation Hints uses the selected role’s propagation preview. Active roles also have an onboarding schema preview.
+
+The role configuration can support the two-member chat acceptance test. Once the members match, use their member tokens for [socket and HTTP verification](backend/test/README.md#verify-live-chat-after-deployment). The admin dashboard has no socket setup step.
 
 ## Pending verification and backend follow-up
 

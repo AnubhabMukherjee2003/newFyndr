@@ -110,9 +110,9 @@ export default function SwipeDeck({
     inputRange: [-width * 1.5, 0, width * 1.5],
     outputRange: [`-${ROTATION}deg`, '0deg', `${ROTATION}deg`],
   });
-  const likeOpacity = position.x.interpolate({ inputRange: [0, threshold], outputRange: [0, 1], extrapolate: 'clamp' });
-  const passOpacity = position.x.interpolate({ inputRange: [-threshold, 0], outputRange: [1, 0], extrapolate: 'clamp' });
-  const superOpacity = position.y.interpolate({ inputRange: [-threshold, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+  const likeOpacity = position.x.interpolate({ inputRange: [0, threshold * 0.35, threshold], outputRange: [0, 0, 1], extrapolate: 'clamp' });
+  const passOpacity = position.x.interpolate({ inputRange: [-threshold, -threshold * 0.35, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' });
+  const superOpacity = position.y.interpolate({ inputRange: [-threshold, -threshold * 0.35, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' });
 
   const renderCard = (item: Profile, isTop: boolean) => {
     if (!item) return null;
@@ -199,7 +199,7 @@ export default function SwipeDeck({
         <View style={styles.actionBar} pointerEvents={disabled ? 'none' : 'auto'}>
           <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Pass"
             style={[styles.circleBtn, styles.passBtn]} onPress={() => forceSwipe('left')}>
-            <Icon name="close" size={24} color="#FF5C7A" />
+            <Icon name="close" size={28} color="#FFC0CD" />
           </TouchableOpacity>
           {onSuperLike && <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Super Like"
             style={[styles.circleBtn, styles.superBtn]} onPress={() => forceSwipe('up')}>
@@ -234,10 +234,10 @@ function CardOverlay({
       {isTop && (
         <>
           <Animated.View style={[styles.decisionLabel, styles.likeLabel, { opacity: likeOpacity }]}>
-            <Text style={styles.likeText}>LIKE ❤️</Text>
+            <Text style={styles.likeText}>LIKE</Text>
           </Animated.View>
           <Animated.View style={[styles.decisionLabel, styles.passLabel, { opacity: passOpacity }]}>
-            <Text style={styles.passText}>PASS ✗</Text>
+            <Text style={styles.passText}>PASS</Text>
           </Animated.View>
           {superOpacity && <Animated.View style={[styles.decisionLabel, styles.superLabel, { opacity: superOpacity }]}>
             <Icon name="star" size={16} color="#fff" />
@@ -419,7 +419,8 @@ const styles = StyleSheet.create({
   },
   decisionLabel: {
     position: 'absolute',
-    top: 20,
+    top: 64,
+    backgroundColor: 'rgba(22,16,38,0.92)',
     borderWidth: 2,
     borderRadius: 8,
     paddingHorizontal: 12,
@@ -453,9 +454,9 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   passBtn: {
-    backgroundColor: '#fff',
-    borderWidth: 3,
-    borderColor: '#FF5C7A33',
+    backgroundColor: '#302136',
+    borderWidth: 1.5,
+    borderColor: '#AE647D',
   },
   superBtn: {
     backgroundColor: '#FFB020',

@@ -30,6 +30,12 @@ The Android USB test build uses application ID `com.fyndr.localtest`. It connect
 - Under **Profile → Trust profile & documents**, add a LinkedIn profile, commitment, intro video or up to three additional PDFs. A viewer opens these through the person's profile details. Profile deactivation signs the member out and hides them from server results.
 - The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. `DAILY_SWIPE_LIMIT` is an optional server-wide UTC daily limit. Billing and plan-specific entitlements are deferred.
 
+## Chat refresh and USB verification
+
+An open thread and the chat list refresh when Socket.IO signals a change. The client coalesces changes received during a fetch, catches up on reconnect, and checks every six seconds while disconnected. Backgrounding the app or leaving the view closes that view’s socket.
+
+On the Vivo V2111 USB test, a native member sent a message to a matched member using a browser session on the same phone. The local test server recorded 47 ms from the successful send response to the browser’s receive checkpoint and 412 ms from the reply response to the browser observing its read receipt. These are single loopback measurements. Public deployment verification is tracked in the [chat test guide](../backend/test/README.md#verify-live-chat-after-deployment).
+
 ## Next steps in priority order
 
 1. Measure cold first-card and image paint in a release build on a representative multi-photo feed. Check whether uploaded source images also need smaller derived thumbnails.

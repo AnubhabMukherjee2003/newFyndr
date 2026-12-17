@@ -7,6 +7,7 @@ import { BrowseRow, SearchBox, ToolButton } from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import { Action, form } from '../components/MatchingForm';
 import api from '../services/api';
+import { watchChat } from '../services/chatSocket';
 import { message, type PublicProfile } from '../services/matching';
 
 type Row = {
@@ -66,7 +67,7 @@ export default function CommunityScreen({
             peer: r.id,
             name: r.name,
             detail: r.unread
-              ? r.unread + ' unread · ' + (r.lastMessage || '')
+              ? r.unread + ' unread Â· ' + (r.lastMessage || '')
               : r.lastMessage || 'Start a conversation',
             unread: r.unread > 0,
             available: true,
@@ -103,7 +104,7 @@ export default function CommunityScreen({
           name: r.name,
           detail:
             (noticeText[r.kind] || 'Profile activity') +
-            ' · ' +
+            ' Â· ' +
             new Date(r.createdAt).toLocaleDateString(),
           unread: !r.readAt,
           available: r.available,
@@ -119,23 +120,20 @@ export default function CommunityScreen({
       let live = true;
       setBusy(true);
       setError('');
-      load()
-        .then(page => {
-          if (live) {
-            setRows(page.items);
-            setNext(page.next);
-          }
-        })
-        .catch(e => {
+      const refresh = async () => {
+        try {
+          const page = await load();
+          if (live) {setRows(page.items); setNext(page.next); setError('');}
+        } catch (e) {
           if (live) setError(message(e));
-        })
-        .finally(() => {
+        } finally {
           if (live) setBusy(false);
-        });
-      return () => {
-        live = false;
+        }
       };
-    }, [load, revision]),
+      const stop = view === 'chats' ? watchChat(refresh) : undefined;
+      if (!stop) void refresh();
+      return () => { live = false; stop?.(); };
+    }, [load, revision, view]),
   );
   async function more() {
     if (!next || busy) return;
@@ -255,7 +253,7 @@ export default function CommunityScreen({
                 ? query.trim()
                   ? 'No conversations match your search.'
                   : 'Chat opens when you both like each other.'
-                : 'You’re all caught up.'}
+                : 'Youâ€™re all caught up.'}
             </Text>
           ) : null
         }

@@ -5,7 +5,7 @@ import Screen from '../components/Screen';
 import {browseCache} from '../services/browseCache';
 import {type FeedPage, feedProfileParams, matching, message, type FeedItem, type Match} from '../services/matching';
 import PersonCard from '../components/PersonCard';
-import {Action, form} from '../components/MatchingForm';
+import {Spinner, Action, form} from '../components/MatchingForm';
 import MainHeader from '../components/MainHeader';
 import apiService, { User } from '../services/api';
 import { useFocusEffect } from '@react-navigation/native';
@@ -104,7 +104,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           {/* Matches */}
           <View style={{padding: 18, gap: 12}}>
             {!!error && <><Text style={form.error}>{error}</Text><Action title="Try again" onPress={() => setAttempt(n => n + 1)}/></>}
-            {loading && !suggestions && !recent && <Text style={form.body}>Loading profiles…</Text>}
+            {loading && !suggestions && !recent && <Spinner label="Loading profiles…"/>}
             {suggestions && <>
                 <Text style={form.label}>Suggested profiles</Text>
                 {suggestions.length ? suggestions.map(row => <PersonCard key={row.candidate.id} person={row.candidate} role={row.candidate.role} score={row.score} tier={row.matchTier}>

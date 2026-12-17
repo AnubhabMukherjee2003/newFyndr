@@ -610,6 +610,26 @@ Messages and notices return up to 50 items with a `next` cursor for the optional
 
 The backend registers `GET /api/admin/roles/hints`, but its handler expects a missing route parameter. Use the role-specific propagation preview. Both [developer](postman/Finder_API_Simple_Developer_Collection.json) and [QA](postman/Finder_Postman_Collection_Organized.json) collections include the registered routes. See the [two-member test](test/README.md#two-member-postman-test).
 
+## Live chat delivery
+
+The mobile chat list and open thread connect to Socket.IO at `/api/chat/socket.io` using the member’s access token in the handshake. HTTP handles message creation, retry keys, paginated history and read receipts. After a successful write, the server sends a `chat:changed` event to each participant’s authenticated room. A focused view then reads the saved state. It also catches up on reconnect and on returning to the foreground. If the socket is unavailable, the app checks for updates every six seconds.
+
+Deploy the updated backend and mobile build to enable live delivery. Forward WebSocket upgrades for `/api/chat/socket.io/` to the same HTTP server as the API. The included Socket.IO adapter delivers events within one Node process. Multiple backend workers need a shared Socket.IO adapter to notify clients connected to different workers. This change uses the existing community tables and requires no additional database migration.
+
+### Redeploy and verify chat
+
+From the updated `backend/` checkout, load the service’s existing environment and run:
+
+```sh
+npm ci
+npm run build
+npm run deploy:migration
+```
+
+The migration command applies outstanding repository migrations, including the community tables on an older database. Restart the existing API service with its normal production process manager using `npm start` (entry point `dist/server.js`). Use the updated lockfile and include `src/modules/community/chatSocket.ts` in the checkout. The Socket.IO handshake uses the same access-token configuration as HTTP.
+
+At the public proxy, preserve the full `/api/chat/socket.io/` path and query string, forward the HTTP/1.1 `Upgrade` and `Connection` headers, and allow an idle timeout longer than the socket heartbeat. A successful WebSocket upgrade returns HTTP 101. Check the authenticated connection and both member events with the [Postman redeployment test](test/README.md#verify-live-chat-after-deployment). The community health flag also exists on earlier HTTP-only deployments.
+
 # 4. Matching Logic
 
 ## 4.1 How answers are compared

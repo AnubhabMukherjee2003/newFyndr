@@ -7,6 +7,7 @@ import { AppError } from "./errorHandler";
 export interface JwtPayload {
   userId: string;
   role:   "USER" | "ADMIN";
+  exp: number;
 }
 
 declare global {
@@ -17,22 +18,25 @@ declare global {
   }
 }
 
+export async function activeSession(token: string): Promise<JwtPayload> {
+  let payload: JwtPayload;
+  try {
+    payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {algorithms: ["HS256"]}) as JwtPayload;
+    if (typeof payload.userId !== "string" || !["ADMIN", "USER"].includes(payload.role) ||
+        !Number.isFinite(payload.exp)) throw Error("Invalid account token");
+  } catch {
+    throw new AppError(401, "Invalid or expired token");
+  }
+  const account = await prisma.user.findUnique({where: {id: payload.userId}, select: {isActive: true}});
+  if (!account?.isActive) throw new AppError(401, "Account unavailable");
+  return payload;
+}
+
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer "))
-    return next(new AppError(401, "No token provided"));
-
+  if (!header?.startsWith("Bearer ")) return next(new AppError(401, "No token provided"));
   try {
-    const token   = header.split(" ")[1];
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as JwtPayload;
-    if (typeof payload.userId !== "string" || !["ADMIN", "USER"].includes(payload.role)) throw Error("Invalid account token");
-    req.user = payload;
-  } catch {
-    return next(new AppError(401, "Invalid or expired token"));
-  }
-  try {
-    const account = await prisma.user.findUnique({where: {id: req.user.userId}, select: {isActive: true}});
-    if (!account?.isActive) return next(new AppError(401, "Account unavailable"));
+    req.user = await activeSession(header.slice(7));
     next();
-  } catch (e) {next(e);}
+  } catch (error) {next(error);}
 }

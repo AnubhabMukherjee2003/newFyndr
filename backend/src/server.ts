@@ -1,10 +1,11 @@
+import { createChatServer } from "./modules/community/chatSocket";
 import { app } from "./app";
 import { ensureSeedAdmin } from "./config/adminBootstrap";
 import { env } from "./config/env";
 
 ensureSeedAdmin()
   .then(() => {
-    app.listen(env.PORT, () => {
+    createChatServer(app).listen(env.PORT, () => {
       console.log(`Server running on port ${env.PORT}`);
     });
   })

@@ -12,23 +12,35 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Action, Field, form } from './MatchingForm';
+import { Action, form } from './MatchingForm';
 import { SearchBox, ToolButton } from './BrowseControls';
+import { matching } from '../services/matching';
 import { colors } from '../styles/tokens';
-import type { PeopleQuery } from '../services/peopleQuery';
+import { activeFilterCount, type PeopleQuery, type FilterOptions } from '../services/peopleQuery';
 
 export function PeopleFilters({
   value,
+  options,
   onApply,
 }: {
   value: PeopleQuery;
+  options: FilterOptions;
   onApply: (value: PeopleQuery) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PeopleQuery>({});
-  const count = Object.entries(value).filter(
-    ([k, v]) => k !== 'search' && !!v,
-  ).length;
+  const [roles, setRoles] = useState<string[]>([]);
+  React.useEffect(() => {
+    if (!open) return;
+    let current = true;
+    matching.roles().then(list => {
+      if (current) setRoles(list.map(role => role.roleName));
+    }).catch(() => {
+      // Loaded profiles still supply choices when the catalogue is unavailable.
+    });
+    return () => { current = false; };
+  }, [open]);
+  const count = activeFilterCount(value);
   function close() {
     Keyboard.dismiss();
     setOpen(false);
@@ -86,25 +98,31 @@ export function PeopleFilters({
                   ['role', 'Role'],
                   ['industry', 'Industry'],
                   ['city', 'City'],
-                  ['years', 'Minimum years of experience'],
+                  ['years', 'Years of experience'],
                 ] as const
-              ).map(([key, label]) => (
-                <View key={key} style={s.field}>
-                  <Text style={form.body}>{label}</Text>
-                  <Field
-                    accessibilityLabel={label}
-                    value={draft[key] || ''}
-                    maxLength={100}
-                    keyboardType={key === 'years' ? 'number-pad' : 'default'}
-                    onChangeText={text =>
-                      setDraft({
-                        ...draft,
-                        [key]: key === 'years' ? text.replace(/\D/g, '') : text,
-                      })
-                    }
-                  />
-                </View>
-              ))}
+              ).map(([key, label]) => {
+                const selected = draft[key] || [];
+                const available = key === 'role' ? [...roles, ...options.role] : options[key];
+                const choices = Array.from(new Map([...available, ...selected].map(item => [item.toLowerCase(), item])).values());
+                return <View key={key} style={s.field}>
+                  <Text style={form.label}>{label}</Text>
+                  <View style={s.choices}>
+                    {choices.length === 0 && <Text style={form.body}>No options in the loaded profiles</Text>}
+                    {choices.map(choice => {
+                      const checked = selected.some(v => v.toLowerCase() === choice.toLowerCase());
+                      return <Pressable key={choice} accessibilityRole="checkbox" accessibilityState={{checked}}
+                        onPress={() => setDraft(previous => {
+                          const current = previous[key] || [];
+                          const remaining = current.filter(v => v.toLowerCase() !== choice.toLowerCase());
+                          return {...previous, [key]: remaining.length < current.length ? remaining : [...current, choice]};
+                        })}
+                        style={[s.chip, checked && s.checked]}>
+                        <Text style={s.choiceText}>{checked ? '✓  ' : ''}{choice}</Text>
+                      </Pressable>;
+                    })}
+                  </View>
+                </View>;
+              })}
               <View style={form.row}>
                 <ToolButton
                   icon="calendar-week"
@@ -165,7 +183,12 @@ const s = StyleSheet.create({
     paddingVertical: 8,
   },
   fields: { gap: 12, paddingBottom: 12 },
-  field: { gap: 4 },
+  field: { gap: 8 },
+  choices: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  chip: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18,
+    borderWidth: 1, borderColor: '#554866', backgroundColor: '#251D35'},
+  checked: {borderColor: '#BE8AF1', backgroundColor: '#513466'},
+  choiceText: {color: '#F5EDFF', fontSize: 14},
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

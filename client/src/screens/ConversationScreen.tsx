@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { AppState, FlatList, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -7,6 +7,7 @@ import { ToolButton } from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import { Action, Field, form } from '../components/MatchingForm';
 import api from '../services/api';
+import { watchChat } from '../services/chatSocket';
 import { message } from '../services/matching';
 
 type Msg = {
@@ -56,11 +57,8 @@ export default function ConversationScreen({
   );
   useFocusEffect(
     useCallback(() => {
-      let live = true,
-        pending = false;
+      let live = true;
       async function refresh() {
-        if (pending || AppState.currentState === 'background') return;
-        pending = true;
         try {
           const page = await api.request<Page>(path + '/messages');
           if (live) {
@@ -71,17 +69,14 @@ export default function ConversationScreen({
           }
         } catch (e) {
           if (live) setError(message(e));
-        } finally {
-          pending = false;
         }
       }
-      void refresh();
-      const timer = setInterval(refresh, 6000);
+      const stop = watchChat(refresh, route.params.peer);
       return () => {
         live = false;
-        clearInterval(timer);
+        stop();
       };
-    }, [path, revision, mark]),
+    }, [path, revision, mark, route.params.peer]),
   );
   async function previous() {
     if (!next || older.current) return;
@@ -169,7 +164,7 @@ export default function ConversationScreen({
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
-                {item.mine && item.readAt ? ' · Read' : ''}
+                {item.mine && item.readAt ? ' Â· Read' : ''}
               </Text>
             </View>
           )}

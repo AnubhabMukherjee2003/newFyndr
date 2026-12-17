@@ -103,14 +103,14 @@ router.post("/conversations/:peer/messages", async (req, res) => {
       await tx.notice.create({
         data: { userId: recipientId, actorId: senderId, kind: "message" },
       });
-    return msg;
+    return {msg, created: created.count > 0};
   });
-  res.status(201).json({ ...data, mine: true });
+  if (data.created) req.app.emit("chat:changed", senderId, recipientId);
+  res.status(201).json({ ...data.msg, mine: true });
 });
 router.post("/conversations/:peer/read", async (req, res) => {
   const { ids: list } = ids.parse(req.body);
-  res.json(
-    await prisma.chatMessage.updateMany({
+  const result = await prisma.chatMessage.updateMany({
       where: {
         id: { in: list },
         recipientId: req.user!.userId,
@@ -118,8 +118,9 @@ router.post("/conversations/:peer/read", async (req, res) => {
         readAt: null,
       },
       data: { readAt: new Date() },
-    })
-  );
+    });
+  if (result.count) req.app.emit("chat:changed", req.user!.userId, req.params.peer);
+  res.json(result);
 });
 router.get("/notices", async (req, res) => {
   const userId = req.user!.userId;
@@ -161,6 +162,7 @@ router.post("/me/deactivate", async (req, res) => {
     where: { id: req.user!.userId },
     data: { isActive: false },
   });
+  req.app.emit("chat:deactivated", req.user!.userId);
   res.clearCookie("refreshToken", { path: "/" }).json({ deactivated: true });
 });
 export default router;

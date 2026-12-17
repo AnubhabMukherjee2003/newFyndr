@@ -3,7 +3,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import Screen from '../components/Screen';
-import {Action, form} from '../components/MatchingForm';
+import {Spinner, Action, form} from '../components/MatchingForm';
 import api, {User} from '../services/api';
 import {beginSetup, matching, message, Role} from '../services/matching';
 import {RootStackParamList} from '../navigation/types';
@@ -54,7 +54,7 @@ export default function OnboardingReason({navigation}: NativeStackScreenProps<Ro
   }
   return <Screen scroll contentContainerStyle={form.page}>
     <Text style={form.title}>Choose your role</Text>
-    {busy && <Text style={form.body}>Loading…</Text>}
+    {busy && <Spinner label="Loading…"/>}
     {error ? <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text> : null}
     {!busy && !error && !roles.length && <Text style={form.body}>No active roles are available yet. Check again once a role has been published.</Text>}
     {roles.map(role => <View key={role.id} style={form.card}>

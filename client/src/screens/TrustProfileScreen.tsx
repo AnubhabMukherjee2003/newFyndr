@@ -11,7 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { BrowseRow, ToolButton } from '../components/BrowseControls';
 import Screen from '../components/Screen';
-import { Action, Field, form } from '../components/MatchingForm';
+import {Spinner, Action, Field, form} from '../components/MatchingForm';
 import { useAppDialog } from '../components/AppDialog';
 import api from '../services/api';
 import { message } from '../services/matching';
@@ -34,8 +34,9 @@ export default function TrustProfileScreen({
     [linkedin, setLinkedin] = useState(''),
     [commitment, setCommitment] = useState('');
   const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
+    [workStatus, setWorkStatus] = useState<'saving' | 'working' | null>(null),
     [revision, setRevision] = useState(0);
+  const busy = workStatus !== null;
   const { showDialog, dialog } = useAppDialog();
   useEffect(() => {
     let live = true;
@@ -55,16 +56,16 @@ export default function TrustProfileScreen({
       live = false;
     };
   }, [endpoint, revision]);
-  async function perform(work: () => Promise<void>) {
+  async function perform(work: () => Promise<void>, status: 'saving' | 'working' = 'working') {
     if (busy) return;
-    setBusy(true);
+    setWorkStatus(status);
     setError('');
     try {
       await work();
     } catch (e) {
       setError(message(e));
     } finally {
-      setBusy(false);
+      setWorkStatus(null);
     }
   }
   async function upload(slot: string, record = false) {
@@ -218,6 +219,7 @@ export default function TrustProfileScreen({
               />
               <Action
                 title="Save trust profile"
+                busy={workStatus === 'saving'}
                 active
                 disabled={busy}
                 onPress={() =>
@@ -238,7 +240,7 @@ export default function TrustProfileScreen({
                       'Trust profile saved',
                       'Your profile has been updated.',
                     );
-                  })
+                  }, 'saving')
                 }
               />
             </View>
@@ -337,9 +339,9 @@ export default function TrustProfileScreen({
           )}
         </>
       ) : (
-        !error && <Text style={form.body}>Loading profile…</Text>
+        !error && <Spinner label="Loading profile…"/>
       )}
-      {busy && <Text style={form.body}>Working…</Text>}
+      {workStatus === 'working' && <Spinner label="Working…"/>}
       {dialog}
     </Screen>
   );

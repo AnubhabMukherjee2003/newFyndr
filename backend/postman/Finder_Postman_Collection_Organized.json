@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "finder-api-deployment-collection",
     "name": "Finder API - Postman Collection",
-    "description": "Finder API reference and deployment scenarios. Uses https://fyndr.mahakarshan.com by default; change the baseUrl collection variable for another environment. Existing request bodies, response tests, token/ID capture scripts, and normalized {{baseUrl}} URLs are preserved. The collection includes QA data-creation requests; run against a disposable/staging database, not production.",
+    "description": "Finder API reference and deployment scenarios. Uses https://fyndr.mahakarshan.com by default; change the baseUrl collection variable for another environment. Existing request bodies, response tests, token/ID capture scripts, and normalized {{baseUrl}} URLs are preserved. The collection includes QA data-creation requests; run against a disposable/staging database, not production. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -6053,7 +6053,7 @@
     },
     {
       "name": "09 - Like to match to chat",
-      "description": "Run this folder alone in order. Log in to two distinct active, onboarded test accounts and set flowTokenA and flowTokenB to their access tokens. Start with a pair with no previous swipes. IDs are captured for this run. On a repeat, use a fresh pair for the one-way Like check.",
+      "description": "Run this folder alone in order. Log in to two distinct active, onboarded test accounts and set flowTokenA and flowTokenB to their access tokens. Start with a pair with no previous swipes. IDs are captured for this run. On a repeat, use a fresh pair for the one-way Like check. For subsequent runs with this matched pair, use folder 10.",
       "item": [
         {
           "name": "Identify member A",
@@ -6397,6 +6397,315 @@
           ]
         }
       ]
+    },
+    {
+      "name": "10 - Verify chat after redeploy",
+      "description": "Run this folder once in the listed order using two existing, mutually matched test members. Set baseUrl to the origin without /api, flowTokenA to member A’s access token, and flowTokenB to member B’s. Close the test members’ open chat screens to keep automatic read receipts from racing the test. Each run writes one new message.\n\nBefore running, open two Postman New → WebSocket tabs. Use wss://<your-host>/api/chat/socket.io/?EIO=4&transport=websocket (ws:// for local HTTP). After the opening 0 frame, send the text 40{\"token\":\"<access token>\"} using A in one tab and B in the other. Wait for a 40 acknowledgement in each. Reply to server text 2 with 3 if it pings. During the HTTP run, look for 42[\"chat:changed\",{\"peerId\":\"...\"}] in both tabs after the message and the read receipt. Each peerId identifies the other member. The runner verifies HTTP persistence; the two tabs verify socket delivery.",
+      "item": [
+        {
+          "name": "Check community health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/health",
+            "description": "Public health and capability check. The community-enabled server returns {\"status\":\"ok\",\"features\":{\"community\":true}}. The app checks this flag to show community menus."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API health returns HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('API health status is ok', function () { pm.expect(pm.response.json().status).to.eql('ok'); });",
+                  "pm.test('Community enabled', function () { pm.expect(pm.response.json().features.community).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify member A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Captures the signed-in member ID for this run.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Identify member A\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql('USER');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('flowMemberA', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify member B",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Captures the signed-in member ID for this run.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Identify member B\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql('USER');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.id).not.to.eql(pm.variables.get('flowMemberA'));",
+                  "  pm.variables.set('flowMemberB', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sees B in matches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "Matches identify the other member under receiver.id.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"A sees B in matches\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.some(row => row.receiver.id === pm.variables.get('flowMemberB'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sends B a message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberB}}/messages",
+            "description": "A fresh client key identifies this test message.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Hello from the match test\",\n  \"clientKey\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"A sends B a message\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.mine).to.eql(true);",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('flowMessage', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B opens messages from A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberA}}/messages",
+            "description": "Checks the exact message that A just sent.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B opens messages from A\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.items.some(m => m.id === pm.variables.get('flowMessage') && m.mine === false)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B marks the message read",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberA}}/read",
+            "description": "Marks only the message created in this run.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{flowMessage}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B marks the message read\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.count).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A confirms the read receipt",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberB}}/messages",
+            "description": "Read the exact message created in this run as its sender and check its read timestamp.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sender sees the persisted receipt', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const row = pm.response.json().items.find(m => m.id === pm.variables.get('flowMessage'));",
+                  "  pm.expect(row).to.exist;",
+                  "  pm.expect(row.mine).to.eql(true);",
+                  "  pm.expect(row.readAt).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -6412,8 +6721,9 @@
     },
     {
       "key": "adminPassword",
-      "value": "SET_ADMIN_PASSWORD",
-      "type": "string"
+      "value": "",
+      "type": "string",
+      "description": "Set your own admin password locally for admin requests."
     },
     {
       "key": "qaPassword",

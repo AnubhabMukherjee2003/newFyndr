@@ -4,7 +4,7 @@ import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
-import {Action, form} from '../components/MatchingForm';
+import {Spinner, Action, form} from '../components/MatchingForm';
 import MatchModal from '../components/MatchModal';
 import PersonCard from '../components/PersonCard';
 import {matching, message, PublicProfile} from '../services/matching';
@@ -54,7 +54,7 @@ export default function UserDetailScreen({navigation, route}: NativeStackScreenP
       {!!error && <Text style={form.error}>{error}</Text>}
     </> : error ?
       <><Text style={form.error}>{error}</Text><Action title="Try again" onPress={() => setAttempt(a => a + 1)}/></> :
-      <Text style={form.body}>Loading profile…</Text>}
+      <Spinner label="Loading profile…"/>}
     {matched && <MatchModal visible name={person?.name} onClose={() => navigation.goBack()} onMatches={() => {
       setMatched(false);
       navigation.popTo('MainTabNavigator', {screen: 'Matches'});

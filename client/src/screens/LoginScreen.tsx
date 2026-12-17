@@ -1,4 +1,4 @@
-import {Field} from '../components/MatchingForm';
+import {Field, PasswordField, Spinner} from '../components/MatchingForm';
 import {useAppDialog} from '../components/AppDialog';
 import {entryScreen} from '../services/matching';
 import React, { useRef, useState } from 'react';
@@ -121,14 +121,13 @@ export default function LoginScreen() {
 
                 <View style={tw`w-full mb-6`}>
                     <Text style={[tw`text-white mb-2`, { fontFamily: 'Inter-Medium' }]}>Password</Text>
-                    <Field
+                    <PasswordField
                         accessibilityLabel="Password"
                         ref={passwordField}
                         value={password}
                         onChangeText={setPassword}
                         placeholder="Enter your password"
                         placeholderTextColor="#CCCCCC"
-                        secureTextEntry
                         autoCapitalize="none"
                         autoCorrect={false}
                         autoComplete="current-password"
@@ -156,7 +155,7 @@ export default function LoginScreen() {
                         style={tw`py-4 items-center`}
                     >
                         {loading ? (
-                            <Text accessibilityLiveRegion="polite" style={{color: '#fff', fontFamily: 'Inter-Medium', fontSize: 18}}>Logging in…</Text>
+                            <Spinner label="Logging in…" color="white"/>
                         ) : (
                             <Text
                                 style={[

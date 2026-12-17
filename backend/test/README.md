@@ -139,6 +139,17 @@ The scenario also verifies:
 4. A’s first Like returns `matched: false`. B sees A in incoming likes. B’s Like returns `matched: true` and A sees B in matches. A sends a message, B reads that exact message, and marking it read updates one row.
 5. The match and message persist. Use a fresh pair to repeat the initial incoming-like assertion. A 409 on a Like can indicate a previous conflicting swipe. A 401 calls for a fresh member access token.
 
+## Verify live chat after deployment
+
+Import either collection linked above. In Postman set `baseUrl` to the deployment origin and set local values for `flowTokenA` and `flowTokenB` to fresh access tokens for two distinct, active test members. Use folder **09 - Like to match to chat** once to create their match, or use an existing mutual match. Close their mobile conversation screens during the read-receipt check so the test controls when the message is marked read.
+
+1. Open two **New → WebSocket** tabs in Postman Desktop. For the hosted deployment connect both to `wss://fyndr.mahakarshan.com/api/chat/socket.io/?EIO=4&transport=websocket`. For the USB test server use `ws://127.0.0.1:4092/api/chat/socket.io/?EIO=4&transport=websocket`.
+2. Each raw connection receives an Engine.IO open frame beginning with `0{`. In the **Text** message editor send `40{"token":"<member access token>"}` once per tab, substituting A’s actual token in the first and B’s in the second. A reply beginning with `40{` confirms member authentication. During a longer manual test, reply to each server text frame `2` with `3` to keep the connection alive. A reconnect requires a fresh handshake.
+3. With both tabs connected, run only **10 - Verify chat after redeploy** in the HTTP Collection Runner, once and in order. It checks community health, identifies both accounts, verifies the match, sends one new message, fetches it as B, marks it read as B, and confirms its persisted read timestamp as A. Repeating the folder sends one more test message to the same pair.
+4. Both tabs should receive `42["chat:changed",{"peerId":"..."}]` after the send and again after the read. A sees B’s user ID and B sees A’s. The event tells the client to fetch the latest state. A successful HTTP run plus these events verifies both paths. If HTTP succeeds but the socket never opens, check the reverse proxy’s WebSocket upgrade routing. If the connection opens then returns `44`, renew the member token and retry.
+
+The HTTP collections carry these listener instructions in folder 10. Postman uses a separate tab for a raw WebSocket request. [Postman WebSocket request guide](https://learning.postman.com/docs/use/send-requests/protocols/websocket/create-a-websocket-request)
+
 ## Local community integration scenario
 
 With a disposable database, apply the repository migrations, generate Prisma Client and start the API on `http://127.0.0.1:4092`. From `backend/`, supply the test admin email and password to the script via `SEED_ADMIN_MAIL` and `SEED_ADMIN_PASSWORD`, then run `node test/community.local.cjs`. The server bootstrap uses `SEED_ADMIN_USERNAME` for its email setting.

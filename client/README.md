@@ -8,6 +8,12 @@ Use two active test members with mutually discoverable roles. Complete both prof
 
 See the [implementation plan](../implementation_plan_client.md) for available features and pending billing and verification work, the [mobile testing notes](OPTIMIZATION.md) for cache and media checks, and the [Postman test](../backend/test/README.md#two-member-postman-test) to exercise the same flow directly.
 
+## Test the updated mobile build
+
+Build from this checkout after the backend restart. From `client/` install locked dependencies with `npm ci`, then from `client/android/` run `gradlew.bat assembleRelease` on Windows or `./gradlew assembleRelease` on macOS/Linux. The APK is written to `app/build/outputs/apk/release/app-release.apk` under the Android folder.
+
+Open the chat between two matched members. A new message and its read receipt should appear while the conversation stays open. Reopen the chat after reconnecting to check history. The [Postman redeployment test](../backend/test/README.md#verify-live-chat-after-deployment) exercises the same actions independently. For this build also check the password eye on both auth forms, the multi-select Discover filters, the empty Discover illustration and the profile-save indicator.
+
 # Getting Started
 
 > **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.

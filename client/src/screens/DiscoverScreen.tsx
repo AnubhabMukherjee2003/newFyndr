@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {FlatList, StyleSheet, useWindowDimensions, Text, View} from 'react-native';
+import {Image, FlatList, StyleSheet, useWindowDimensions, Text, View} from 'react-native';
 import {useFocusEffect, useIsFocused, useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
@@ -8,10 +8,10 @@ import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
-import {includesPerson, type PeopleQuery} from '../services/peopleQuery';
+import {activeFilterCount, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
 import DiscoverCard from '../components/DiscoverCard';
 import SwipeDeck from '../components/SwipeDeck';
-import {Action, form} from '../components/MatchingForm';
+import {Spinner, Action, form} from '../components/MatchingForm';
 import {FeedPage, FeedItem, feedProfileParams, matching, message} from '../services/matching';
 import {RootStackParamList} from '../navigation/types';
 
@@ -78,6 +78,8 @@ export default function DiscoverScreen() {
     } catch (e) { if (request === version.current) setError(message(e)); }
     finally { if (request === version.current) {locked.current = false; setBusy(false);} }
   }
+  const options = React.useMemo(() => filterOptions(items.map(({candidate}) => ({person: candidate, role: candidate.role?.roleName}))), [items]);
+  const filtered = !!filters.search?.trim() || activeFilterCount(filters) > 0;
   const visible = React.useMemo(() => items.filter(({candidate}) => includesPerson(candidate,candidate.role?.roleName,candidate.createdAt,filters)),[items,filters]);
   useEffect(() => {
     if (focused && !busy && !error && cursor && visible.length <= 3) void load(cursor);
@@ -104,12 +106,17 @@ export default function DiscoverScreen() {
         catch(e){setError(message(e));} finally {locked.current=false;setBusy(false);}
       }}/>}
         <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></View></View>
-      <View style={styles.tools}><View style={{flex:1}}><PeopleFilters value={filters} onApply={setFilters}/></View>
+      <View style={styles.tools}><View style={{flex:1}}><PeopleFilters options={options} value={filters} onApply={setFilters}/></View>
         <ToolButton icon={cards?'view-grid-outline':'cards-outline'} label={cards?'Switch to grid view':'Switch to swipe view'} onPress={()=>setCards(!cards)}/></View>
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
-      {busy && items.length === 0 && <Text style={form.body}>Updating feed…</Text>}
+      {busy && items.length === 0 && <Spinner label="Updating feed…"/>}
     </View>}
-    ListEmptyComponent={!busy && !error && !cursor ? <Text style={form.body}>{Object.values(filters).some(Boolean) ? 'No profiles match these filters.' : 'You’re caught up. Check back for more profiles.'}</Text> : null}
+    ListEmptyComponent={!busy && !error && !cursor ? <View style={styles.empty}>
+      <Image accessible={false} source={require('../assets/images/discover-compass.png')} resizeMode="contain" style={styles.compass}/>
+      <Text style={[form.title, styles.center]}>{filtered ? 'No profiles found' : 'You’re all caught up'}</Text>
+      <Text style={[form.body, styles.center]}>{filtered ? 'Try another search or clear your filters.' : 'Check back later for new profiles.'}</Text>
+      {filtered && <Action title="Clear search and filters" onPress={() => setFilters({})}/>}
+    </View> : null}
     renderItem={({item}) => cards ? (
       <View style={{height: Math.max(360, Math.min(620, height * 0.66))}}>
         <SwipeDeck key={item.candidate.id} data={deck} controlledIndex={0} disabled={busy}
@@ -138,7 +145,10 @@ export default function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 16},
+  empty: {flex: 1, minHeight: 280, gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18},
+  compass: {height: 136, width: 136},
+  center: {textAlign: 'center'},
+  page: {flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 16},
   gridRow: {justifyContent: 'space-between'},
   heading: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   tools: {flexDirection:'row',alignItems:'center'},

@@ -75,8 +75,11 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 - A member can select a profile image, record or choose an intro video, attach up to three PDFs and edit trust details. The mobile trust screen omits the pitch slot.
 - The app reads `features.community` from `GET /api/health`. Profile actions show availability for the connected server. More detail and measurements are in the [mobile testing notes](client/OPTIMIZATION.md).
 
+- The chat list and conversation use authenticated socket events to refresh saved messages and read state. Two matched accounts completed the local USB send, reply and receipt test.
+- The active auth screens mask passwords and include visibility toggles. Discover and Matches use multi-select filters. The updated client includes the illustrated Discover empty state and circular loading and saving indicators.
+
 ## Pending implementation and release checks
 
 - Paid subscriptions, purchase history, plan-specific entitlements and Cashfree identity verification need backend contracts. The existing optional daily swipe limit is server-wide.
 - Offline writes, reconnection refresh and release-build photo timing are tracked in the [performance plan](client/OPTIMIZATION.md#next-steps-in-priority-order).
-- On the target deployment, check the capability flag and run the two-member Postman folder. Then test the same flow on Android, including keyboard scrolling, icons and media selection in the release APK. Source coverage and device acceptance are tracked separately.
+- On the target deployment, run the [HTTP and socket redeployment check](backend/test/README.md#verify-live-chat-after-deployment) through the public proxy. Then test the same flow on Android, including keyboard scrolling, icons and media selection in the release APK. Source coverage and device acceptance are tracked separately.
