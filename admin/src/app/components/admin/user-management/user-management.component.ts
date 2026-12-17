@@ -2,9 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, OnInit } 
 import { CommonModule } from '@angular/common';
 import { TableComponent } from '../shared/table/table.component';
 import { Column } from '../shared/table/column.model';
-import { ImpersonationService } from '../../../services/impersonation.service';
-import { ResolverService } from '../../../services/resolver.service';
-import Swal from 'sweetalert2';
 
 interface User {
   id: number;
@@ -28,11 +25,12 @@ interface User {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, TableComponent],
 })
-export class UserManagementComponent implements OnInit {
-  impersonationService = inject(ImpersonationService);
-  resolverService = inject(ResolverService);
-  
-  allUsers = signal<User[]>([]);
+export class UserManagementComponent {
+  allUsers = signal<User[]>([
+    { id: 1, name: 'Aarav Mehta', email: 'aarav@example.test', role: 'builder', status: 'active', isActive: true, activeStatus: 'Yes', isVerified: true, verifiedStatus: 'Yes', createdAt: new Date('2025-02-12'), updatedAt: new Date('2025-02-12') },
+    { id: 2, name: 'Maya Shah', email: 'maya@example.test', role: 'investor', status: 'active', isActive: true, activeStatus: 'Yes', isVerified: false, verifiedStatus: 'No', createdAt: new Date('2025-03-04'), updatedAt: new Date('2025-03-04') },
+    { id: 3, name: 'Rohan Das', email: 'rohan@example.test', role: 'joiner', status: 'inactive', isActive: false, activeStatus: 'No', isVerified: true, verifiedStatus: 'Yes', createdAt: new Date('2025-04-19'), updatedAt: new Date('2025-04-19') },
+  ]);
 
   searchTerm = signal('');
   roleFilter = signal<string>('All');
@@ -98,27 +96,15 @@ export class UserManagementComponent implements OnInit {
     }
   ];
 
-  ngOnInit() {
-    this.fetchUsers();
+  toggleActiveStatus(user: User) {
+    this.allUsers.update(users => users.map(row => row.id === user.id ? { ...row, isActive: !row.isActive, activeStatus: row.isActive ? 'No' : 'Yes', status: row.isActive ? 'inactive' : 'active' } : row));
   }
 
-  fetchUsers() {
-    this.resolverService.getUsers().subscribe({
-      next: (data) => {
-        const mappedUsers: User[] = data.map(u => ({
-          ...u,
-          name: u.fullName ?? u.email ?? 'Unknown',
-          fullName: u.fullName ?? '',
-          role: u.role ?? null,
-          activeStatus: u.isActive ? 'Yes' : 'No',
-          verifiedStatus: u.isVerified ? 'Yes' : 'No',
-          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(u.fullName ?? 'U')}&background=random`
-        }));
-        this.allUsers.set(mappedUsers);
-      },
-      error: (err) => console.error('Failed to fetch users', err)
-    });
+  toggleVerifyStatus(user: User) {
+    this.allUsers.update(users => users.map(row => row.id === user.id ? { ...row, isVerified: !row.isVerified, verifiedStatus: row.isVerified ? 'No' : 'Yes' } : row));
   }
+
+  deleteUser(user: User) { this.allUsers.update(users => users.filter(row => row.id !== user.id)); }
 
   filteredUsers = computed(() => {
     const term = this.searchTerm().toLowerCase();
@@ -159,53 +145,6 @@ export class UserManagementComponent implements OnInit {
     }
   }
 
-  toggleActiveStatus(user: User) {
-    this.resolverService.toggleNormalUserActive(user.id).subscribe({
-      next: () => {
-        this.fetchUsers();
-      },
-      error: (err) => console.error(err)
-    });
-  }
-
-  toggleVerifyStatus(user: User) {
-    this.resolverService.toggleNormalUserVerified(user.id).subscribe({
-      next: () => {
-        this.fetchUsers();
-      },
-      error: (err) => console.error(err)
-    });
-  }
-
-  deleteUser(user: User) {
-    Swal.fire({
-      title: 'Delete user?',
-      text: `This will soft-delete ${user.name}. They won't be able to log in.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#aaa',
-      confirmButtonText: 'Delete',
-    }).then(result => {
-      if (!result.isConfirmed) return;
-      this.resolverService.deleteNormalUser(user.id).subscribe({
-        next: () => {
-          Swal.fire('Deleted', 'User has been deleted.', 'success');
-          this.fetchUsers();
-        },
-        error: (err) => {
-          console.error(err);
-          Swal.fire('Error', err.error?.message || 'Failed to delete user', 'error');
-        }
-      });
-    });
-  }
-
-  impersonateUser(user: any) {
-    // Adapting to the service's expected user type if needed
-    this.impersonationService.startImpersonation(user as any); 
-  }
-
   openAddUserModal() {
     this.newUserName.set('');
     this.newUserEmail.set('');
@@ -219,29 +158,11 @@ export class UserManagementComponent implements OnInit {
   }
 
   saveNewUser() {
-    this.newUserError.set(null);
-    if (!this.newUserEmail()) {
-      this.newUserError.set('Email is required');
-      return;
-    }
-
-    const payload: {fullName?: string; email: string; role?: string} = {
-      email: this.newUserEmail(),
-    };
-    if (this.newUserName()) payload.fullName = this.newUserName();
-    if (this.newUserRole()) payload.role = this.newUserRole();
-
-    this.resolverService.createNormalUser(payload).subscribe({
-      next: () => {
-        Swal.fire('Created', 'User created successfully', 'success');
-        this.closeAddUserModal();
-        this.fetchUsers();
-      },
-      error: (err) => {
-        console.error(err);
-        this.newUserError.set(err.error?.message || 'Failed to create user');
-        Swal.fire('Error', err.error?.message || 'Failed to create user', 'error');
-      }
-    });
+    const email = this.newUserEmail().trim();
+    if (!email) { this.newUserError.set('Email is required'); return; }
+    const id = Math.max(0, ...this.allUsers().map(user => user.id)) + 1;
+    const name = this.newUserName().trim() || email;
+    this.allUsers.update(users => [...users, { id, name, email, role: this.newUserRole() || 'builder', status: 'active', isActive: true, activeStatus: 'Yes', isVerified: false, verifiedStatus: 'No', createdAt: new Date(), updatedAt: new Date() }]);
+    this.closeAddUserModal();
   }
 }

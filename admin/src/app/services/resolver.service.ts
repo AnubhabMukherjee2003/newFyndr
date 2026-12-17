@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { catchError, Observable, throwError } from 'rxjs';
+import { API_BASE_URL } from '../api-config.generated';
 export interface FeatureSettings {
   investorMode: boolean;
   chatEnabled: boolean;
@@ -13,9 +14,7 @@ export interface FeatureSettings {
 
 @Injectable({ providedIn: 'root' })
 export class ResolverService {
-  // apiURL = 'http://localhost:3300';
-  // apiURL = 'http://localhost:3302';
-  apiURL = 'https://fyndr.mahakarshan.com'
+  readonly apiURL = API_BASE_URL;
   constructor(private http: HttpClient) { }
 
   // =========================
@@ -25,8 +24,8 @@ export class ResolverService {
     return this.http.post(`${this.apiURL}/auth/login`, payload);
   }
 
-  adminLogin(payload: { email: string; password: string }): Observable<any> {
-    return this.http.post(`${this.apiURL}/auth/admin/login`, payload);
+  getMe(): Observable<any> {
+    return this.http.get(`${this.apiURL}/users/me`);
   }
 
   // =========================

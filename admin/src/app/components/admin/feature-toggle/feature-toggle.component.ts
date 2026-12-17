@@ -1,8 +1,6 @@
 
 import { ChangeDetectionStrategy, Component, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ResolverService } from '@/src/app/services/resolver.service';
-import Swal from 'sweetalert2';
 
 @Component({
   selector: 'app-feature-toggle',
@@ -99,84 +97,19 @@ export class FeatureToggleComponent {
       .filter(country => country.name.toLowerCase().includes(search));
   });
 
-  constructor(private api: ResolverService) {
-
-  }
-  ngOnInit() {
-    this.loadSettings();
-  }
-
-  loadSettings() {
-  
-
-    this.api.getSettings().subscribe({
-      next: (res) => {
-        this.investorModeEnabled.set(res.investorMode);
-        this.chatEnabled.set(res.chatEnabled);
-        this.newCategoryVisibilityEnabled.set(res.newCategoryVisibility);
-
-        this.geographyUnlockEnabled.set(res.geographyUnlock.enabled);
-        this.unlockedCountries.set(res.geographyUnlock.countries ?? []);
-
-      },
-      error: () => {
-        Swal.fire('Error', 'Failed to load settings', 'error');
-      },
-    });
-  }
-
   saveSettings(): void {
-    const payload = {
-      investorMode: this.investorModeEnabled(),
-      chatEnabled: this.chatEnabled(),
-      newCategoryVisibility: this.newCategoryVisibilityEnabled(),
-      geographyUnlock: {
-        enabled: this.geographyUnlockEnabled(),
-        countries: this.geographyUnlockEnabled()
-          ? this.unlockedCountries()
-          : [],
-      },
-    };
-
-    Swal.fire({
-      title: 'Saving settings...',
-      allowOutsideClick: false,
-      didOpen: () => Swal.showLoading(),
-    });
-
-    this.api.saveSettings(payload).subscribe({
-
-      next: () => {
-        Swal.fire('Saved', 'Settings updated successfully', 'success');
-        this.loadSettings(); // IMPORTANT
-      },
-      error: () => {
-        Swal.fire('Error', 'Failed to save settings', 'error');
-      },
-    });
+    this.showSaveConfirmation.set(true);
+    setTimeout(() => this.showSaveConfirmation.set(false), 2500);
   }
 
 
   resetDefaults(): void {
-    Swal.fire({
-      title: 'Reset settings?',
-      text: 'All settings will be restored to defaults',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Reset',
-    }).then(result => {
-      if (!result.isConfirmed) return;
-
-      this.api.resetSettings().subscribe({
-        next: () => {
-          Swal.fire('Reset', 'Settings reset to defaults', 'success');
-          this.loadSettings();
-        },
-        error: () => {
-          Swal.fire('Error', 'Failed to reset settings', 'error');
-        },
-      });
-    });
+    this.investorModeEnabled.set(true);
+    this.chatEnabled.set(true);
+    this.newCategoryVisibilityEnabled.set(false);
+    this.geographyUnlockEnabled.set(false);
+    this.unlockedCountries.set(['USA', 'CAN', 'GBR']);
+    this.showSaveConfirmation.set(false);
   }
 
 

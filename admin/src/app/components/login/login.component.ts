@@ -1,6 +1,5 @@
-
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 
@@ -32,7 +31,7 @@ export class LoginComponent {
       error: (err) => {
         this.isLoading.set(false);
         console.error('Login error', err);
-        const msg = err.error?.error?.message || 'Invalid email or password. Please try again.';
+        const msg = err.error?.error || err.error?.message || err.message || 'Invalid email or password. Please try again.';
         this.errorMessage.set(msg);
       }
     });
