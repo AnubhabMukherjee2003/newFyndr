@@ -48,4 +48,3 @@ it('matches any selection within each group and every selected group', () => {
   expect(includesPerson(person, 'Founder', undefined, {...q, years: ['1–2 years']})).toBe(false);
   expect(activeFilterCount({city: [], role: [], search: 'Sam'})).toBe(0);
 });
-

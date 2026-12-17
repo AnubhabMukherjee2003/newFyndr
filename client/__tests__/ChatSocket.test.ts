@@ -57,4 +57,3 @@ it('reads missed updates while disconnected and catches up on reconnect', async 
   expect(refresh).toHaveBeenCalledTimes(3);
   stop();
 });
-
