@@ -1,0 +1,124 @@
+<div class="bg-white rounded-lg shadow-md mt-4">
+  @if (title || addLabel) {
+  <div class="px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-gray-200">
+    <h2 class="text-xl font-semibold text-gray-800 flex-grow">{{ title }}</h2>
+    @if (addLabel) {
+    <button (click)="onAddItem()"
+      class="w-full md:w-auto px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 flex items-center gap-2 flex-shrink-0">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd"
+          d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z"
+          clip-rule="evenodd" />
+      </svg>
+      <span>{{ addLabel }}</span>
+    </button>
+    }
+  </div>
+  }
+
+  <!-- Table -->
+  <div class="overflow-x-auto overflow-y-visible">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50">
+        <tr>
+          @for (column of columns; track column.field) {
+          <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+            {{ column.header }}
+          </th>
+          }
+        </tr>
+      </thead>
+      <tbody class="bg-white divide-y divide-gray-200">
+        @for (item of data; track item.id) {
+        <tr>
+          @for (column of columns; track column.field) {
+          <td class="px-6 py-4 whitespace-nowrap overflow-visible">
+            @if (column.actions) {
+            <div class="flex  gap-2">
+              @for (action of column.actions; track action.action) {
+              <button type="button" (click)="onAction(action.action, item)"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-100 focus:outline-none"
+                [ngClass]="action.class" [title]="action.label(item)">
+                <span [innerHTML]="action.icon | safeHtml"></span>
+              </button>
+              }
+            </div>
+            }
+            @else {
+            @switch (column.type) {
+            @case ('user') {
+            @let user = getNestedValue(item, column.field);
+            @if (user && typeof user === 'object') {
+            <div class="flex items-center">
+              <div class="flex-shrink-0 h-10 w-10">
+                <img class="h-10 w-10 rounded-full" [src]="user.avatar" [alt]="user.name">
+              </div>
+              <div class="ml-4">
+                <div class="text-sm font-medium text-gray-900">{{ user.name }}</div>
+                <div class="text-sm text-gray-500">{{ user.email }}</div>
+              </div>
+            </div>
+            } @else {
+            <div class="flex items-center">
+              <div class="flex-shrink-0 h-10 w-10">
+                <img class="h-10 w-10 rounded-full" [src]="item.avatar" [alt]="item.name">
+              </div>
+              <div class="ml-4">
+                <div class="text-sm font-medium text-gray-900">{{ item.name }}</div>
+                <div class="text-sm text-gray-500">{{ item.email }}</div>
+              </div>
+            </div>
+            }
+            }
+            @case ('status-badge') {
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+              [ngClass]="column.badgeColors?.[getNestedValue(item, column.field)] ?? 'bg-gray-100 text-gray-800'">
+              {{ getNestedValue(item, column.field) }}
+            </span>
+            }
+            @case ('date') {
+            <span class="text-sm text-gray-500">
+              {{ getNestedValue(item, column.field) | date: 'MMM d, y, h:mm a' }}
+            </span>
+            }
+            @case ('currency') {
+            <span class="text-sm font-mono text-gray-900">
+              {{ getNestedValue(item, column.field) | currency:'USD':'symbol':'1.2-2' }}
+            </span>
+            }
+            @case ('icon-text') {
+            <div class="flex items-center">
+              <div class="w-6 h-6 text-gray-600" [innerHTML]="getNestedValue(item, column.field + '.svg') | safeHtml">
+              </div>
+              <div class="ml-4 text-sm font-medium text-gray-900">{{ getNestedValue(item, column.field + '.name') }}
+              </div>
+            </div>
+            }
+            @case ('tags') {
+            <div class="flex flex-wrap gap-1">
+              @for(tag of getNestedValue(item, column.field); track tag) {
+              <span class="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-800">
+                {{ tag }}
+              </span>
+              }
+            </div>
+            }
+            @case ('text') {
+            <span class="text-sm text-gray-900">{{ getNestedValue(item, column.field) }}</span>
+            }
+            }
+            }
+          </td>
+          }
+        </tr>
+        } @empty {
+        <tr>
+          <td [attr.colspan]="columns.length" class="px-6 py-12 text-center">
+            <p class="text-gray-500">No items found.</p>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

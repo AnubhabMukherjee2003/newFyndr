@@ -1,0 +1,5 @@
+{
+  "name": "Fyndr Admin Panel",
+  "description": "A sleek, modern admin panel with login functionality, a dashboard with key metrics and charts, and a detailed feature breakdown table. Built with Angular and Tailwind CSS.",
+  "requestFramePermissions": []
+}

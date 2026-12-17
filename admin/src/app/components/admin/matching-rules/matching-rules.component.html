@@ -1,0 +1,105 @@
+
+<div class="space-y-6">
+  <div class="flex justify-between items-center">
+    <h1 class="text-3xl font-bold text-gray-800">Matching Rules</h1>
+    @if (showSaveConfirmation()) {
+      <div class="px-4 py-2 rounded-md bg-green-100 text-green-800 text-sm font-medium transition-opacity duration-300">
+        Settings saved successfully!
+      </div>
+    }
+  </div>
+
+  <div class="bg-white rounded-lg shadow-md">
+    <div class="divide-y divide-gray-200">
+      
+      <!-- Skill Weight -->
+      <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="md:col-span-1">
+          <h3 class="text-md font-semibold text-gray-900">Skill Weight</h3>
+          <p class="text-sm text-gray-500">Set the importance of matching skills between users.</p>
+        </div>
+        <div class="md:col-span-2 flex items-center gap-4">
+          <input 
+            type="range" 
+            min="0" 
+            max="100" 
+            class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+            [value]="skillWeight()"
+            (input)="skillWeight.set(+$event.target.value)">
+          <span class="text-lg font-bold text-indigo-600 w-16 text-center">{{ skillWeight() }}%</span>
+        </div>
+      </div>
+
+      <!-- Category Match -->
+      <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="md:col-span-1">
+          <h3 class="text-md font-semibold text-gray-900">Category Match</h3>
+          <p class="text-sm text-gray-500">Apply a boost when users are in the same industry.</p>
+        </div>
+        <div class="md:col-span-2 flex items-center gap-6">
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" class="sr-only peer" 
+              [checked]="categoryMatchEnabled()" 
+              (change)="categoryMatchEnabled.set($event.target.checked)">
+            <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+          </label>
+          <div class="flex items-center gap-2" [class.opacity-50]="!categoryMatchEnabled()">
+            <label for="boost" class="text-sm font-medium text-gray-700">Boost by</label>
+            <input 
+              type="number" 
+              id="boost" 
+              class="w-20 px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              [disabled]="!categoryMatchEnabled()"
+              [value]="categoryMatchBoost()"
+              (input)="categoryMatchBoost.set(+$event.target.value)">
+            <span class="text-sm text-gray-500">%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage Compatibility -->
+      <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="md:col-span-1">
+          <h3 class="text-md font-semibold text-gray-900">Stage Compatibility</h3>
+          <p class="text-sm text-gray-500">Allow matches between users at different startup stages.</p>
+        </div>
+        <div class="md:col-span-2">
+           <select 
+            class="w-full max-w-xs px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+            (change)="onStageCompatibilityChange($event)">
+            <option value="Strict" [selected]="stageCompatibility() === 'Strict'">Strict (Exact stage match only)</option>
+            <option value="Flexible" [selected]="stageCompatibility() === 'Flexible'">Flexible (Allow adjacent stages)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Geography Priority -->
+      <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="md:col-span-1">
+          <h3 class="text-md font-semibold text-gray-900">Geography Priority</h3>
+          <p class="text-sm text-gray-500">Prioritize local connections or broaden the search globally.</p>
+        </div>
+        <div class="md:col-span-2">
+           <select 
+            class="w-full max-w-xs px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+            (change)="onGeographyPriorityChange($event)">
+            <option value="Local First" [selected]="geographyPriority() === 'Local First'">Local First</option>
+            <option value="Country Wide" [selected]="geographyPriority() === 'Country Wide'">Country Wide</option>
+            <option value="Global" [selected]="geographyPriority() === 'Global'">Global</option>
+          </select>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="flex justify-end gap-3">
+    <button (click)="resetDefaults()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+      Reset to Defaults
+    </button>
+    <button (click)="saveSettings()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+      Save Changes
+    </button>
+  </div>
+</div>

@@ -1,0 +1,85 @@
+
+<div class="space-y-6">
+  <!-- Filters are specific to User Management, so they stay here -->
+  <div class="p-4 bg-white rounded-lg shadow-md">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="md:col-span-2">
+        <label for="search" class="sr-only">Search</label>
+        <input 
+          type="text" 
+          id="search" 
+          placeholder="Search by name or email..."
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+          [value]="searchTerm()"
+          (input)="onSearch($event)">
+      </div>
+      <div>
+        <label for="role" class="sr-only">Filter by Role</label>
+        <select 
+          id="role"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+          (change)="onRoleChange($event)">
+          <option value="All">All Roles</option>
+          <option value="builder">Builder</option>
+          <option value="joiner">Joiner</option>
+          <option value="investor">Investor</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <app-table
+    [title]="'User Management'"
+    [data]="filteredUsers()"
+    [columns]="columns"
+    [addLabel]="'Add User'"
+    (addItem)="openAddUserModal()"
+    (action)="handleUserAction($event)">
+  </app-table>
+</div>
+
+
+<!-- Add User Modal remains in this component's scope -->
+@if(showAddUserModal()) {
+  <div class="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto">
+    <div class="fixed inset-0 bg-black bg-opacity-50" (click)="closeAddUserModal()"></div>
+    <div class="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 m-4">
+      <h3 class="text-lg font-medium leading-6 text-gray-900">Add New User</h3>
+      <div class="mt-4 space-y-4">
+        <div>
+          <label for="name" class="block text-sm font-medium text-gray-700">Full Name</label>
+          <input type="text" id="name" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            [value]="newUserName()"
+            (input)="newUserName.set($any($event.target).value)">
+        </div>
+        <div>
+          <label for="email" class="block text-sm font-medium text-gray-700">Email Address</label>
+          <input type="email" id="email" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            [value]="newUserEmail()"
+            (input)="newUserEmail.set($any($event.target).value)">
+        </div>
+        <div>
+          <label for="modal-role" class="block text-sm font-medium text-gray-700">Role</label>
+          <select id="modal-role" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            (change)="newUserRole.set($any($event.target).value)">
+            <option value="">— Select role —</option>
+            <option value="builder">Builder</option>
+            <option value="joiner">Joiner</option>
+            <option value="investor">Investor</option>
+          </select>
+        </div>
+        @if(newUserError()) {
+          <p class="text-sm text-red-600">{{ newUserError() }}</p>
+        }
+      </div>
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" (click)="closeAddUserModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+          Cancel
+        </button>
+        <button type="button" (click)="saveNewUser()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+          Save User
+        </button>
+      </div>
+    </div>
+  </div>
+}

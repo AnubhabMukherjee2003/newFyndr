@@ -1,0 +1,56 @@
+
+<aside class="relative flex flex-col h-screen bg-white border-r transition-all duration-300 ease-in-out flex-shrink-0 z-20"
+       [class.w-64]="!sidebarService.isCollapsed()"
+       [class.w-20]="sidebarService.isCollapsed()">
+  
+  <!-- Sidebar Header -->
+  <div class="flex items-center px-4 h-16 border-b flex-shrink-0">
+    <div class="flex items-center" [class.w-full]="sidebarService.isCollapsed()" [class.justify-center]="sidebarService.isCollapsed()">
+      <a routerLink="/admin/dashboard" class="flex items-center text-gray-800 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-md p-1 -ml-1">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-indigo-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          <span class="ml-2 text-xl font-bold whitespace-nowrap" [class.hidden]="sidebarService.isCollapsed()">Fyndr Admin</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Collapse/Expand Button -->
+  <button (click)="toggleSidebar()" class="absolute top-5 -right-3.5 p-1 bg-white border-2 border-gray-200 rounded-full text-gray-500 hover:text-indigo-600 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors z-30">
+    <span class="sr-only">Toggle sidebar</span>
+    @if(!sidebarService.isCollapsed()){
+      <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+    } @else {
+      <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+    }
+  </button>
+
+  <div class="flex flex-col justify-between flex-1 overflow-y-auto">
+    <nav class="flex-1 px-2 mt-4 space-y-1">
+      @for(link of navLinks; track link.path) {
+        <a 
+          class="flex items-center px-4 py-2 text-gray-600 transition-colors duration-200 transform rounded-md hover:bg-gray-100 hover:text-gray-700 group relative"
+          [class.justify-center]="sidebarService.isCollapsed()"
+          [routerLink]="link.path"
+          routerLinkActive="bg-gray-100 text-gray-800 font-semibold"
+          [routerLinkActiveOptions]="{exact: link.exact === true}">
+          <span [innerHTML]="link.icon | safeHtml" class="flex-shrink-0 w-5 h-5"></span>
+          <span class="mx-4 flex-1" [class.hidden]="sidebarService.isCollapsed()">{{ link.name }}</span>
+          
+          @if(sidebarService.isCollapsed()) {
+            <span class="absolute left-full ml-2 px-2 py-1 text-sm font-medium text-white bg-gray-900 rounded-md shadow-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap z-10 pointer-events-none">
+              {{ link.name }}
+            </span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="px-2 pb-4 border-t pt-4">
+      <button (click)="logout()" class="flex items-center w-full px-4 py-2 mt-2 text-gray-600 transition-colors duration-200 transform rounded-md hover:bg-red-100 hover:text-red-700" [class.justify-center]="sidebarService.isCollapsed()">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+        <span class="mx-4" [class.hidden]="sidebarService.isCollapsed()">Log Out</span>
+      </button>
+    </div>
+  </div>
+</aside>

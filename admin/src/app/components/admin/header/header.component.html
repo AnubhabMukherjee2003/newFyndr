@@ -1,0 +1,10 @@
+
+<header class="flex items-center justify-between h-16 px-6 bg-white border-b">
+  <div class="flex items-center">
+    <!-- Search bar could go here -->
+  </div>
+  <div class="flex items-center">
+    <span class="text-sm font-medium text-gray-700">Welcome, {{ authService.currentUser()?.fullName || 'Admin' }}</span>
+    <img class="w-8 h-8 ml-4 rounded-full" src="https://picsum.photos/50" alt="Admin Avatar">
+  </div>
+</header>

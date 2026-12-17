@@ -1,0 +1,23 @@
+import { Injectable, signal } from '@angular/core';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class SidebarService {
+  isCollapsed = signal<boolean>(false);
+
+  constructor() {
+    // Check localStorage for persisted state on initialization
+    if (typeof window !== 'undefined') {
+        const collapsed = localStorage.getItem('sidebarCollapsed') === 'true';
+        this.isCollapsed.set(collapsed);
+    }
+  }
+
+  toggle(): void {
+    this.isCollapsed.update(v => !v);
+    if (typeof window !== 'undefined') {
+        localStorage.setItem('sidebarCollapsed', this.isCollapsed().toString());
+    }
+  }
+}

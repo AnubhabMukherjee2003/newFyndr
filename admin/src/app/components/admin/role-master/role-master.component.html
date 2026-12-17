@@ -1,0 +1,88 @@
+
+<div class="space-y-6">
+  <!-- Search -->
+  <div class="p-4 bg-white rounded-lg shadow-md">
+    <input 
+      type="text" 
+      placeholder="Search roles..."
+      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+      [value]="searchTerm()"
+      (input)="onSearch($event)">
+  </div>
+
+  <app-table
+    [title]="'Role Master'"
+    [data]="filteredRoles()"
+    [columns]="columns"
+    [addLabel]="'Add Role'"
+    (addItem)="openAddModal()"
+    (action)="handleRoleAction($event)">
+  </app-table>
+</div>
+
+<!-- Add Role Modal -->
+@if(showAddModal()) {
+  <div class="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto">
+    <div class="fixed inset-0 bg-black bg-opacity-50" (click)="closeAddModal()"></div>
+    <div class="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 m-4">
+      <h3 class="text-lg font-medium leading-6 text-gray-900">Add New Role</h3>
+      <div class="mt-4 space-y-4">
+        <div>
+          <label for="name" class="block text-sm font-medium text-gray-700">Role Name</label>
+          <input type="text" id="name" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            [value]="newRoleName()" (input)="newRoleName.set($event.target.value)">
+        </div>
+        <div>
+          <label for="modal-role-type" class="block text-sm font-medium text-gray-700">Role Type</label>
+           <select id="modal-role-type" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            (change)="newRoleType.set($event.target.value)">
+            <option value="Builder" [selected]="newRoleType() === 'Builder'">Builder</option>
+            <option value="Joiner" [selected]="newRoleType() === 'Joiner'">Joiner</option>
+            <option value="Investor" [selected]="newRoleType() === 'Investor'">Investor</option>
+          </select>
+        </div>
+        @if(formError()) {
+          <p class="text-sm text-red-600">{{ formError() }}</p>
+        }
+      </div>
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" (click)="closeAddModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50">Cancel</button>
+        <button type="button" (click)="saveNewRole()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Save Role</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Edit Role Modal -->
+@if(showEditModal() && editingRole()) {
+  @let role = editingRole()!;
+  <div class="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto">
+    <div class="fixed inset-0 bg-black bg-opacity-50" (click)="closeEditModal()"></div>
+    <div class="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 m-4">
+      <h3 class="text-lg font-medium leading-6 text-gray-900">Edit Role</h3>
+      <div class="mt-4 space-y-4">
+        <div>
+          <label for="edit-name" class="block text-sm font-medium text-gray-700">Role Name</label>
+          <input type="text" id="edit-name" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            [value]="role.name" (input)="updateEditingRole('name', $event.target.value)">
+        </div>
+        <div>
+          <label for="edit-modal-role-type" class="block text-sm font-medium text-gray-700">Role Type</label>
+           <select id="edit-modal-role-type" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            (change)="updateEditingRole('type', $event.target.value)">
+            <option value="Builder" [selected]="role.type === 'Builder'">Builder</option>
+            <option value="Joiner" [selected]="role.type === 'Joiner'">Joiner</option>
+            <option value="Investor" [selected]="role.type === 'Investor'">Investor</option>
+          </select>
+        </div>
+        @if(formError()) {
+          <p class="text-sm text-red-600">{{ formError() }}</p>
+        }
+      </div>
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" (click)="closeEditModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50">Cancel</button>
+        <button type="button" (click)="updateRole()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Update Role</button>
+      </div>
+    </div>
+  </div>
+}
