@@ -6,6 +6,8 @@ import {feedProfileParams, matching, type FeedItem} from '../src/services/matchi
 
 jest.mock('../src/components/Screen', () => 'Screen');
 
+jest.mock('@react-navigation/native', () => ({...jest.requireActual('@react-navigation/native'), useNavigation: () => ({})}));
+
 afterEach(() => jest.restoreAllMocks());
 
 it.each([
@@ -18,8 +20,9 @@ it.each([
   let tree: renderer.ReactTestRenderer;
   await act(async () => {tree = renderer.create(<UserDetailScreen navigation={{} as never} route={{key: 'profile', name: 'UserDetailScreen', params: feedProfileParams(item)}}/>);});
   const text = tree!.root.findAllByType(Text).map(node => [node.props.children].flat().join(''));
-  expect(text).toContain(expected);
-  expect(text).toContain('This person hasn’t shared additional profile details.');
+  if (score === null) expect(text.some(value => value.includes(expected))).toBe(true);
+  else expect(tree!.root.findByProps({accessibilityLabel: expected})).toBeDefined();
+  expect(text).toContain('No additional details shared yet.');
   expect(text).toContain('Investor');
   await act(async () => tree!.unmount());
 });

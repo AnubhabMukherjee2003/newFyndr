@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, Dimensions, Alert, Platform } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, Image, Dimensions, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { launchCamera, Asset, CameraOptions } from 'react-native-image-picker';
-import { check, request, PERMISSIONS, RESULTS, openSettings } from 'react-native-permissions';
+import type {Asset} from 'react-native-image-picker';
+import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {RootStackParamList} from '../navigation/types';
+import {pickIntroVideo, saveIntroVideo} from '../services/introVideo';
+import {Spinner} from '../components/MatchingForm';
 import AuthHeader from '../components/AuthHeader';
 import Screen from '../components/Screen';
 import LinearGradient from 'react-native-linear-gradient';
@@ -13,7 +16,7 @@ const { width } = Dimensions.get('window');
 const IMAGE_WIDTH = Math.round(width * 0.8);
 const IMAGE_HEIGHT = Math.round(IMAGE_WIDTH * 1.4);
 
-export default function RecordIntroVideoScreen({ navigation }: { navigation: any }) {
+export default function RecordIntroVideoScreen({ navigation }: NativeStackScreenProps<RootStackParamList,'RecordIntroVideoScreen'>) {
   const [recordedVideo, setRecordedVideo] = useState<Asset | null>(null);
 
   const formatDuration = (seconds: number) => {
@@ -22,98 +25,20 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const showSettingsAlert = (permissionType: string) => {
-    Alert.alert(
-      `${permissionType} Permission Required`,
-      `Please enable ${permissionType.toLowerCase()} access in your device settings to record your introduction video.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Open Settings',
-          onPress: () => openSettings().catch(() => {
-            Alert.alert('Error', 'Unable to open settings');
-          }),
-        },
-      ]
-    );
-  };
-
-  const requestPermissions = async (): Promise<boolean> => {
-    try {
-      const cameraPermission = Platform.select({
-        ios: PERMISSIONS.IOS.CAMERA,
-        android: PERMISSIONS.ANDROID.CAMERA,
-      });
-      const micPermission = Platform.select({
-        ios: PERMISSIONS.IOS.MICROPHONE,
-        android: PERMISSIONS.ANDROID.RECORD_AUDIO,
-      });
-
-      if (!cameraPermission || !micPermission) return false;
-
-      // Check camera permission
-      let cameraStatus = await check(cameraPermission);
-      if (cameraStatus === RESULTS.DENIED) {
-        cameraStatus = await request(cameraPermission);
-      }
-      if (cameraStatus === RESULTS.BLOCKED || cameraStatus === RESULTS.UNAVAILABLE) {
-        showSettingsAlert('Camera');
-        return false;
-      }
-      if (cameraStatus !== RESULTS.GRANTED && cameraStatus !== RESULTS.LIMITED) {
-        return false;
-      }
-
-      // Check microphone permission
-      let micStatus = await check(micPermission);
-      if (micStatus === RESULTS.DENIED) {
-        micStatus = await request(micPermission);
-      }
-      if (micStatus === RESULTS.BLOCKED || micStatus === RESULTS.UNAVAILABLE) {
-        showSettingsAlert('Microphone');
-        return false;
-      }
-      if (micStatus !== RESULTS.GRANTED && micStatus !== RESULTS.LIMITED) {
-        return false;
-      }
-
-      return true;
-    } catch (err) {
-      Alert.alert('Error', 'Could not request permissions');
-      return false;
-    }
-  };
-
-  const recordVideo = async () => {
-    const hasPermission = await requestPermissions();
-    if (!hasPermission) {
-      return;
-    }
-
-    const options: CameraOptions = {
-      mediaType: 'video',
-      videoQuality: 'medium',
-      durationLimit: 30,
-      cameraType: 'front',
-      saveToPhotos: false,
-    };
-
-    launchCamera(options, (response) => {
-      if (response.didCancel) return;
-      if (response.errorCode) {
-        Alert.alert('Error', response.errorMessage || 'Failed to record video.');
-        return;
-      }
-      if (response.assets && response.assets[0]) {
-        const video = response.assets[0];
-        if (video.fileSize && video.fileSize > 50 * 1024 * 1024) {
-          Alert.alert('Too Large', 'Video must be under 50MB. Try recording a shorter clip.');
-          return;
-        }
-        setRecordedVideo(video);
-      }
-    });
-  };
+  const locked = useRef(false);
+  const [busy, setBusy] = useState(false);
+  async function videoAction(work: () => Promise<void>) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    try { await work(); }
+    catch (e) { Alert.alert('Intro video', e instanceof Error ? e.message : 'Please try again.'); }
+    finally { locked.current = false; setBusy(false); }
+  }
+  const recordVideo = () => videoAction(async () => {
+    const video = await pickIntroVideo(true);
+    if (video) setRecordedVideo(video);
+  });
 
   const deleteVideo = () => {
     Alert.alert(
@@ -130,13 +55,11 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
     );
   };
 
-  const saveAndGoBack = () => {
-    if (recordedVideo) {
-      navigation.navigate('VerifyIdentityScreen', { video: recordedVideo });
-    } else {
-      Alert.alert('No Video', 'Please record a video first.');
-    }
-  };
+  const saveAndGoBack = () => videoAction(async () => {
+    if (!recordedVideo) return;
+    await saveIntroVideo(recordedVideo);
+    if (navigation.isFocused()) navigation.goBack();
+  });
 
   return (
     <Screen scroll>
@@ -325,7 +248,7 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
             borderWidth: 4,
             borderColor: recordedVideo ? '#3AB6FF' : '#fff'
           }}
-          onPress={recordVideo}
+          disabled={busy} accessibilityRole="button" accessibilityLabel="Record intro video" onPress={recordVideo}
         >
           <Icon name={recordedVideo ? "refresh" : "video"} size={32} color="#fff" />
         </TouchableOpacity>
@@ -339,7 +262,7 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
               backgroundColor: '#212855',
               justifyContent: 'center', alignItems: 'center'
             }}
-            onPress={deleteVideo}
+            disabled={busy} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={deleteVideo}
           >
             <Icon name="delete" size={28} color="#ff4d4d" />
           </TouchableOpacity>
@@ -358,7 +281,7 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
             marginBottom: 20
           }}
           activeOpacity={0.93}
-          onPress={saveAndGoBack}
+          disabled={busy} accessibilityRole="button" accessibilityLabel="Save intro video" onPress={saveAndGoBack}
         >
           <LinearGradient
             colors={['#4CAF50', '#45a049']}
@@ -371,6 +294,7 @@ export default function RecordIntroVideoScreen({ navigation }: { navigation: any
               justifyContent: 'center'
             }}
           >
+            {busy && <Spinner label="Saving intro video"/>}
             <Icon name="check" size={20} color="#fff" style={{ marginRight: 8 }} />
             <Text style={{ color: '#fff', fontSize: 18, fontFamily: 'Inter-Bold' }}>
               Use This Video

@@ -1,9 +1,10 @@
 import React, {useState} from 'react';
-import {Image, Text, View} from 'react-native';
+import {Image, Pressable, Text, View} from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import ImagePicker from 'react-native-image-crop-picker';
 import {Action, form} from './MatchingForm';
 
-export default function ProfilePhotoPicker({value, onChange}: {value: string; onChange: (photo: string) => void}) {
+export default function ProfilePhotoPicker({value, onChange, portrait = false}: {portrait?: boolean; value: string; onChange: (photo: string) => void}) {
   const [error, setError] = useState('');
   const [picking, setPicking] = useState(false);
   async function choose() {
@@ -26,6 +27,19 @@ export default function ProfilePhotoPicker({value, onChange}: {value: string; on
       }
     } finally { setPicking(false); }
   }
+  if (portrait) return <View style={{alignItems:'center',gap:8}}>
+    <Pressable disabled={picking} accessibilityRole="button" accessibilityLabel={value ? "Change photo" : "Choose photo"} onPress={choose}
+      style={{width:106,height:106,borderRadius:53,borderWidth:2,borderColor:'#DD78CF',alignItems:'center',justifyContent:'center'}}>
+      {value ? <Image source={{uri:value}} style={{width:100,height:100,borderRadius:50}}/> : <Icon name="account-outline" size={42} color="#DABED8"/>}
+      <View style={{position:'absolute',bottom:0,right:0,padding:5,borderRadius:15,backgroundColor:'white'}}>
+        <Icon name="pencil" size={16} color="#762F78"/>
+      </View>
+    </Pressable>
+    {!!value && <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" disabled={picking} onPress={()=>{setError('');onChange('');}} style={{minHeight:44,justifyContent:'center'}}>
+      <Text style={form.body}>Remove photo</Text>
+    </Pressable>}
+    {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
+  </View>;
   return <View style={{gap: 8}}>
     <Text style={form.label}>Profile photo</Text>
     {!!value && <Image accessibilityLabel="Profile photo preview" source={{uri: value}} style={{width: 96, height: 96, borderRadius: 48}}/>}

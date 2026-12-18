@@ -1,7 +1,7 @@
 import {browseCache} from '../services/browseCache';
 import {entryScreen} from '../services/matching';
 import React, { useEffect, useState } from 'react';
-import { Text, Image, StyleSheet } from 'react-native';
+import { Image, Text, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {Action, form} from '../components/MatchingForm';
 import Screen from '../components/Screen';
@@ -37,12 +37,7 @@ export default function SplashScreen(props: Props) {
 
   return (
     <Screen scroll contentContainerStyle={styles.center}>
-      <Image
-        accessibilityLabel="Match logo"
-        source={require('../assets/images/MATCH - LOGO.png')}
-        style={styles.logo}
-        resizeMode="contain"
-      />
+      <Image accessibilityLabel="Match" source={require('../assets/images/MATCH - LOGO.png')} style={styles.logo} resizeMode="contain"/>
       {error ? <><Text style={form.error}>{error}</Text><Action title="Try again" onPress={() => setAttempt(a => a + 1)}/><Action title="Sign in" onPress={() => navigation.replace("LoginScreen")}/></> : <Text accessibilityLiveRegion="polite" style={[form.body, styles.loader]}>Opening Match…</Text>}
     </Screen>
   );
@@ -55,8 +50,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logo: {
-    width: '85%',
-    maxWidth: 320,
+    width: '76%',
+    maxWidth: 300,
     aspectRatio: 3.72,
   },
   loader: {

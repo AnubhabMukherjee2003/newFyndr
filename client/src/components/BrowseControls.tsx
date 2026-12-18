@@ -97,6 +97,7 @@ export function BrowseRow({
   icon,
   photo,
   unread,
+  stamp,
   trailing,
 }: {
   title: string;
@@ -106,6 +107,7 @@ export function BrowseRow({
   icon?: string;
   photo?: string | null;
   unread?: boolean;
+  stamp?: string;
   trailing?: React.ReactNode;
 }) {
   const [failed, setFailed] = useState<string>();
@@ -141,7 +143,7 @@ export function BrowseRow({
             </Text>
           )}
         </View>
-        {unread && <View style={s.dot} />}
+        {(unread || !!stamp) && <View style={{alignItems:'flex-end',gap:6}}>{unread && <View style={s.dot}/>}{!!stamp && <Text style={s.detail}>{stamp}</Text>}</View>}
         {!!onPress && <Icon name="chevron-right" size={19} color="#BAAFCB" />}
       </Pressable>
       {trailing}
@@ -154,7 +156,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 13,
     backgroundColor: colors.card,
-    borderRadius: 14,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: '#51415E',
   },
@@ -200,12 +202,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 12,
-    minHeight: 64,
+    minHeight: 84,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#392943',
     alignItems: 'center',
     justifyContent: 'center',

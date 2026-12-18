@@ -54,7 +54,7 @@ export default function ProfileScreen() {
     };
     return (
             <Screen scroll>
-                <MainHeader />
+                <MainHeader onBellPress={community ? ()=>nav.navigate('NotificationsScreen') : undefined}/>
                 {/* Profile Picture with Edit */}
                 <View style={styles.avatarContainer}>
                     <LinearGradient colors={gradients.newBadge} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarRing}>
@@ -81,13 +81,19 @@ export default function ProfileScreen() {
 
                 {/* Action List */}
                 <View style={styles.menuSection}>
+                    <ProfileMenuItem icon="account-edit" color="#BC3AFF" label="Edit profile" onPress={() => nav.navigate("EditProfileScreen")} />
                     <ProfileMenuItem
                         icon="pencil"
                         color="#BC3AFF"
                         label={user?.roleSchema ? "Change role · " + user.roleSchema.roleName : "Choose your role"}
                         onPress={() => nav.navigate("OnboardingReason")}
                     />
+                    <ProfileMenuItem icon="crown-outline" color="#DF89CF" label="Subscription history" onPress={()=>nav.navigate('SubscriptionHistoryScreen')}/>
+                    <ProfileMenuItem disabled={!community} icon="video-outline" color="#BC3AFF" label="Record intro video" onPress={()=>nav.navigate('RecordIntroVideoScreen')}/>
+                    <ProfileMenuItem disabled icon="card-account-details-outline" color="#BC3AFF" label="Identity verification" disabledHint="Coming later"/>
                     <ProfileMenuItem disabled={!community} icon="shield-account" color="#BC3AFF" label="Trust profile & documents" onPress={()=>nav.navigate('TrustProfile')}/>
+                    <ProfileMenuItem icon="cog-outline" color="#DF89CF" label="Settings" onPress={()=>nav.navigate('SettingsScreen')}/>
+                    <Text style={styles.groupTitle}>Account settings</Text>
                     <ProfileMenuItem disabled={!community} icon="account-off" color="#FF839A" label="Deactivate account" onPress={()=>{
                         showDialog('Deactivate account?', 'Your profile will be hidden and you will be signed out.', [
                             {text:'Cancel',style:'cancel'}, {text:'Deactivate',style:'destructive',onPress:async()=>{
@@ -95,7 +101,6 @@ export default function ProfileScreen() {
                                 catch(e){showDialog('Could not deactivate',e instanceof Error?e.message:'Try again.');}
                             }}]);
                     }}/>
-                    <ProfileMenuItem icon="account-edit" color="#BC3AFF" label="Edit profile" onPress={() => nav.navigate("EditProfileScreen")} />
                 </View>
 
                 <View style={styles.divider} />
@@ -114,12 +119,14 @@ function ProfileMenuItem({
     color,
     label,
     disabled = false,
+    disabledHint = "Currently unavailable on this server",
     onPress,
 }: {
     icon: string;
     color: string;
     label: string;
     disabled?: boolean;
+    disabledHint?: string;
     onPress?: () => void;
 }) {
     return (
@@ -130,7 +137,7 @@ function ProfileMenuItem({
             </View>
             <View style={{flex: 1}}>
                 <Text style={styles.menuLabel}>{label}</Text>
-                {disabled && <Text style={styles.availability}>Currently unavailable on this server</Text>}
+                {disabled && <Text style={styles.availability}>{disabledHint}</Text>}
             </View>
         </TouchableOpacity>
     );
@@ -194,7 +201,7 @@ const styles = StyleSheet.create({
     name: {
         color: '#fff',
         fontFamily: 'ZenDots-Regular',
-        fontSize: 32,
+        fontSize: 26,
         marginTop: 8,
         marginBottom: 16,
         textAlign: 'center',
@@ -205,6 +212,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#2A2347',
         marginVertical: 12,
     },
+    groupTitle:{marginTop:14,marginLeft:16,color:'#C8B5CD',fontFamily:'Inter-Bold',fontSize:13},
     menuSection: {
         width: '100%',
         marginTop: 2,

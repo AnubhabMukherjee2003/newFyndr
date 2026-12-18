@@ -178,11 +178,22 @@ model ChatMessage {
   recipientId String
   recipient User @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   clientKey String
+  attachment ChatAttachment?
   body String
   createdAt DateTime @default(now())
   readAt DateTime?
   @@unique([senderId, clientKey])
   @@index([recipientId, senderId, createdAt])
+}
+
+model ChatAttachment {
+  messageId String @id
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  filename String
+  mime String
+  size Int
+  sha256 String
+  content Bytes
 }
 
 model Notice {

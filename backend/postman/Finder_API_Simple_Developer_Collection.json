@@ -1510,6 +1510,121 @@
               }
             }
           ]
+        },
+        {
+          "name": "Send a chat attachment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations/{{chatPeerId}}/messages",
+            "description": "Select a PDF, JPEG or PNG up to 8 MiB. Reuse attachmentClientKey only for an identical retry.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "clientKey",
+                  "type": "text",
+                  "value": "{{attachmentClientKey}}"
+                },
+                {
+                  "key": "body",
+                  "type": "text",
+                  "value": "For review"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.collectionVariables.set('attachmentMessageId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download a chat attachment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "*/*",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations/{{chatPeerId}}/messages/{{attachmentMessageId}}/attachment",
+            "description": "Use Send and Download with the sender or recipient token. chatPeerId must be the other member.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Permanently delete disposable member",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/me",
+            "description": "Permanently erases the signed-in disposable member and their conversations, including the copies available to their matches. Enter that member’s password locally.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{disposableMemberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{disposableMemberPassword}}\"\n}"
+            }
+          }
         }
       ]
     },
@@ -2567,6 +2682,21 @@
       "value": "",
       "type": "string",
       "description": "Access token for disposable test member B. Set locally before running folder 09."
+    },
+    {
+      "key": "attachmentMessageId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "attachmentClientKey",
+      "value": "file-retry-example-01",
+      "type": "string"
+    },
+    {
+      "key": "disposableMemberPassword",
+      "value": "",
+      "type": "string"
     }
   ]
 }

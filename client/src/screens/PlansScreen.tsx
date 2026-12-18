@@ -5,16 +5,14 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Dimensions,
   Image,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import Background from '../components/Background';
 import { useNavigation } from '@react-navigation/native';
 
-const { width } = Dimensions.get('window');
+
 
 const plans = [
   {
@@ -48,13 +46,17 @@ const plans = [
     button: 'Upgrade to Pro',
     bg: ['#181829', '#631C87'],
   },
+  {
+    price: 'Free', label: 'FREE PLAN', popular: false,
+    features: ['Profile creation', 'Limited swipes', 'Limited interests', 'Receive interests', 'Accept or reject interests', 'Chat after a match', 'Blurred likes', 'Ads enabled'],
+    button: 'Get started', bg: ['#171021', '#35203D'],
+  },
 ];
 
 export default function PlansScreen() {
   const navigation = useNavigation<any>();
   return (
-    <Background>
-      <Screen>
+    <Screen>
         {/* Header */}
         <View style={styles.headerWrap}>
           <TouchableOpacity
@@ -74,7 +76,7 @@ export default function PlansScreen() {
             Choose The Plan That{'\n'}Matches Your Intent
           </Text>
           <Text style={styles.subHeader}>
-            Start Free. Upgrade When You're Ready To Move Faster.
+            Plan preview · Purchases are unavailable.
           </Text>
         </View>
         {/* Plans */}
@@ -87,12 +89,11 @@ export default function PlansScreen() {
             <PlanCard key={idx} plan={plan} />
           ))}
         </ScrollView>
-      </Screen>
-    </Background>
+    </Screen>
   );
 }
 
-function PlanCard({ plan }) {
+function PlanCard({ plan }: {plan:(typeof plans)[number]}) {
   return (
     <LinearGradient
       colors={plan.bg}
@@ -115,7 +116,7 @@ function PlanCard({ plan }) {
       {/* Price */}
       <Text style={styles.price}>
         {plan.price}
-        <Text style={styles.perMonth}> /month</Text>
+        {plan.price !== 'Free' && <Text style={styles.perMonth}> /month</Text>}
       </Text>
       {/* Label */}
       <Text style={styles.planLabel}>{plan.label}</Text>
@@ -123,7 +124,7 @@ function PlanCard({ plan }) {
       <Text style={styles.planDesc}>
         {plan.popular
           ? "Designed for users actively looking to build or join startups."
-          : "Maximum visibility and deeper insights for faster decisions."}
+          : plan.price === "Free" ? "Create your profile and discover people." : "Maximum visibility and deeper insights for faster decisions."}
       </Text>
       {/* Features */}
       <View style={{ marginTop: 20, marginBottom: 20 }}>
@@ -140,7 +141,7 @@ function PlanCard({ plan }) {
         ))}
       </View>
       {/* Button */}
-      <TouchableOpacity activeOpacity={0.93} style={styles.upgradeBtn}>
+      <TouchableOpacity disabled accessibilityRole="button" accessibilityState={{disabled:true}} style={styles.upgradeBtn}>
         <LinearGradient
           colors={['#A23AFF', '#DD39E7']}
           start={{ x: 0, y: 0 }}
@@ -150,8 +151,7 @@ function PlanCard({ plan }) {
           <Text style={styles.upgradeBtnText}>{plan.button}</Text>
         </LinearGradient>
       </TouchableOpacity>
-      {/* Cancel anytime */}
-      <Text style={styles.cancelAnytime}>Cancel Anytime</Text>
+
     </LinearGradient>
   );
 }
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.13,
   },
   card: {
-    width: width * 0.91,
+    width: '91%', maxWidth: 520,
     borderRadius: 28,
     marginBottom: 26,
     padding: 24,
@@ -298,7 +298,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     opacity: 0.45,
-    zIndex: 1,
     top: 0,
   },
 });

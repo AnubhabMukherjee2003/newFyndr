@@ -1,7 +1,12 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import CommunityScreen from '../screens/CommunityScreen';
-import ConversationScreen from '../screens/ConversationScreen';
+import SettingsScreen from '../screens/SettingsScreen';
+import PlansScreen from '../screens/PlansScreen';
+import SubscriptionHistoryScreen from '../screens/SubscriptionHistoryScreen';
+import ChatListsScreen from '../screens/ChatListsScreen';
+import NotificationsScreen from '../screens/NotificationsScreen';
+import RecordIntroVideoScreen from '../screens/RecordIntroVideoScreen';
+import MessagesScreen from '../screens/MessagesScreen';
 import TrustProfileScreen from '../screens/TrustProfileScreen';
 import SplashScreen from '../screens/SplashScreen';
 import OnboardingReason from '../screens/OnboardingReason';
@@ -19,8 +24,13 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function AppNavigator() {
   return (
     <Stack.Navigator initialRouteName="Splash" id="RootStack" screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Community" component={CommunityScreen}/>
-      <Stack.Screen name="Conversation" component={ConversationScreen}/>
+      <Stack.Screen name="SettingsScreen" component={SettingsScreen}/>
+      <Stack.Screen name="PlansScreen" component={PlansScreen}/>
+      <Stack.Screen name="SubscriptionHistoryScreen" component={SubscriptionHistoryScreen}/>
+      <Stack.Screen name="ChatListsScreen" component={ChatListsScreen}/>
+      <Stack.Screen name="NotificationsScreen" component={NotificationsScreen}/>
+      <Stack.Screen name="RecordIntroVideoScreen" component={RecordIntroVideoScreen}/>
+      <Stack.Screen name="MessagesScreen" component={MessagesScreen}/>
       <Stack.Screen name="TrustProfile" component={TrustProfileScreen}/>
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="LoginScreen" component={LoginScreen} /> 

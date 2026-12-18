@@ -3,26 +3,32 @@ import { FlatList, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
-import { BrowseRow, SearchBox, ToolButton } from '../components/BrowseControls';
-import Screen from '../components/Screen';
-import { Action, form } from '../components/MatchingForm';
+import { BrowseRow, SearchBox, ToolButton } from './BrowseControls';
+import MainHeader from './MainHeader';
+import {NotificationHeader, NotificationRow, notificationPage} from './NotificationRow';
+import {browseCache} from '../services/browseCache';
+import Screen from './Screen';
+import { Action, form } from './MatchingForm';
 import api from '../services/api';
 import { watchChat } from '../services/chatSocket';
-import { message, type PublicProfile } from '../services/matching';
+import { matching, matchedProfileParams, message, type FeedPage, type Match, type PublicProfile } from '../services/matching';
 
 type Row = {
   id: string;
   name: string;
   detail: string;
+  stamp?: string;
   unread: boolean;
   peer: string;
   available: boolean;
   chat: boolean;
+  kind?: string;
 };
 type Chat = {
   id: string;
   name: string;
   lastMessage: string | null;
+  lastAt?: string | null;
   unread: number;
 };
 type Like = {
@@ -39,18 +45,20 @@ type Notice = {
   available: boolean;
   createdAt: string;
 };
-const noticeText: Record<string, string> = {
-  match: 'You matched',
-  like: 'Liked your profile',
-  super_like: 'Sent a Super Like',
-  message: 'Sent a message',
-};
-
-export default function CommunityScreen({
-  navigation,
-  route,
-}: NativeStackScreenProps<RootStackParamList, 'Community'>) {
-  const { view } = route.params;
+export default function CommunityList({navigation, view}: {
+  navigation: NativeStackScreenProps<RootStackParamList>['navigation'];
+  view: 'chats' | 'likes' | 'notices';
+}) {
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [matches, setMatches] = useState<Match[]>(() => browseCache.peek<Match[]>('matches') ?? []);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    matching.matches().then(list=>{if (live) setMatches(list);}).catch(()=>{});
+    return () => {live = false;};
+  }, []));
+  const byPeer = React.useMemo(() => new Map(matches.map(row=>[row.receiver.id,row])), [matches]);
+  const feed = view === 'notices' ? browseCache.peek<FeedPage>('feed') : undefined;
+  const feedPeers = React.useMemo(() => new Map(feed?.items.map(({candidate})=>[candidate.id,candidate])), [feed]);
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<Row[]>([]),
     [next, setNext] = useState<string | null>(null);
@@ -66,8 +74,9 @@ export default function CommunityScreen({
             id: r.id,
             peer: r.id,
             name: r.name,
+            stamp: r.lastAt ? new Date(r.lastAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : undefined,
             detail: r.unread
-              ? r.unread + ' unread Â· ' + (r.lastMessage || '')
+              ? r.unread + ' unread · ' + (r.lastMessage || '')
               : r.lastMessage || 'Start a conversation',
             unread: r.unread > 0,
             available: true,
@@ -102,12 +111,11 @@ export default function CommunityScreen({
           id: r.id,
           peer: r.actorId,
           name: r.name,
-          detail:
-            (noticeText[r.kind] || 'Profile activity') +
-            ' Â· ' +
-            new Date(r.createdAt).toLocaleDateString(),
+          detail: '',
+          stamp: r.createdAt,
           unread: !r.readAt,
           available: r.available,
+          kind: r.kind,
           chat: r.kind === 'message',
         })),
         next: data.next,
@@ -160,20 +168,28 @@ export default function CommunityScreen({
       old.map(r => (ids.includes(r.id) ? { ...r, unread: false } : r)),
     );
   }
-  async function open(r: Row) {
+  async function open(r: Row, destination: 'chat' | 'profile' = r.chat ? 'chat' : 'profile') {
     try {
       if (view === 'notices' && r.unread) await mark([r.id]);
       if (!r.available) return;
-      if (r.chat)
-        navigation.navigate('Conversation', { peer: r.peer, name: r.name });
+      if (destination === 'chat')
+        navigation.navigate('MessagesScreen', { peer: r.peer, name: r.name });
       else
         navigation.navigate('UserDetailScreen', {
-          personId: r.peer,
+          ...(byPeer.has(r.peer) ? matchedProfileParams(byPeer.get(r.peer)!) : {personId:r.peer}),
           fromFeed: view === 'likes',
         });
     } catch (e) {
       setError(message(e));
     }
+  }
+  const unreadIds = view === 'notices' ? rows.filter(row => row.unread).map(row => row.id) : [];
+  async function markShown() {
+    try {
+      for (let start = 0; start < unreadIds.length; start += 100) {
+        await mark(unreadIds.slice(start, start + 100));
+      }
+    } catch (e) { setError(message(e)); }
   }
   const title =
     view === 'likes'
@@ -185,53 +201,33 @@ export default function CommunityScreen({
     <Screen>
       <FlatList
         keyboardShouldPersistTaps="handled"
-        data={
-          view === 'chats' && query.trim()
-            ? rows.filter(r =>
-                (r.name + ' ' + r.detail)
-                  .toLowerCase()
-                  .includes(query.trim().toLowerCase()),
-              )
-            : rows
-        }
+        data={view === 'chats' ? rows.filter(row =>
+          (!unreadOnly || row.unread) && (row.name + ' ' + row.detail).toLowerCase().includes(query.trim().toLowerCase())
+        ) : rows}
         keyExtractor={r => r.id}
-        contentContainerStyle={form.page}
+        contentContainerStyle={view === 'notices' ? notificationPage : form.page}
         refreshing={busy}
         onRefresh={() => setRevision(r => r + 1)}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
-            <View style={form.row}>
+            {view === 'notices' ? <NotificationHeader count={rows.length} hasMore={!!next}
+              onBack={()=>navigation.goBack()} onRead={unreadIds.length ? markShown : undefined}/> : view === 'chats' ? <MainHeader style={{paddingHorizontal:0}} showBack onBackPress={()=>navigation.goBack()}
+              onBellPress={()=>navigation.push('NotificationsScreen')}/> : <View style={form.row}>
               <ToolButton
                 icon="arrow-left"
                 label="Back"
                 onPress={() => navigation.goBack()}
               />
               <Text style={form.title}>{title}</Text>
-            </View>
-            {view === 'chats' && (rows.length > 0 || !!query) && (
-              <SearchBox
-                value={query}
-                onChange={setQuery}
-                placeholder="Search chats"
-              />
-            )}
+            </View>}
+            {view === 'chats' && <View style={form.row}><View style={{flex:1}}>
+              <SearchBox value={query} onChange={setQuery} placeholder="Search chats"/>
+              </View><ToolButton icon="filter-outline" label="Filter unread conversations" active={unreadOnly} onPress={()=>setUnreadOnly(!unreadOnly)}/>
+            </View>}
             {view === 'likes' && !busy && !error && (
               <Text style={form.body}>
                 {rows.length} incoming {rows.length === 1 ? 'like' : 'likes'}
               </Text>
-            )}
-            {view === 'notices' && rows.some(r => r.unread) && (
-              <Action
-                title="Mark shown notifications read"
-                onPress={() =>
-                  mark(
-                    rows
-                      .filter(r => r.unread)
-                      .slice(0, 100)
-                      .map(r => r.id),
-                  ).catch(e => setError(message(e)))
-                }
-              />
             )}
             {!!error && (
               <>
@@ -250,18 +246,33 @@ export default function CommunityScreen({
               {view === 'likes'
                 ? 'Incoming likes appear here.'
                 : view === 'chats'
-                ? query.trim()
+                ? (query.trim() || unreadOnly)
                   ? 'No conversations match your search.'
                   : 'Chat opens when you both like each other.'
-                : 'Youâ€™re all caught up.'}
+                : 'You’re all caught up.'}
             </Text>
           ) : null
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const match = byPeer.get(item.peer);
+          if (view === 'notices') {
+            const candidate = feedPeers.get(item.peer);
+            const person = item.available ? match?.receiver ?? candidate : undefined;
+            return <NotificationRow name={item.name} kind={item.kind} stamp={item.stamp} unread={item.unread}
+              person={person} role={person ? match?.receiver.roleSchema?.roleName ?? candidate?.role?.roleName : undefined}
+              onOpen={item.available || item.unread ? ()=>open(item) : undefined}
+              onChat={item.available && (item.chat || item.kind === 'match') && match ? ()=>open(item,'chat') : undefined}
+              onProfile={item.available ? ()=>open(item,'profile') : undefined}
+              onIgnore={item.available && item.unread && (item.kind === 'like' || item.kind === 'super_like')
+                ? ()=>mark([item.id]).catch(e=>setError(message(e))) : undefined}/>;
+          }
+          return (
           <BrowseRow
+            photo={byPeer.get(item.peer)?.receiver.profilePhotoUrl}
             title={item.name}
             detail={item.detail}
             unread={item.unread}
+            stamp={item.stamp}
             label={
               item.name +
               ', ' +
@@ -278,7 +289,8 @@ export default function CommunityScreen({
               item.available || item.unread ? () => open(item) : undefined
             }
           />
-        )}
+          );
+        }}
         ListFooterComponent={
           next ? (
             <Action

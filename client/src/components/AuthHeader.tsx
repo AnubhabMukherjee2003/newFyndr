@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -63,7 +63,7 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
 
             {/* Logo & Subtitle */}
             <View style={{ alignItems: 'center' }}>
-                {title ? <Text
+                <Text
                     style={{
                         color: '#fff',
                         fontSize: titleFontSize,
@@ -71,9 +71,8 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
                         fontFamily: 'ZenDots-Regular',
                     }}
                 >
-                    {title}
-                </Text> : <Image source={require('../assets/images/MATCH - LOGO.png')}
-                    resizeMode="contain" accessibilityLabel="Match logo" style={{width: 104, height: 28}}/>}
+                    {title || 'Match'}
+                </Text>
                 <Text
                     style={{
                         color: '#aaa',

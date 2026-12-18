@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, ScrollView, TouchableOpacity, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors, typography } from '../styles/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,24 +17,29 @@ export default function PremiumModal({ visible, onClose, onUnlock, onBack }: { v
         },
       ]}>
         {/* Simple dim overlay to avoid native blur dependency */}
+        <ScrollView style={{width:'100%'}} contentContainerStyle={styles.scroll}>
         <View style={styles.card}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close preview" onPress={onClose} style={styles.close}>
+            <Icon name="close" size={22} color="white"/>
+          </TouchableOpacity>
           <Image
             source={require('../assets/images/crown.png')}
             style={styles.crownImage}
             accessibilityLabel="Premium Crown"
           />
-          <Text style={styles.title}>Become a Member</Text>
+          <Text style={styles.title}>Become a member</Text>
           <View style={styles.list}>
             <Feature text="Unlimited Swipes" />
             <Feature text="Ad-Free Experience" />
             <Feature text="Profile Boost (Monthly)" />
             <Feature text="Enjoy more features" />
           </View>
-          <TouchableOpacity style={styles.button} onPress={onUnlock} accessibilityLabel="Unlock Premium">
+          <TouchableOpacity style={styles.button} onPress={onUnlock} accessibilityRole="button" accessibilityLabel="View membership plans">
             <Icon name="lock" size={18} color="#fff" />
-            <Text style={styles.buttonText}>Unlock Premium</Text>
+            <Text style={styles.buttonText}>View plans</Text>
           </TouchableOpacity>
         </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -50,20 +55,22 @@ function Feature({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  scroll:{flexGrow:1,alignItems:'center',justifyContent:'center'},
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(16,9,31,0.90)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
     width: '90%',
-    backgroundColor: colors.card,
+    backgroundColor: 'transparent',
     borderRadius: 18,
     paddingVertical: 28,
     paddingHorizontal: 24,
     alignItems: 'center',
   },
+  close:{alignSelf:'flex-end',minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
   crownImage: {
     width: 66,
     height: 66,
@@ -77,7 +84,7 @@ const styles = StyleSheet.create({
   },
   list: {
     marginTop: 12,
-    width: '100%',
+    alignSelf: 'center',
   },
   featureRow: {
     flexDirection: 'row',

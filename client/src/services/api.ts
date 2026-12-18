@@ -177,7 +177,7 @@ function stripReadOnly<T extends Record<string, any>>(data: T): Omit<T, 'id' | '
   return clean;
 }
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
@@ -264,31 +264,46 @@ class ApiService {
     return this.refreshing.promise;
   }
 
+  private async sessionRequest<R extends {status: number}>(useSession: boolean, epoch: number, send: (token: string | null) => Promise<R>) {
+    const token = useSession ? await this.getToken() : null;
+    let response = await send(token);
+    if (token && response.status === 401 && epoch === this.sessionEpoch) {
+      const latest = await this.getToken();
+      if (epoch !== this.sessionEpoch || !latest) throw Error('Session changed.');
+      const next = latest === token ? await this.refreshOnce(epoch) : latest;
+      if (epoch !== this.sessionEpoch) throw Error('Session changed.');
+      response = await send(next);
+      if (response.status === 401) await this.expireSession(epoch);
+    }
+    if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
+    return response;
+  }
+
+  async downloadChatFile(peer: string, messageId: string, destination: string) {
+    const transfer = (await import('react-native-blob-util')).default;
+    const url = API_BASE_URL + '/api/community/conversations/' + encodeURIComponent(peer)
+      + '/messages/' + encodeURIComponent(messageId) + '/attachment';
+    const {status} = await this.sessionRequest(true, this.sessionEpoch, async token => {
+      if (!token) throw Error('Please sign in again.');
+      const result = await transfer.config({path: destination, overwrite: true, followRedirect: false})
+        .fetch('GET', url, {Authorization: 'Bearer ' + token});
+      return {status: result.info().status};
+    });
+    if (status !== 200) throw Error('Could not download attachment (' + status + ').');
+  }
+
   async request<T>(endpoint: string, options: RequestInit = {}, validator?: Validator<T>): Promise<T> {
     const epoch = this.sessionEpoch;
     const headers = new Headers(options.headers);
     if (validator?.tag && validator.previous !== undefined) headers.set('If-None-Match', validator.tag);
     if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const useSession = !endpoint.startsWith('/api/auth/') && !headers.has('Authorization');
-    const token = useSession ? await this.getToken() : null;
-    if (token) headers.set('Authorization', 'Bearer ' + token);
-
-    const send = async () => {
-      const response = await fetch(API_BASE_URL + endpoint, {...options, headers, credentials: 'include'});
-      console.log('API', options.method || 'GET', endpoint.split('?')[0], response.status);
-      return response;
-    };
-    let response = await send();
-    if (token && response.status === 401 && epoch === this.sessionEpoch) {
-      const latest = await this.getToken();
-      if (epoch !== this.sessionEpoch || !latest) throw Error('Session changed.');
-      const next = latest === token ? await this.refreshOnce(epoch) : latest;
-      if (epoch !== this.sessionEpoch) throw Error('Session changed.');
-      headers.set('Authorization', 'Bearer ' + next);
-      response = await send();
-      if (response.status === 401) await this.expireSession(epoch);
-    }
-    if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
+    const response = await this.sessionRequest(useSession, epoch, async token => {
+      if (token) headers.set('Authorization', 'Bearer ' + token);
+      const result = await fetch(API_BASE_URL + endpoint, {...options, headers, credentials: 'include'});
+      console.log('API', options.method || 'GET', endpoint.split('?')[0], result.status);
+      return result;
+    });
     if (response.status === 304 && validator?.previous !== undefined && headers.has('If-None-Match')) return validator.previous;
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));

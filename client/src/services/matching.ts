@@ -33,8 +33,12 @@ export function feedProfileParams({candidate, score, coverage, matchTier}: FeedI
   return {personId: candidate.id, fromFeed: true, score, coverage, matchTier};
 }
 
+export function matchedProfileParams(row: Match) {
+  return {personId: row.receiver.id, score: row.score, coverage: row.coverage, matchTier: row.matchTier};
+}
+
 export interface FeedPage {items: FeedItem[]; nextCursor: string | null}
-export interface Match {id: string; receiver: PublicProfile; createdAt: string}
+export interface Match {score?:number | null; coverage?:number; matchTier?:'BASE'|'SCORED'; id: string; receiver: PublicProfile; createdAt: string}
 const me = '/api/users/me';
 const id = encodeURIComponent;
 const json = (method: string, data: unknown) => ({method, body: JSON.stringify(data)});

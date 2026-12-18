@@ -9,22 +9,30 @@ import Screen from '../components/Screen';
 import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
 import {activeFilterCount, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
+import MainHeader from '../components/MainHeader';
 import DiscoverCard from '../components/DiscoverCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {Spinner, Action, form} from '../components/MatchingForm';
 import {FeedPage, FeedItem, feedProfileParams, matching, message} from '../services/matching';
-import {RootStackParamList} from '../navigation/types';
+import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
+import {MainTabParamList, RootStackParamList} from '../navigation/types';
 
-export default function DiscoverScreen() {
+export default function DiscoverScreen({route, navigation: tabs}: BottomTabScreenProps<MainTabParamList, 'Discover'>) {
   const community = useCommunityAvailable();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filters,setFilters]=useState<PeopleQuery>({});
+  const homeSearch = route.params?.search;
+  useEffect(() => {
+    if (homeSearch === undefined) return;
+    setFilters(current => ({...current, search: homeSearch}));
+    tabs.setParams({search: undefined});
+  }, [homeSearch, tabs]);
   const [items, setItems] = useState<FeedItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [cards, setCards] = useState(true);
+  const [cards, setCards] = useState(false);
   const {height} = useWindowDimensions();
   const focused = useIsFocused();
   const [matchedName, setMatchedName] = useState<string | null>(null);
@@ -98,14 +106,13 @@ export default function DiscoverScreen() {
     }}
     onEndReached={() => {if (!cards && !busy && !error && cursor) void load(cursor);}} onEndReachedThreshold={0.3}
     keyExtractor={row => row.candidate.id} ListHeaderComponent={<View style={{gap: 12}}>
-      <View style={styles.heading}><Text style={form.title}>Discover</Text>
-        <View style={styles.tools}>
+      <MainHeader style={{paddingHorizontal:0}} onBellPress={community ? () => navigation.navigate('NotificationsScreen') : undefined}>
       {community && <ToolButton icon="undo-variant" label="Rewind last swipe" disabled={busy} onPress={async () => {
         if (locked.current) return; locked.current=true; setBusy(true);
         try {await matching.rewind(); locked.current=false; await load(null,true);}
         catch(e){setError(message(e));} finally {locked.current=false;setBusy(false);}
       }}/>}
-        <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></View></View>
+        <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></MainHeader>
       <View style={styles.tools}><View style={{flex:1}}><PeopleFilters options={options} value={filters} onApply={setFilters}/></View>
         <ToolButton icon={cards?'view-grid-outline':'cards-outline'} label={cards?'Switch to grid view':'Switch to swipe view'} onPress={()=>setCards(!cards)}/></View>
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
@@ -133,9 +140,9 @@ export default function DiscoverScreen() {
               ? 'No match score yet' : Math.round(row.coverage * 100) + '% of matching criteria compared'}</Text>;
           }}/>
       </View>
-    ) : <DiscoverCard item={item} disabled={busy}
-      onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}
-      onPass={() => void interact('pass', item)} onLike={() => void interact('like', item)}/>}
+    ) : <DiscoverCard createdAt={item.candidate.createdAt} name={item.candidate.name} photo={item.candidate.profilePhotoUrl}
+      role={item.candidate.role?.roleName} score={item.score}
+      onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}/>}
     ListFooterComponent={cursor && (!cards || !visible.length) ? <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/> : null}/>
     {matchedName !== null && <MatchModal visible name={matchedName} onClose={() => setMatchedName(null)} onMatches={() => {
       setMatchedName(null);

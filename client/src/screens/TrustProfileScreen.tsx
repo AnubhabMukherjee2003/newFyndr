@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   Linking,
-  PermissionsAndroid,
-  Platform,
   Text,
   View,
 } from 'react-native';
-import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
+import {pickIntroVideo, saveIntroVideo} from '../services/introVideo';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { BrowseRow, ToolButton } from '../components/BrowseControls';
+import CommitmentDropdown from '../components/CommitmentDropdown';
 import Screen from '../components/Screen';
 import {Spinner, Action, Field, form} from '../components/MatchingForm';
 import { useAppDialog } from '../components/AppDialog';
@@ -29,6 +28,7 @@ export default function TrustProfileScreen({
 }: NativeStackScreenProps<RootStackParamList, 'TrustProfile'>) {
   const owner = route.params?.personId ?? 'me',
     mine = owner === 'me';
+  const commitmentOnly = mine && route.params?.section === 'commitment';
   const endpoint = '/api/media/profile/' + encodeURIComponent(owner);
   const [profile, setProfile] = useState<Trust | null>(null),
     [linkedin, setLinkedin] = useState(''),
@@ -71,35 +71,11 @@ export default function TrustProfileScreen({
   async function upload(slot: string, record = false) {
     let file: Upload;
     if (slot === 'intro') {
-      if (record && Platform.OS === 'android') {
-        const permissions = [
-          PermissionsAndroid.PERMISSIONS.CAMERA,
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-        ];
-        const granted = await PermissionsAndroid.requestMultiple(permissions);
-        if (permissions.some(p => granted[p] !== 'granted'))
-          throw Error(
-            'Allow camera and microphone access to record your intro.',
-          );
-      }
-      const options = {
-        mediaType: 'video' as const,
-        videoQuality: 'medium' as const,
-        durationLimit: 30,
-      };
-      const result = record
-        ? await launchCamera(options)
-        : await launchImageLibrary(options);
-      if (result.didCancel) return;
-      const v = result.assets?.[0];
-      if (!v?.uri)
-        throw Error(result.errorMessage || 'Could not open the video.');
-      file = {
-        uri: v.uri,
-        name: v.fileName || 'intro.mp4',
-        type: v.type || 'video/mp4',
-        size: v.fileSize,
-      };
+      const video = await pickIntroVideo(record);
+      if (!video) return;
+      await saveIntroVideo(video);
+      setProfile(await api.request<Trust>(endpoint));
+      return;
     } else {
       const picker = await import('@react-native-documents/picker');
       try {
@@ -119,7 +95,7 @@ export default function TrustProfileScreen({
         throw e;
       }
     }
-    const limit = slot === 'intro' ? 16 : 8;
+    const limit = 8;
     if (file.size && file.size > limit * 1024 * 1024)
       throw Error('Choose a file under ' + limit + ' MB.');
     const body = new FormData();
@@ -184,7 +160,7 @@ export default function TrustProfileScreen({
           label="Back"
           onPress={() => navigation.goBack()}
         />
-        <Text style={form.title}>Trust profile</Text>
+        <Text style={form.title}>{commitmentOnly ? 'Commitment level' : 'Trust profile'}</Text>
       </View>
       {!!error && (
         <>
@@ -202,6 +178,7 @@ export default function TrustProfileScreen({
         <>
           {mine ? (
             <View style={form.card}>
+              {!commitmentOnly && <>
               <Text style={form.label}>LinkedIn profile</Text>
               <Field
                 value={linkedin}
@@ -210,15 +187,10 @@ export default function TrustProfileScreen({
                 keyboardType="url"
                 placeholder="https://www.linkedin.com/in/…"
               />
-              <Text style={form.label}>Commitment</Text>
-              <Field
-                value={commitment}
-                onChangeText={setCommitment}
-                maxLength={160}
-                placeholder="How much time can you commit?"
-              />
+              </>}
+              <CommitmentDropdown value={commitment} onChange={setCommitment} disabled={busy} initiallyOpen={commitmentOnly}/>
               <Action
-                title="Save trust profile"
+                title={commitmentOnly ? 'Save commitment' : 'Save trust profile'}
                 busy={workStatus === 'saving'}
                 active
                 disabled={busy}
@@ -237,7 +209,7 @@ export default function TrustProfileScreen({
                       commitment: commitment.trim() || null,
                     });
                     showDialog(
-                      'Trust profile saved',
+                      commitmentOnly ? 'Commitment saved' : 'Trust profile saved',
                       'Your profile has been updated.',
                     );
                   }, 'saving')
@@ -264,7 +236,7 @@ export default function TrustProfileScreen({
                 )}
             </View>
           )}
-          {(slots.length > 0 || mine) && (
+          {!commitmentOnly && (slots.length > 0 || mine) && (
             <View>
               <Text style={form.label}>Media &amp; files</Text>
               {slots.map(slot => {

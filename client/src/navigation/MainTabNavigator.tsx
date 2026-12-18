@@ -9,12 +9,8 @@ import DiscoverScreen from '../screens/DiscoverScreen';
 import MatchesScreen from '../screens/MatchesScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
-export type MainTabParamList = {
-    Home: undefined;
-    Discover: undefined;
-    Matches: undefined;
-    Profile: undefined;
-};
+import type {MainTabParamList} from './types';
+export type {MainTabParamList} from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 export default function MainTabNavigator() {

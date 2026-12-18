@@ -109,3 +109,7 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+In a matched chat, tap the paperclip, choose one PDF, JPEG or PNG (up to 8 MiB), optionally add a caption, then send. Tap **Save** on a file message to choose a device destination. Native builds must include `react-native-blob-util` for downloads. On iOS install pods after installing dependencies.
+
+**Settings → Delete my account** asks for the current password and a final confirmation. Deactivation remains available separately in Profile.

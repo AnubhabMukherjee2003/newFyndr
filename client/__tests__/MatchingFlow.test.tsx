@@ -1,3 +1,4 @@
+jest.mock('@react-navigation/native', () => ({...jest.requireActual('@react-navigation/native'), useNavigation: () => ({})}));
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Modal} from 'react-native';
@@ -43,6 +44,7 @@ test('role selection never reassigns the current role and erases its answers', a
 });
 
 test('photo changes stay in the draft until saved and removal clears a saved photo', async () => {
+  jest.spyOn(api, 'request').mockResolvedValue({commitment:null, linkedinUrl:null});
   const previous = 'https://example.test/avatar.jpg';
   const photo = jest.spyOn(matching, 'photo').mockResolvedValue({});
   jest.spyOn(api, 'refreshUser').mockResolvedValue({...user, profilePhotoUrl: previous});
@@ -50,18 +52,40 @@ test('photo changes stay in the draft until saved and removal clears a saved pho
   let tree: renderer.ReactTestRenderer;
   const navigation = {canGoBack: () => true, goBack: jest.fn()};
   await act(async () => {tree = renderer.create(<CreateProfileScreen navigation={navigation as any} route={{name: 'EditProfileScreen'} as any}/>);});
-  const press = (title: string) => tree.root.findAllByType(Action).find(a => a.props.title === title)!.props.onPress();
+  const press = (title: string) => tree.root.find(node => node.props.accessibilityLabel === title && typeof node.props.onPress === 'function').props.onPress();
   jest.mocked(ImagePicker.openPicker).mockRejectedValueOnce({code: 'E_PICKER_CANCELLED'});
   await act(async () => press('Change photo'));
   expect(photo).not.toHaveBeenCalled();
   jest.mocked(ImagePicker.openPicker).mockResolvedValueOnce({mime: 'image/jpeg', data: '/9j/2Q=='} as never);
   await act(async () => press('Change photo'));
   expect(photo).not.toHaveBeenCalled();
-  await act(async () => press('Save profile'));
+  await act(async () => press('Update profile'));
   expect(photo).toHaveBeenLastCalledWith('data:image/jpeg;base64,/9j/2Q==');
   await act(async () => press('Remove photo'));
-  await act(async () => press('Save profile'));
+  await act(async () => press('Update profile'));
   expect(photo).toHaveBeenLastCalledWith('');
+  await act(async () => tree.unmount());
+});
+
+test.each([true, false])('saves the commitment dropdown from Edit Profile (Home shortcut: %s)', async shortcut => {
+  const linkedinUrl = 'https://www.linkedin.com/in/member';
+  const request = jest.spyOn(api,'request').mockResolvedValue({linkedinUrl, commitment:'Weekends only'});
+  jest.spyOn(api,'refreshUser').mockResolvedValue(user);
+  jest.spyOn(matching,'schema').mockResolvedValue({...role, profileTemplate:{}, roleModules:[]});
+  const navigation = {canGoBack: () => true, goBack:jest.fn()};
+  const route = {name:'EditProfileScreen', params:shortcut ? {section:'commitment'} : undefined};
+  let tree!:renderer.ReactTestRenderer;
+  await act(async () => {tree = renderer.create(<CreateProfileScreen navigation={navigation as never} route={route as never}/>);});
+  const button = (label:string) => tree.root.find(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function');
+  expect(button('Commitment level').props.accessibilityValue.text).toBe('Weekends only');
+  expect(request).toHaveBeenCalledTimes(1);
+  if (!shortcut) await act(async () => button('Commitment level').props.onPress());
+  for (const level of ['Full time','Part time','Hourly']) expect(button(level)).toBeDefined();
+  await act(async () => button('Part time').props.onPress());
+  expect(request).toHaveBeenCalledTimes(1);
+  await act(async () => button(shortcut ? 'Save commitment' : 'Update profile').props.onPress());
+  expect(request).toHaveBeenLastCalledWith('/api/media/me', {method:'PATCH',body:JSON.stringify({linkedinUrl,commitment:'Part time'})});
+  expect(navigation.goBack).toHaveBeenCalled();
   await act(async () => tree.unmount());
 });
 

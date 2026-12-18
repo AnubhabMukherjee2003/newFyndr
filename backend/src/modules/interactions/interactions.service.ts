@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
+import { candidateScoreSelect, scoreForViewer, viewerScoreSelect } from "../../domain/matching/profileScore";
 import { env } from "../../config/env";
 
 export const publicPerson = {
@@ -119,10 +120,21 @@ export async function rewind(userId: string) {
   });
 }
 
-export function getMatches(userId: string) {
-  return prisma.interaction.findMany({
-    where: { senderId: userId, type: "MATCH", receiver: { isActive: true } },
-    orderBy: { updatedAt: "desc" },
-    select: { id: true, createdAt: true, receiver: { select: publicPerson } },
+export async function getMatches(userId: string) {
+  const [viewer, interactions] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: viewerScoreSelect }),
+    prisma.interaction.findMany({
+      where: { senderId: userId, type: "MATCH", receiver: { isActive: true } },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true, createdAt: true,
+        receiver: { select: { ...publicPerson, ...candidateScoreSelect } },
+      },
+    }),
+  ]);
+  const scoreCandidate = scoreForViewer(viewer);
+  return interactions.map(({ id, createdAt, receiver }) => {
+    const { moduleAnswers, roleSchemaId, ...person } = receiver;
+    return { id, createdAt, receiver: person, ...scoreCandidate({ moduleAnswers, roleSchemaId }) };
   });
 }

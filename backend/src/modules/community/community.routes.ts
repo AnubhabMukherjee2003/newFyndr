@@ -1,3 +1,5 @@
+import bcrypt from "bcrypt";
+import {chatFile, parseChatUpload} from "./chatAttachment";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
@@ -6,6 +8,7 @@ import { AppError } from "../../middleware/errorHandler";
 
 const router = Router();
 router.use(authenticate);
+const attachmentFields = {filename: true, mime: true, size: true} as const;
 const ids = z.object({ ids: z.array(z.string().min(1)).min(1).max(100) });
 async function requireMatch(userId: string, peer: string) {
   const match = await prisma.interaction.findFirst({
@@ -62,6 +65,7 @@ router.get("/conversations/:peer/messages", async (req, res) => {
   await requireMatch(senderId, recipientId);
   const before = z.string().optional().parse(req.query.before);
   const rows = await prisma.chatMessage.findMany({
+    include: {attachment: {select: attachmentFields}},
     where: {
       OR: [
         { senderId, recipientId },
@@ -79,31 +83,53 @@ router.get("/conversations/:peer/messages", async (req, res) => {
     next: rows.length > 50 ? rows[49].id : null,
   });
 });
-router.post("/conversations/:peer/messages", async (req, res) => {
+router.get("/conversations/:peer/messages/:id/attachment", async (req, res) => {
+  const me = req.user!.userId, peer = req.params.peer;
+  await requireMatch(me, peer);
+  const file = await prisma.chatAttachment.findFirst({
+    where: {messageId: req.params.id, message: {OR: [{senderId: me, recipientId: peer}, {senderId: peer, recipientId: me}]}},
+    select: {...attachmentFields, content: true},
+  });
+  if (!file) throw new AppError(404, "Attachment unavailable.");
+  res.attachment(file.filename).type(file.mime).set({
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox",
+  }).send(Buffer.from(file.content));
+});
+
+router.post("/conversations/:peer/messages", async (req, _res, next) => {
+  await requireMatch(req.user!.userId, z.string().parse(req.params.peer));
+  next();
+}, parseChatUpload, async (req, res) => {
   const senderId = req.user!.userId,
-    recipientId = req.params.peer;
-  const { body, clientKey } = z
+    recipientId = z.string().parse(req.params.peer);
+  const attachment = req.file && chatFile(req.file);
+  const { body: caption, clientKey } = z
     .object({
-      body: z.string().trim().min(1).max(4000),
+      body: z.string().trim().max(4000).default(""),
       clientKey: z.string().min(8).max(100),
     })
     .parse(req.body);
-  await requireMatch(senderId, recipientId);
+  if (!caption && !attachment) throw new AppError(400, "Enter a message or select a file.");
+  const body = caption || "Attachment: " + attachment!.filename;
   const data = await prisma.$transaction(async (tx) => {
     const created = await tx.chatMessage.createMany({
       data: [{ senderId, recipientId, body, clientKey }],
       skipDuplicates: true,
     });
-    const msg = await tx.chatMessage.findUniqueOrThrow({
+    const row = await tx.chatMessage.findUniqueOrThrow({
       where: { senderId_clientKey: { senderId, clientKey } },
     });
-    if (msg.recipientId !== recipientId || msg.body !== body)
+    if (created.count && attachment)
+      await tx.chatAttachment.create({data: {messageId: row.id, ...attachment}, select: {messageId: true}});
+    const meta = await tx.chatAttachment.findUnique({where: {messageId: row.id}, select: {...attachmentFields, sha256: true}});
+    if (row.recipientId !== recipientId || row.body !== body || attachment?.sha256 !== meta?.sha256 || attachment?.filename !== meta?.filename)
       throw new AppError(409, "Message retry does not match the original.");
     if (created.count)
       await tx.notice.create({
         data: { userId: recipientId, actorId: senderId, kind: "message" },
       });
-    return {msg, created: created.count > 0};
+    const info = meta && {filename: meta.filename, mime: meta.mime, size: meta.size};
+    return {msg: {...row, attachment: info}, created: created.count > 0};
   });
   if (data.created) req.app.emit("chat:changed", senderId, recipientId);
   res.status(201).json({ ...data.msg, mine: true });
@@ -155,6 +181,25 @@ router.post("/notices/read", async (req, res) => {
     })
   );
 });
+router.delete("/me", async (req, res) => {
+  if (req.user!.role !== "USER") throw new AppError(403, "Only member accounts can be deleted here.");
+  const id = req.user!.userId;
+  const {password} = z.object({password: z.string().min(1)}).parse(req.body);
+  const account = await prisma.user.findUnique({where: {id}, select: {passwordHash: true}});
+  if (!account || !await bcrypt.compare(password, account.passwordHash)) throw new AppError(403, "Incorrect password.");
+  const peers = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
+    const matches = await tx.interaction.findMany({where: {senderId: id, type: "MATCH"}, select: {receiverId: true}});
+    await tx.notice.deleteMany({where: {actorId: id}});
+    await tx.swipeEvent.deleteMany({where: {targetId: id}});
+    await tx.user.delete({where: {id, role: "USER", passwordHash: account.passwordHash}, select: {id: true}});
+    return matches;
+  });
+  for (const peer of peers) req.app.emit("chat:changed", id, peer.receiverId);
+  req.app.emit("chat:deactivated", id);
+  res.clearCookie("refreshToken", {path: "/"}).json({deleted: true});
+});
+
 router.post("/me/deactivate", async (req, res) => {
   if (req.user!.role !== "USER")
     throw new AppError(403, "Only member accounts can deactivate here.");

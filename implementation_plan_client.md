@@ -83,3 +83,7 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 - Paid subscriptions, purchase history, plan-specific entitlements and Cashfree identity verification need backend contracts. The existing optional daily swipe limit is server-wide.
 - Offline writes, reconnection refresh and release-build photo timing are tracked in the [performance plan](client/OPTIMIZATION.md#next-steps-in-priority-order).
 - On the target deployment, run the [HTTP and socket redeployment check](backend/test/README.md#verify-live-chat-after-deployment) through the public proxy. Then test the same flow on Android, including keyboard scrolling, icons and media selection in the release APK. Source coverage and device acceptance are tracked separately.
+
+### Chat files and account deletion
+
+Implemented private chat file uploads/downloads, optional captions, duplicate-send protection and password-confirmed account deletion. The backend requires the chat attachment migration and redeployment. Device acceptance includes picking and saving a file between two matched accounts in the updated mobile build.

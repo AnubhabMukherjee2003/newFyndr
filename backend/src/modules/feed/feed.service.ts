@@ -1,18 +1,14 @@
-import { applyMatchStrategy } from "../../domain/matching/strategies/matchers";
+import { candidateScoreSelect, scoreForViewer, viewerScoreSelect } from "../../domain/matching/profileScore";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
 
 export async function getFeed(userId: string, cursor?: string, limit = 20) {
   const currentUser = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
-      roleSchema: {
-        include: {
-          assignedRoleLinks: true,
-          roleModules: { include: { module: true } },
-        },
-      },
-      moduleAnswers: { include: { roleModule: { include: { module: true } } } },
+    select: {
+      ...viewerScoreSelect,
+      roleSchemaId: true,
+      roleSchema: { select: { ...viewerScoreSelect.roleSchema.select, assignedRoleLinks: true } },
     },
   });
   if (!currentUser) throw new AppError(404, "User not found");
@@ -28,46 +24,15 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
       roleSchemaId: { in: eligibleRoleIds },
     },
     select: {
-      id: true, name: true, createdAt: true, roleSchemaId: true, profilePhotoUrl: true, profileData: true,
+      id: true, name: true, createdAt: true, profilePhotoUrl: true, profileData: true,
       roleSchema: { select: { id: true, roleName: true, description: true } },
-      moduleAnswers: { select: { value: true, roleModule: {select: {roleSchemaId: true, moduleId: true, direction: true}} } },
+      ...candidateScoreSelect,
     },
     orderBy: { id: "asc" },
   });
 
-  const requirements = currentUser.roleSchema.roleModules.filter((row) => row.direction === "REQUIRE");
-  const myAnswers = new Map(currentUser.moduleAnswers.map((answer) => [answer.roleModuleId, answer.value]));
-
+  const scoreCandidate = scoreForViewer(currentUser);
   const ranked = candidates.map((candidate) => {
-    let weightedScore = 0;
-    let comparableWeight = 0;
-    let applicableWeight = 0;
-
-    for (const requirement of requirements) {
-      if (requirement.targetRoleId !== candidate.roleSchemaId || (requirement.weight ?? 0) <= 0) continue;
-      const weight = requirement.weight ?? 1;
-      applicableWeight += weight;
-
-      const requiredAnswer = myAnswers.get(requirement.id);
-      if (requiredAnswer === undefined) continue;
-
-      const providerRow = candidate.moduleAnswers.find((answer) =>
-        answer.roleModule.roleSchemaId === candidate.roleSchemaId &&
-        answer.roleModule.moduleId === requirement.moduleId &&
-        answer.roleModule.direction === "PROVIDE"
-      );
-      if (!providerRow) continue;
-
-      const strategy = requirement.matchStrategy ?? requirement.module.defaultMatchStrategy;
-      if (strategy === "NONE") continue;
-
-      comparableWeight += weight;
-      weightedScore += applyMatchStrategy(strategy, requiredAnswer, providerRow.value) * weight;
-    }
-
-    const score = comparableWeight === 0 ? null : weightedScore / comparableWeight;
-    const coverage = applicableWeight === 0 ? 0 : comparableWeight / applicableWeight;
-    const matchTier: "SCORED" | "BASE" = score === null ? "BASE" : "SCORED";
     return {
       candidate: {
         id: candidate.id,
@@ -77,9 +42,7 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
         profileData: candidate.profileData,
         role: candidate.roleSchema,
       },
-      score,
-      coverage,
-      matchTier,
+      ...scoreCandidate(candidate),
     };
   });
 

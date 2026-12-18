@@ -1,12 +1,13 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Screen from '../components/Screen';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import Background from '../components/Background';
+import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {RootStackParamList} from '../navigation/types';
 
-const { width } = Dimensions.get('window');
 
-export default function SubscriptionHistoryScreen({ navigation }) {
+
+export default function SubscriptionHistoryScreen({ navigation }:NativeStackScreenProps<RootStackParamList,'SubscriptionHistoryScreen'>) {
   // Example data (replace with real API or context data)
   const currentPlan = {
     name: "Premium Founder",
@@ -34,12 +35,11 @@ export default function SubscriptionHistoryScreen({ navigation }) {
   ];
 
   return (
-    <Background>
-      <Screen>
+    <Screen scroll>
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <TouchableOpacity onPress={() => navigation.goBack()}>
+            <TouchableOpacity accessibilityLabel="Back" accessibilityRole="button" onPress={() => navigation.goBack()}>
               <Icon
                 name="chevron-left"
                 size={28}
@@ -50,12 +50,12 @@ export default function SubscriptionHistoryScreen({ navigation }) {
               <Text style={styles.titleCenter}>SUBSCRIPTION</Text>
               <Text style={styles.titleCenter}>HISTORY</Text>
             </View>
-            <View style={{ width: 28 }} /> {/* Placeholder for symmetry */}
+            <View style={{ width: 28 }} />
           </View>
           <View style={styles.divider} />
 
-          {/* Current Plan */}
-          <View style={styles.sectionLabelRow} />
+          <Text style={styles.preview}>Design preview · Example billing records</Text>
+
           <View style={styles.card}>
             <View style={styles.currentPlanBadge}>
               <Text style={styles.currentPlanBadgeText}>Current Plan</Text>
@@ -80,14 +80,14 @@ export default function SubscriptionHistoryScreen({ navigation }) {
                 <Text style={styles.infoValue}>{currentPlan.amount}</Text>
               </View>
             </View>
-            <TouchableOpacity style={{ alignSelf: 'flex-end' }}>
-              <Text style={styles.manageText}>Manage Subscription</Text>
+            <TouchableOpacity onPress={()=>navigation.navigate('PlansScreen')} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}>
+              <Text style={styles.manageText}>View plans</Text>
             </TouchableOpacity>
           </View>
 
           {/* History */}
           <Text style={styles.sectionTitle}>Subscription History List</Text>
-          <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+          <View style={{ paddingBottom: 30 }}>
             {history.map(item => (
               <View style={styles.card} key={item.id}>
                 <Text style={styles.planLabel}>PLAN NAME</Text>
@@ -107,19 +107,19 @@ export default function SubscriptionHistoryScreen({ navigation }) {
                     </View>
                   </View>
                 </View>
-                <TouchableOpacity>
+                <TouchableOpacity disabled accessibilityRole="button" accessibilityState={{disabled:true}}>
                   <Text style={styles.downloadInvoice}>Download Invoice</Text>
                 </TouchableOpacity>
               </View>
             ))}
-          </ScrollView>
+          </View>
         </View>
-      </Screen>
-    </Background>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  preview:{color:'#E8AFDD',fontSize:14,textAlign:'center',marginBottom:16},
   container: {
     flex: 1,
     paddingTop: 34,
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   title: {
     color: '#fff',
     fontFamily: 'ZenDots-Regular',
-    fontSize: 26,
+    fontSize: 24,
     textAlign: 'center',
     letterSpacing: 1,
     lineHeight: 30,
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   titleCenter: {
     color: '#fff',
     fontFamily: 'ZenDots-Regular',
-    fontSize: 26,
+    fontSize: 24,
     textAlign: 'center',
     letterSpacing: 1,
     lineHeight: 30,

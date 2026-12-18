@@ -576,7 +576,7 @@ Interactions record actions between users.
 | POST | `/api/interactions/pass/:targetId` | Pass on another user. |
 | POST | `/api/interactions/super-like/:targetId` | Send an incoming Like marked as a Super Like. |
 | POST | `/api/interactions/rewind` | Undo the latest eligible one-way swipe. A mutual match returns 409. |
-| GET | `/api/interactions/matches` | Retrieve matches. |
+| GET | `/api/interactions/matches` | Retrieve matches with the viewer’s current questionnaire score, coverage and match tier. |
 
 **Behind the scenes:**
 
@@ -967,3 +967,14 @@ The actual code and Prisma schema are the source of truth for implementation det
 | Seed/Admin Bootstrap | Development data and administrator initialization |
 
 **Core design principle:** Finder is a data-driven dynamic role-matching backend. Roles define who can discover whom, Modules define reusable information contracts, Role Modules define what each role requires or provides, User Module Answers store user responses, and the feed compares those responses to discover relevant candidates.
+### Chat attachments and permanent account deletion
+
+Apply the Prisma migrations with `npm run deploy:migration`, then build and restart the API. Configure the reverse proxy to accept an 8 MiB file plus multipart overhead. Attachment bytes are stored in PostgreSQL and cascade with the message.
+
+| Method | Path under /api | Request and result |
+|---|---|---|
+| POST | /community/conversations/:peer/messages | Existing text JSON or multipart with one file (PDF, JPEG, PNG up to 8 MiB), clientKey and optional body caption. A retry with the same key must match the original message. |
+| GET | /community/conversations/:peer/messages/:id/attachment | Bearer-authenticated binary download for either active participant. History includes filename, MIME type and size. |
+| DELETE | /community/me | Bearer token and JSON containing the member’s current password. Removes the member and related records, including shared conversations, and clears the session cookie. |
+
+The two Postman collections include upload, download and deletion in folder 07. Use a disposable account for the deletion request.
