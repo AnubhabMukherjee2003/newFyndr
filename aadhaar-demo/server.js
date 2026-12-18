@@ -4,8 +4,7 @@ const helmet = require("helmet");
 const session = require("express-session");
 const rateLimit = require("express-rate-limit");
 const config = require("./src/config");
-const db = require("./src/db");
-const SqliteStore = require("./src/sessionStore");
+const demoStore = require("./src/demoStore");
 const kyc = require("./src/kyc");
 
 const app = express();
@@ -17,7 +16,6 @@ app.use(express.json({ limit: "10kb" }));
 app.use(session({
   name: "sid",
   secret: config.sessionSecret,
-  store: new SqliteStore(),
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -44,8 +42,7 @@ app.use(express.static(path.join(__dirname, "public")));
 app.post("/api/auth/login", rateLimit({ windowMs: 60000, limit: 20 }), (req, res) => {
   const email = String((req.body || {}).email || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: "Enter a valid email." });
-  db.prepare("INSERT OR IGNORE INTO users (email, created_at) VALUES (?, ?)").run(email, Date.now());
-  const user = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
+  const user = demoStore.createOrGetUser(email);
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: "Login failed." });
     req.session.userId = user.id;
@@ -57,7 +54,8 @@ app.post("/api/auth/logout", (req, res) => req.session.destroy(() => res.json({ 
 
 app.get("/api/me", (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: "Not logged in." });
-  const u = db.prepare("SELECT email, aadhaar_verified, aadhaar_verified_at FROM users WHERE id = ?").get(req.session.userId);
+  const u = demoStore.users.get(req.session.userId);
+  if (!u) return res.status(401).json({ error: "Please log in again." });
   res.json({ email: u.email, aadhaarVerified: !!u.aadhaar_verified, verifiedAt: u.aadhaar_verified_at, cashfreeEnv: config.cashfree.env });
 });
 

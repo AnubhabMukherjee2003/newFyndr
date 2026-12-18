@@ -6,7 +6,7 @@ wiring the flow into your main app.
 
 ## Run
 
-Requires Node 22.13+ (uses the built-in `node:sqlite`, so there is nothing native to compile).
+Requires Node 20+. This demo keeps user, session, and verification state in process memory; restarting the app clears it. It does not use a database or browser local storage.
 
     npm install
     cp .env.example .env      # fill in values
@@ -28,12 +28,12 @@ Check Cashfree's current test-data page, it can change.
 2. Run behind HTTPS (nginx/ALB). Set `NODE_ENV=production` and `TRUST_PROXY=true`.
 3. Generate fresh `SESSION_SECRET` and `AADHAAR_HMAC_KEY`; never rotate the HMAC key
    casually, it is what blocks one Aadhaar being used on two accounts.
-4. Persist `DB_PATH` on a volume (or port the schema to Postgres).
+4. Replace the in-memory demo store and session store with durable storage before using this as a real user service.
 5. Replace the email-only demo login in server.js with real auth.
 
 ## What it does for safety
 
-- Aadhaar number is never stored or logged. Only a keyed HMAC is kept (duplicate check).
+- Aadhaar number is never stored or logged. Only a keyed HMAC is kept in process memory (duplicate check).
 - OTP is never stored or logged. Event log holds status codes and ref_id only.
 - Consent required before sending an OTP.
 - Per-user: 45s OTP cooldown, 5 OTPs/hour, 3 verify attempts, 50s wait after a wrong OTP, 10-min expiry.

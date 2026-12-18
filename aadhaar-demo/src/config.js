@@ -13,7 +13,6 @@ module.exports = {
   isProd: process.env.NODE_ENV === "production",
   port: Number(process.env.PORT || 3000),
   trustProxy: process.env.TRUST_PROXY === "true",
-  dbPath: process.env.DB_PATH || "./data/app.db",
   sessionSecret: process.env.SESSION_SECRET,
   hmacKey: process.env.AADHAAR_HMAC_KEY,
   cashfree: {
