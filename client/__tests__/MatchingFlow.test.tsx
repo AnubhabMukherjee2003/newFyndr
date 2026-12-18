@@ -67,23 +67,23 @@ test('photo changes stay in the draft until saved and removal clears a saved pho
   await act(async () => tree.unmount());
 });
 
-test.each([true, false])('saves the commitment dropdown from Edit Profile (Home shortcut: %s)', async shortcut => {
+test('saves the commitment dropdown from Edit Profile', async () => {
   const linkedinUrl = 'https://www.linkedin.com/in/member';
   const request = jest.spyOn(api,'request').mockResolvedValue({linkedinUrl, commitment:'Weekends only'});
   jest.spyOn(api,'refreshUser').mockResolvedValue(user);
   jest.spyOn(matching,'schema').mockResolvedValue({...role, profileTemplate:{}, roleModules:[]});
   const navigation = {canGoBack: () => true, goBack:jest.fn()};
-  const route = {name:'EditProfileScreen', params:shortcut ? {section:'commitment'} : undefined};
+  const route = {name:'EditProfileScreen'};
   let tree!:renderer.ReactTestRenderer;
   await act(async () => {tree = renderer.create(<CreateProfileScreen navigation={navigation as never} route={route as never}/>);});
   const button = (label:string) => tree.root.find(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function');
   expect(button('Commitment level').props.accessibilityValue.text).toBe('Weekends only');
   expect(request).toHaveBeenCalledTimes(1);
-  if (!shortcut) await act(async () => button('Commitment level').props.onPress());
+  await act(async () => button('Commitment level').props.onPress());
   for (const level of ['Full time','Part time','Hourly']) expect(button(level)).toBeDefined();
   await act(async () => button('Part time').props.onPress());
   expect(request).toHaveBeenCalledTimes(1);
-  await act(async () => button(shortcut ? 'Save commitment' : 'Update profile').props.onPress());
+  await act(async () => button('Update profile').props.onPress());
   expect(request).toHaveBeenLastCalledWith('/api/media/me', {method:'PATCH',body:JSON.stringify({linkedinUrl,commitment:'Part time'})});
   expect(navigation.goBack).toHaveBeenCalled();
   await act(async () => tree.unmount());

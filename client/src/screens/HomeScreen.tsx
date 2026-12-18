@@ -6,7 +6,6 @@ import Screen from '../components/Screen';
 import {browseCache} from '../services/browseCache';
 import {matchedProfileParams, matching, message, type FeedPage, type Match} from '../services/matching';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useAppDialog} from '../components/AppDialog';
 import PersonCard from '../components/PersonCard';
 import {Spinner, Action, form} from '../components/MatchingForm';
 import MainHeader from '../components/MainHeader';
@@ -18,37 +17,36 @@ function getInitials(name?: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0]).join('').toUpperCase();
 }
 
-function HomeActions({onDiscover, onCommitment, onVideo, community}: {
+function HomeActions({onDiscover, onTrust, onRecord, community}: {
   onDiscover: () => void;
-  onCommitment: () => void;
-  onVideo: () => void;
+  onTrust: () => void;
+  onRecord: () => void;
   community: boolean;
 }) {
   const previewRows = browseCache.peek<FeedPage>('feed')?.items;
-  const {showDialog, dialog} = useAppDialog();
   return (
     <>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Build Your Trust Score</Text>
       <View style={styles.trustRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Add government ID" accessibilityHint="Check verification availability"
-          onPress={() => showDialog('Government ID', 'Identity verification is coming soon.')}
+          onPress={onTrust}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
           <Icon name="card-account-details-outline" size={21} color="#FFC77A"/>
           <Text style={styles.trustLabel}>Add government ID</Text>
           <Text style={styles.trustDetail}>Coming soon</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Add commitment level" disabled={!community}
-          accessibilityState={{disabled: !community}} onPress={onCommitment}
+          accessibilityState={{disabled: !community}} onPress={onTrust}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
           <Icon name="medal-outline" size={21} color="#E6ABE9"/>
           <Text style={styles.trustLabel}>Add commitment level</Text>
           <Text style={styles.trustDetail}>{community ? 'Set level' : 'Unavailable'}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Record intro video" disabled={!community}
-          accessibilityState={{disabled: !community}} onPress={onVideo}
+          accessibilityState={{disabled: !community}} onPress={onRecord}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
           <Icon name="video-outline" size={21} color="#CCA8FB"/>
-          <Text style={styles.trustLabel}>Intro video</Text>
+          <Text style={styles.trustLabel}>Record yourself</Text>
           <Text style={styles.trustDetail}>{community ? 'Record' : 'Unavailable'}</Text>
         </Pressable>
       </View>
@@ -67,7 +65,6 @@ function HomeActions({onDiscover, onCommitment, onVideo, community}: {
         </View>
         <View style={styles.unlock}><Icon name="lock" size={15} color="#B87926"/><Text style={styles.unlockText}>Unlock Matches</Text></View>
       </Pressable>
-      {dialog}
     </>
   );
 }
@@ -135,8 +132,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         <Image source={require('../assets/images/people-illustration.png')} style={styles.image} resizeMode="contain"/>
       </ImageBackground>
       <HomeActions community={community} onDiscover={() => navigation.navigate('Discover')}
-        onCommitment={() => navigation.navigate('EditProfileScreen', {section: 'commitment'})}
-        onVideo={() => navigation.navigate('RecordIntroVideoScreen')}/>
+        onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile" onPress={() => navigation.navigate('EditProfileScreen')}
         style={({pressed}) => [styles.tip, pressed && styles.pressed]}>
         <Icon name="lightbulb-outline" size={17} color="#F4C775"/>

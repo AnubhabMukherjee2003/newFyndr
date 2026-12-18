@@ -24,8 +24,8 @@ export type RootStackParamList = {
     PlansScreen: undefined;
     SettingsScreen: undefined;
     ChatListsScreen: {view: 'likes'} | undefined;
-    EditProfileScreen: {section?: 'commitment'} | undefined;
+    EditProfileScreen: undefined;
     SwipeScreen: { profiles: any[]; initialIndex?: number } | undefined;
-    TrustProfile: {personId?:string; section?:'commitment'} | undefined;
+    TrustProfile: {personId?:string} | undefined;
     UserDetailScreen: { personId: string; fromFeed?: boolean; score?: number | null; coverage?: number; matchTier?: 'BASE' | 'SCORED' };
 };

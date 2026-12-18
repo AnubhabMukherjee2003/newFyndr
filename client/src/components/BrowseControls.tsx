@@ -99,6 +99,8 @@ export function BrowseRow({
   unread,
   stamp,
   trailing,
+  accent,
+  expanded,
 }: {
   title: string;
   detail?: string;
@@ -109,6 +111,8 @@ export function BrowseRow({
   unread?: boolean;
   stamp?: string;
   trailing?: React.ReactNode;
+  accent?: string;
+  expanded?: boolean;
 }) {
   const [failed, setFailed] = useState<string>();
   return (
@@ -117,12 +121,13 @@ export function BrowseRow({
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={label}
+        accessibilityState={{disabled: !onPress, expanded}}
         onPress={onPress}
-        style={({ pressed }) => [s.rowBody, pressed && s.pressed]}
+        style={({ pressed }) => [s.rowBody, accent ? s.menuBody : undefined, pressed && s.pressed]}
       >
-        <View style={s.avatar}>
+        <View style={[s.avatar, accent ? [s.menuIcon, {backgroundColor:accent + '20'}] : undefined]}>
           {icon ? (
-            <Icon name={icon} color="#DFBBF7" size={22} />
+            <Icon name={icon} color={accent || '#DFBBF7'} size={22} />
           ) : (
             <Text style={s.initials}>{getInitials(title)}</Text>
           )}
@@ -144,7 +149,7 @@ export function BrowseRow({
           )}
         </View>
         {(unread || !!stamp) && <View style={{alignItems:'flex-end',gap:6}}>{unread && <View style={s.dot}/>}{!!stamp && <Text style={s.detail}>{stamp}</Text>}</View>}
-        {!!onPress && <Icon name="chevron-right" size={19} color="#BAAFCB" />}
+        {!!onPress && <Icon name={expanded === undefined ? "chevron-right" : expanded ? "chevron-up" : "chevron-down"} size={19} color="#BAAFCB" />}
       </Pressable>
       {trailing}
     </View>
@@ -196,6 +201,8 @@ const s = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#544761',
   },
+  menuBody: {minHeight:66, paddingVertical:10, gap:14},
+  menuIcon: {width:38,height:38,borderRadius:19},
   rowBody: {
     flex: 1,
     flexDirection: 'row',

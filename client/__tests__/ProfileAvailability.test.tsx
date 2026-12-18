@@ -16,6 +16,9 @@ it.each([false, true])('shows both community profile actions with server support
   jest.mocked(useCommunityAvailable).mockReturnValue(supported);
   let tree!: renderer.ReactTestRenderer;
   await act(async () => { tree = renderer.create(<ProfileScreen/>); });
+  for (const title of ['Record intro video', 'Identity verification']) {
+    expect(tree.root.findAll(node => node.props.children === title)).toHaveLength(0);
+  }
   for (const title of ['Deactivate account', 'Trust profile & documents']) {
     const text = tree.root.findAll(node => node.props.children === title)[0];
     expect(text).toBeDefined();
@@ -33,7 +36,13 @@ it.each(['me', 'another-member'])('omits previously uploaded pitch decks on prof
     {id:'i',slot:'intro',filename:'intro.mp4'},
   ]});
   let tree!: renderer.ReactTestRenderer;
-  await act(async () => { tree = renderer.create(<TrustProfileScreen navigation={{} as never} route={{params:{personId}} as never}/>); });
-  expect(tree.root.findAllByType(BrowseRow).map(row=>row.props.title).sort()).toEqual(['Document 2','Intro video']);
+  const navigation = {navigate: jest.fn()};
+  await act(async () => { tree = renderer.create(<TrustProfileScreen navigation={navigation as never} route={{params:{personId}} as never}/>); });
+  expect(tree.root.findAllByType(BrowseRow).map(row=>row.props.title).sort()).toEqual(personId === 'me' ? ['Add document','Commitment level','Document 2','Identity verification','Intro video','LinkedIn profile','Record yourself'] : ['Document 2','Intro video']);
+  if (personId === 'me') {
+    const record = tree.root.findAllByType(BrowseRow).find(row => row.props.title === 'Record yourself')!;
+    await act(async () => record.props.onPress!());
+    expect(navigation.navigate).toHaveBeenCalledWith('RecordIntroVideoScreen');
+  }
   await act(async () => tree.unmount());
 });

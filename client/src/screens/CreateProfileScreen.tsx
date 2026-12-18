@@ -26,7 +26,6 @@ export default function CreateProfileScreen({navigation, route}: Props) {
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
   const editing = route.name === 'EditProfileScreen';
-  const commitmentOnly = editing && route.params?.section === 'commitment';
   const [trust, setTrust] = useState<{commitment: string | null; linkedinUrl: string | null} | null>(null);
   const [level, setLevel] = useState('');
   const [trustError, setTrustError] = useState('');
@@ -47,7 +46,6 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     setBusy(true);
     setError('');
     async function load() {
-      if (commitmentOnly) return;
       const current = await api.refreshUser();
       if (!live) return;
       if (!current.roleSchema) { navigation.replace('OnboardingReason'); return; }
@@ -62,7 +60,7 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     }
     load().catch(e => {if (live) setError(message(e));}).finally(() => {if (live) setBusy(false);});
     return () => {live = false;};
-  }, [navigation, attempt, commitmentOnly]);
+  }, [navigation, attempt]);
   const questions = (schema?.roleModules || []).filter(q => q.module.isActive);
   const profileFields = Object.entries(schema?.profileTemplate || {}).map(([key, type]) => ({
     key, ...profileTemplateField(key, type, fields[key]),
@@ -80,12 +78,6 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     setBusy(true);
     setError('');
     try {
-      if (commitmentOnly) {
-        if (!trust) return;
-        await saveCommitment();
-        navigation.goBack();
-        return;
-      }
       if (!user || !schema || profileFields.some(field => field.error)) return;
       if (!name.trim()) throw Error('Enter your name.');
       const data = {...user.profileData};
@@ -128,17 +120,14 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     finally { saving.current = false; setBusy(false); }
   }
   const commitmentField = editing && (trust
-    ? <CommitmentDropdown value={level} onChange={setLevel} initiallyOpen={commitmentOnly} disabled={busy}/>
+    ? <CommitmentDropdown value={level} onChange={setLevel} disabled={busy}/>
     : trustError ? <View style={{gap:6}}><Text style={form.error}>Commitment level: {trustError}</Text>
         <Action title="Retry commitment level" onPress={() => setTrustAttempt(n => n + 1)}/></View>
       : <Spinner label="Loading commitment level"/>);
   return <Screen scroll contentContainerStyle={form.page}>
     {editing && <MainHeader showBack onBackPress={()=>navigation.goBack()} style={{paddingHorizontal:0}}/>}
     <Text style={[form.title,editing && {textAlign:'center'}]}>{editing ? 'Edit profile' : schema ? schema.roleName + ' profile' : 'Your profile'}</Text>
-    {commitmentOnly && <>{commitmentField}
-      <Action title="Save commitment" active busy={busy} disabled={!trust || !level || busy} onPress={save}/>
-    </>}
-    {!commitmentOnly && busy && !schema && <Spinner label="Loading profile"/>}
+    {busy && !schema && <Spinner label="Loading profile"/>}
     {schema && <View style={{gap: 14}} pointerEvents={busy ? 'none' : 'auto'}>
       {editing && <ProfilePhotoPicker portrait value={photo} onChange={setPhoto}/>}
       <ProfileField label="Name" type="TEXT" value={name} onChange={v => setName(String(v ?? ''))}/>
@@ -164,7 +153,7 @@ export default function CreateProfileScreen({navigation, route}: Props) {
       })}
     </View>}
     {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
-    {!commitmentOnly && (schema ? <Action title={editing ? "Update profile" : "Save profile"} active busy={busy} onPress={save}/> : !busy && <Action title="Try again" onPress={() => setAttempt(a => a + 1)}/>)}
+    {schema ? <Action title={editing ? "Update profile" : "Save profile"} active busy={busy} onPress={save}/> : !busy && <Action title="Try again" onPress={() => setAttempt(a => a + 1)}/>}
     {!busy && (route.name === 'EditProfileScreen' ? <Action title="Back" onPress={() => navigation.goBack()}/> :
       <Action title="Choose role" onPress={() => navigation.replace('OnboardingReason')}/>)}
   </Screen>;

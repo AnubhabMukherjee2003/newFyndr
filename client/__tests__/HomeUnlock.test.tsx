@@ -29,10 +29,10 @@ it('opens Discover on the first tap and provides separate trust actions', async 
   expect(navigation.navigate).toHaveBeenCalledWith('Discover');
   expect(feed).not.toHaveBeenCalled();
   await act(async () => button('Add commitment level').props.onPress());
-  expect(navigation.navigate).toHaveBeenCalledWith('EditProfileScreen', {section:'commitment'});
+  expect(navigation.navigate).toHaveBeenLastCalledWith('TrustProfile');
   await act(async () => button('Record intro video').props.onPress());
-  expect(navigation.navigate).toHaveBeenCalledWith('RecordIntroVideoScreen');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('RecordIntroVideoScreen');
   await act(async () => button('Add government ID').props.onPress());
-  expect(tree.root.findAll(node => node.props.children === 'Identity verification is coming soon.').length).toBeGreaterThan(0);
+  expect(navigation.navigate).toHaveBeenLastCalledWith('TrustProfile');
   await act(async () => tree.unmount());
 });

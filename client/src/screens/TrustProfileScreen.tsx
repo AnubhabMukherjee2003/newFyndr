@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Linking,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {pickIntroVideo, saveIntroVideo} from '../services/introVideo';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -28,7 +30,6 @@ export default function TrustProfileScreen({
 }: NativeStackScreenProps<RootStackParamList, 'TrustProfile'>) {
   const owner = route.params?.personId ?? 'me',
     mine = owner === 'me';
-  const commitmentOnly = mine && route.params?.section === 'commitment';
   const endpoint = '/api/media/profile/' + encodeURIComponent(owner);
   const [profile, setProfile] = useState<Trust | null>(null),
     [linkedin, setLinkedin] = useState(''),
@@ -36,6 +37,7 @@ export default function TrustProfileScreen({
   const [error, setError] = useState(''),
     [workStatus, setWorkStatus] = useState<'saving' | 'working' | null>(null),
     [revision, setRevision] = useState(0);
+  const [editingLink, setEditingLink] = useState(false);
   const busy = workStatus !== null;
   const { showDialog, dialog } = useAppDialog();
   useEffect(() => {
@@ -68,10 +70,10 @@ export default function TrustProfileScreen({
       setWorkStatus(null);
     }
   }
-  async function upload(slot: string, record = false) {
+  async function upload(slot: string) {
     let file: Upload;
     if (slot === 'intro') {
-      const video = await pickIntroVideo(record);
+      const video = await pickIntroVideo(false);
       if (!video) return;
       await saveIntroVideo(video);
       setProfile(await api.request<Trust>(endpoint));
@@ -124,19 +126,21 @@ export default function TrustProfileScreen({
         ...documents.filter(slot => assets.some(a => a.slot === slot)),
       ]
     : assets.map(a => a.slot);
-  function chooseVideo() {
-    showDialog(
-      'Intro video',
-      'Record a short introduction or choose a saved video.',
-      [
-        {
-          text: 'Record video',
-          onPress: () => perform(() => upload('intro', true)),
-        },
-        { text: 'Choose video', onPress: () => perform(() => upload('intro')) },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+  const refreshRecording = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!refreshRecording.current) return;
+    let live = true;
+    api.request<Trust>(endpoint).then(fresh => {
+      if (live) {
+        setProfile(current => current && {...current, assets: fresh.assets});
+        refreshRecording.current = false;
+      }
+    }).catch(e => {if (live) setError(message(e));});
+    return () => {live = false;};
+  }, [endpoint]));
+  function recordIntroduction() {
+    refreshRecording.current = true;
+    navigation.navigate('RecordIntroVideoScreen');
   }
   function remove(slot: string, filename: string) {
     showDialog('Remove this file?', filename, [
@@ -153,14 +157,15 @@ export default function TrustProfileScreen({
     ]);
   }
   return (
-    <Screen scroll contentContainerStyle={form.page}>
-      <View style={form.row}>
+    <Screen scroll contentContainerStyle={styles.page}>
+      <View style={styles.header}>
         <ToolButton
           icon="arrow-left"
           label="Back"
           onPress={() => navigation.goBack()}
         />
-        <Text style={form.title}>{commitmentOnly ? 'Commitment level' : 'Trust profile'}</Text>
+        <Text accessibilityRole="header" style={[form.title, styles.title]}>Trust profile</Text>
+        <View style={styles.headerSpacer}/>
       </View>
       {!!error && (
         <>
@@ -177,20 +182,20 @@ export default function TrustProfileScreen({
       {profile ? (
         <>
           {mine ? (
-            <View style={form.card}>
-              {!commitmentOnly && <>
-              <Text style={form.label}>LinkedIn profile</Text>
-              <Field
-                value={linkedin}
-                onChangeText={setLinkedin}
-                autoCapitalize="none"
-                keyboardType="url"
-                placeholder="https://www.linkedin.com/in/…"
-              />
-              </>}
-              <CommitmentDropdown value={commitment} onChange={setCommitment} disabled={busy} initiallyOpen={commitmentOnly}/>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Profile details</Text>
+              <View style={styles.group}>
+                <BrowseRow icon="card-account-details-outline" accent="#D6A4FF" title="Identity verification" detail="Government ID"
+                  trailing={<Text style={styles.status}>Coming soon</Text>}/>
+                <CommitmentDropdown value={commitment} onChange={setCommitment} disabled={busy} menuRow/>
+                <BrowseRow icon="linkedin" accent="#85BFFF" title="LinkedIn profile" detail={linkedin || 'Add your profile link'}
+                  expanded={editingLink} onPress={busy ? undefined : () => setEditingLink(!editingLink)}/>
+                {editingLink && <Field accessibilityLabel="LinkedIn profile URL" editable={!busy} value={linkedin} onChangeText={setLinkedin}
+                  autoCapitalize="none" keyboardType="url" placeholder="https://www.linkedin.com/in/…"/>}
+              </View>
+              {(linkedin.trim() !== (profile.linkedinUrl ?? '') || commitment.trim() !== (profile.commitment ?? '') || workStatus === 'saving') && (
               <Action
-                title={commitmentOnly ? 'Save commitment' : 'Save trust profile'}
+                title="Save trust profile"
                 busy={workStatus === 'saving'}
                 active
                 disabled={busy}
@@ -209,12 +214,12 @@ export default function TrustProfileScreen({
                       commitment: commitment.trim() || null,
                     });
                     showDialog(
-                      commitmentOnly ? 'Commitment saved' : 'Trust profile saved',
+                      'Trust profile saved',
                       'Your profile has been updated.',
                     );
                   }, 'saving')
                 }
-              />
+              />)}
             </View>
           ) : (
             <View style={form.card}>
@@ -236,23 +241,24 @@ export default function TrustProfileScreen({
                 )}
             </View>
           )}
-          {!commitmentOnly && (slots.length > 0 || mine) && (
-            <View>
-              <Text style={form.label}>Media &amp; files</Text>
+          {(slots.length > 0 || mine) && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Media &amp; files</Text>
+              <View style={styles.group}>
+              {mine && <BrowseRow icon="video-outline" accent="#D6A4FF" title="Record yourself"
+                detail="Record your introduction" onPress={busy ? undefined : recordIntroduction}/>}
               {slots.map(slot => {
                 const asset = assets.find(a => a.slot === slot);
                 const title =
                   slot === 'intro'
                     ? 'Intro video'
                     : 'Document ' + slot.slice(-1);
-                const pick =
-                  slot === 'intro'
-                    ? chooseVideo
-                    : () => perform(() => upload(slot));
+                const pick = () => perform(() => upload(slot));
                 return (
                   <BrowseRow
+                    accent={slot === 'intro' ? '#D6A4FF' : '#92D6D0'}
                     key={slot}
-                    title={title}
+                    title={slot === 'intro' && !asset ? 'Choose saved video' : title}
                     icon={
                       slot === 'intro'
                         ? 'video-outline'
@@ -261,7 +267,7 @@ export default function TrustProfileScreen({
                     detail={
                       asset?.filename ??
                       (slot === 'intro'
-                        ? 'MP4 or MOV · up to 16 MB'
+                        ? 'Upload from your library · up to 16 MB'
                         : 'PDF · up to 8 MB')
                     }
                     label={(asset ? 'Open ' : 'Add ') + title}
@@ -297,16 +303,10 @@ export default function TrustProfileScreen({
                 );
               })}
               {mine && nextDocument && (
-                <View style={{ alignSelf: 'flex-start', marginTop: 6 }}>
-                  <ToolButton
-                    icon="paperclip"
-                    caption="Add document"
-                    label="Add PDF document"
-                    disabled={busy}
-                    onPress={() => perform(() => upload(nextDocument))}
-                  />
-                </View>
+                <BrowseRow icon="file-plus-outline" accent="#92D6D0" title="Add document" label="Add PDF document"
+                  detail="PDF · up to 8 MB" onPress={busy ? undefined : () => perform(() => upload(nextDocument))}/>
               )}
+              </View>
             </View>
           )}
         </>
@@ -318,3 +318,13 @@ export default function TrustProfileScreen({
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  page:{paddingHorizontal:18, paddingTop:8, paddingBottom:28, gap:20},
+  header:{flexDirection:'row', alignItems:'center'},
+  title:{flex:1,textAlign:'center'}, headerSpacer:{width:48},
+  section:{gap:8},
+  sectionTitle:{color:'#CEBED8',fontFamily:'Inter-Medium',fontSize:14,marginLeft:4},
+  group:{paddingHorizontal:14,paddingVertical:3,borderRadius:18,backgroundColor:'#211B31',borderWidth:1,borderColor:'#392D47'},
+  status:{color:'#E3C596',backgroundColor:'#392E30',borderRadius:10,paddingVertical:4,paddingHorizontal:8,fontSize:11,fontFamily:'Inter-Medium'},
+});

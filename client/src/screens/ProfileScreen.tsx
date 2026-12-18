@@ -89,8 +89,6 @@ export default function ProfileScreen() {
                         onPress={() => nav.navigate("OnboardingReason")}
                     />
                     <ProfileMenuItem icon="crown-outline" color="#DF89CF" label="Subscription history" onPress={()=>nav.navigate('SubscriptionHistoryScreen')}/>
-                    <ProfileMenuItem disabled={!community} icon="video-outline" color="#BC3AFF" label="Record intro video" onPress={()=>nav.navigate('RecordIntroVideoScreen')}/>
-                    <ProfileMenuItem disabled icon="card-account-details-outline" color="#BC3AFF" label="Identity verification" disabledHint="Coming later"/>
                     <ProfileMenuItem disabled={!community} icon="shield-account" color="#BC3AFF" label="Trust profile & documents" onPress={()=>nav.navigate('TrustProfile')}/>
                     <ProfileMenuItem icon="cog-outline" color="#DF89CF" label="Settings" onPress={()=>nav.navigate('SettingsScreen')}/>
                     <Text style={styles.groupTitle}>Account settings</Text>
