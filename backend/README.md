@@ -543,7 +543,7 @@ The feed is the core discovery feature.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/feed?cursor=<id>&limit=<1-100>` | Retrieve matching candidate users with pagination. |
+| GET | `/api/feed?limit=20&experienceBands=1-2,10-plus` | Optional cursor, limit (1–100), minExperience (inclusive), and comma-separated experienceBands: under-1, 1-2, 3-5, 6-9, 10-plus. Selected bands are combined before ranking and pagination. Repeat the same filters with each cursor. |
 
 **Behind the scenes:**
 

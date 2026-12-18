@@ -70,7 +70,7 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 ## Implemented in the mobile app
 
 - Email/password sessions, dynamic role selection, profile fields, matching answers and editable profiles. Startup names support letters or digits with punctuation such as `R&D Labs`. Team size takes a positive whole number.
-- Discover opens with swipe cards. The feed supplies score, coverage and pagination. Local browse filters operate on loaded results. Discover and Matches reuse account-specific snapshots.
+- Discover opens with swipe cards. The feed supplies score, coverage and pagination. Discover sends selected experience bands to the feed API before pagination. Other browse filters operate on loaded results. Discover and Matches reuse account-specific snapshots.
 - A reciprocal Like creates a mutual match. The Community and Conversation screens use the other member’s user ID for messages, incoming likes, notifications and read state.
 - A member can select a profile image, record or choose an intro video, attach up to three PDFs and edit trust details. The mobile trust screen omits the pitch slot.
 - The app reads `features.community` from `GET /api/health`. Profile actions show availability for the connected server. More detail and measurements are in the [mobile testing notes](client/OPTIMIZATION.md).

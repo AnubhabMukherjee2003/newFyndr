@@ -2,7 +2,7 @@ import { candidateScoreSelect, scoreForViewer, viewerScoreSelect } from "../../d
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
 
-export async function getFeed(userId: string, cursor?: string, limit = 20) {
+export async function getFeed(userId: string, cursor?: string, limit = 20, experience?: (profile: unknown) => boolean) {
   const currentUser = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -32,7 +32,8 @@ export async function getFeed(userId: string, cursor?: string, limit = 20) {
   });
 
   const scoreCandidate = scoreForViewer(currentUser);
-  const ranked = candidates.map((candidate) => {
+  const eligible = experience ? candidates.filter(person => experience(person.profileData)) : candidates;
+  const ranked = eligible.map((candidate) => {
     return {
       candidate: {
         id: candidate.id,

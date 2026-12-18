@@ -3,7 +3,14 @@ export type FilterOptions = Record<ChoiceKey, string[]>;
 export type PeopleQuery = Partial<FilterOptions> & {search?: string; recent?: boolean; photo?: boolean};
 type Person = {name: string; profileData: Record<string, unknown> | null; profilePhotoUrl?: string | null};
 
-const experienceBands = ['Under 1 year', '1–2 years', '3–5 years', '6–9 years', '10+ years'];
+const experienceCodes: Record<string,string> = {
+  'Under 1 year':'under-1', '1–2 years':'1-2', '3–5 years':'3-5', '6–9 years':'6-9', '10+ years':'10-plus',
+};
+const experienceBands = Object.keys(experienceCodes);
+
+export function feedExperienceBands(selected?: string[]) {
+  return experienceBands.filter(band => selected?.includes(band)).map(band => experienceCodes[band]).join(',');
+}
 
 function strings(value: unknown): string[] {
   const values = Array.isArray(value) ? value : [value];

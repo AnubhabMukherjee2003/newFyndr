@@ -50,8 +50,9 @@ export const matching = {
   answers: (answers: {roleModuleId: string; value: Answer}[]) => api.request(me + '/module-answers', json('PUT', {answers})),
   clearAnswer: (key: string) => api.request(me + '/module-answers/' + id(key), {method: 'DELETE'}),
   photo: (url: string) => api.request(me + '/profile-photo', url ? json('POST', {profilePhotoUrl: url}) : {method: 'DELETE'}),
-  feed: (cursor?: string | null, force = false) => {
-    const path = '/api/feed?limit=20' + (cursor ? '&cursor=' + id(cursor) : '');
+  feed: (cursor?: string | null, force = false, experienceBands = '') => {
+    const path = '/api/feed?limit=20' + (cursor ? '&cursor=' + id(cursor) : '')
+      + (experienceBands ? '&experienceBands=' + id(experienceBands) : '');
     const read = async (validator?: import('./browseCache').Validator<FeedPage>) => {
       const page = await api.request<FeedPage>(path, {}, validator);
       if (page === validator?.previous) return page;
@@ -62,7 +63,7 @@ export const matching = {
       }
       return page;
     };
-    return cursor ? read() : browseCache.read<FeedPage>('feed', read, force);
+    return cursor || experienceBands ? read() : browseCache.read<FeedPage>('feed', read, force);
   },
   rewind: () => api.request('/api/interactions/rewind',{method:'POST'}),
   interact: (action: 'like' | 'pass' | 'super-like', personId: string) => api.request<{matched?: boolean}>('/api/interactions/' + action + '/' + id(personId), {method: 'POST'}),

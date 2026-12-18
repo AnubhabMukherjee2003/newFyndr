@@ -8,7 +8,7 @@ import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
-import {activeFilterCount, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
+import {activeFilterCount, feedExperienceBands, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
 import MainHeader from '../components/MainHeader';
 import DiscoverCard from '../components/DiscoverCard';
 import SwipeDeck from '../components/SwipeDeck';
@@ -21,6 +21,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
   const community = useCommunityAvailable();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filters,setFilters]=useState<PeopleQuery>({});
+  const bands = feedExperienceBands(filters.years);
   const homeSearch = route.params?.search;
   useEffect(() => {
     if (homeSearch === undefined) return;
@@ -47,13 +48,13 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     setError('');
     try {
       if (!after) {
-        const saved = browseCache.peek<FeedPage>('feed');
+        const saved = bands ? undefined : browseCache.peek<FeedPage>('feed');
         if (saved !== firstPage.current) {
           setItems(saved?.items ?? []); setCursor(saved?.nextCursor ?? null);
           firstPage.current = saved ?? null;
         }
       }
-      const page = await matching.feed(after, force);
+      const page = await matching.feed(after, force, bands);
       if (request !== version.current) return;
       if (!after && page === firstPage.current) return;
       if (!after) firstPage.current = page;
@@ -66,7 +67,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     } catch (e) {
       if (request === version.current) setError(firstPage.current ? 'Showing the last loaded profiles. ' + message(e) : message(e));
     } finally { if (request === version.current) {locked.current = false; setBusy(false);} }
-  }, []);
+  }, [bands]);
   useFocusEffect(useCallback(() => {
     void load();
     return () => { version.current++; locked.current = false; };

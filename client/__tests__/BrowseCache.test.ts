@@ -38,6 +38,18 @@ test('warm Home, Discover, Matches and Profile share reads, while pull-to-refres
   expect(transport).toHaveBeenCalledTimes(11);
 });
 
+test('filtered pages send the experience bands on every request and preserve the unfiltered cache', async () => {
+  const transport = jest.fn().mockImplementation(async () => response(page));
+  global.fetch = transport;
+  await matching.feed();
+  await matching.feed(null, false, '1-2,10-plus');
+  await matching.feed('next', false, '1-2,10-plus');
+  await matching.feed();
+  expect(transport.mock.calls.map(([url]) => String(url).split('?')[1])).toEqual([
+    'limit=20','limit=20&experienceBands=1-2%2C10-plus','limit=20&cursor=next&experienceBands=1-2%2C10-plus',
+  ]);
+});
+
 test('a feed refresh reuses a validated list without transferring its photos again', async () => {
   const changed = {...page, nextCursor: 'new-page'};
   const transport = jest.fn()
