@@ -17,7 +17,22 @@ async function call(path, payload) {
       signal: ctrl.signal,
     });
     let body = {};
-    try { body = await res.json(); } catch (_) {}
+    try {
+      body = await res.json();
+    } catch (_) {}
+
+    console.error("[Cashfree diagnostic]", {
+      endpoint: path,
+      httpStatus: res.status,
+      message: body.message || body.error || "No message",
+      type: body.type || null,
+      code: body.code || null,
+      requestId:
+        res.headers.get("x-request-id") ||
+        res.headers.get("x-correlation-id") ||
+        null
+    });
+
     return { httpStatus: res.status, body };
   } catch (err) {
     if (err.name === "AbortError") return { httpStatus: 504, body: { message: "Cashfree timed out" } };
