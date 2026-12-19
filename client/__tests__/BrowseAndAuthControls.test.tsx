@@ -51,6 +51,9 @@ it('matches any selection within each group and every selected group', () => {
   expect(includesPerson(person, 'Founder', undefined, {...q, city: ['Mumbai']})).toBe(false);
   expect(includesPerson(person, 'Founder', undefined, {...q, years: ['1–2 years']})).toBe(false);
   expect(activeFilterCount({city: [], role: [], search: 'Sam'})).toBe(0);
+  expect(includesPerson(person,'Founder',undefined,{search:'sam'})).toBe(true);
+  expect(includesPerson(person,'Founder',undefined,{search:'FOUND'})).toBe(true);
+  expect(includesPerson(person,'Founder',undefined,{search:'Investor'})).toBe(false);
 });
 
 it('lets a member choose email OTP and sign in using the same email',async()=>{

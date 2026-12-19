@@ -1,3 +1,4 @@
+// @refresh reset
 import {Field, PasswordField, Spinner} from '../components/MatchingForm';
 import {useAppDialog} from '../components/AppDialog';
 import {entryScreen} from '../services/matching';
@@ -23,7 +24,9 @@ export default function LoginScreen() {
     const [method,setMethod]=useState<'password'|'otp'>('password');
     const [otpSent,setOtpSent]=useState(false);
     const [otp,setOtp]=useState('');
-    const [codeMessage,setCodeMessage]=useState('');
+    const [resending, setResending] = useState(false);
+    const [resent, setResent] = useState(false);
+    const enteringCode = method === 'otp' && otpSent;
     const [loading, setLoading] = useState(false);
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
@@ -77,17 +80,18 @@ export default function LoginScreen() {
 
     async function sendCode(){
         if(loading)return;
-        setLoading(true);setCodeMessage('');
+        if (otpSent) setResending(true);
+        setLoading(true);
         try{
             await apiService.requestLoginEmailOtp(email.trim().toLowerCase());
             setOtpSent(true);setOtp('');
-            setCodeMessage('If your email has a verified account, a sign-in code has been sent.');
+            setResent(otpSent);
         }catch(error){showDialog('Could not send code',error instanceof Error?error.message:'Try again.');}
-        finally{setLoading(false);}
+        finally{setResending(false);setLoading(false);}
     }
     function switchMethod(){
         setMethod(current=>current==='password'?'otp':'password');
-        setOtpSent(false);setOtp('');setCodeMessage('');setPassword('');
+        setOtpSent(false);setOtp('');setResent(false);setPassword('');
     }
 
     return (
@@ -96,11 +100,11 @@ export default function LoginScreen() {
                 <AuthHeader showBack />
 
                 {/* Illustration */}
-                <Image
+                {!enteringCode && <Image
                     source={require('../assets/images/onboard1.png')}
                     style={{ width: Math.min(288, width * 0.75), height: Math.min(176, width * 0.46), borderRadius: 120, marginBottom: 8 }}
                     resizeMode="cover"
-                />
+                />}
 
                 {/* Title */}
                 <Text
@@ -109,11 +113,19 @@ export default function LoginScreen() {
                         { fontFamily: 'ZenDots-Regular' }
                     ]}
                 >
-                    Welcome To{'\n'}Match
+                    {enteringCode ? 'Check your email' : 'Welcome To\nMatch'}
                 </Text>
 
-                {/* Email input */}
-                <View style={tw`w-full mb-4`}>
+                {enteringCode ? <View style={tw`w-full mb-5`}>
+                    <Text style={tw`text-white/75 mb-2`}>Check your inbox for a 6-digit sign-in code.</Text>
+                    <View style={tw`flex-row items-center flex-wrap`}>
+                        <Text selectable style={[tw`text-white mr-3`, {flexShrink: 1, fontFamily: 'Inter-Medium'}]}>{email.trim().toLowerCase()}</Text>
+                        <TouchableOpacity accessibilityRole="button" disabled={loading} style={tw`justify-center min-h-11`}
+                            onPress={() => {setOtpSent(false); setOtp(''); setResent(false);}}>
+                            <Text style={tw`text-purple-300`}>Change email</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View> : <View style={tw`w-full mb-4`}>
                     <Text
                         style={[
                             tw`text-white mb-2`,
@@ -128,7 +140,7 @@ export default function LoginScreen() {
                         returnKeyType="next"
                         submitBehavior="submit"
                         onSubmitEditing={() => method==='password' ? passwordField.current?.focus() : void handleLogin()}
-                        onChangeText={value=>{setEmail(value);setOtpSent(false);setOtp('');setCodeMessage('');}}
+                        onChangeText={value=>{setEmail(value);setOtpSent(false);setOtp('');setResent(false);}}
                         placeholder="Enter your email"
                         keyboardType="email-address"
                         autoCapitalize="none"
@@ -143,7 +155,7 @@ export default function LoginScreen() {
                             }
                         ]}
                     />
-                </View>
+                </View>}
 
                 {method==='password' ? <View style={tw`w-full mb-6`}>
                     <Text style={[tw`text-white mb-2`, { fontFamily: 'Inter-Medium' }]}>Password</Text>
@@ -167,19 +179,14 @@ export default function LoginScreen() {
                         }]}
                     />
                 </View> : otpSent ? <View style={tw`w-full mb-5`}>
-                    <Text style={[tw`text-white mb-2`,{fontFamily:'Inter-Medium'}]}>Email verification code</Text>
+                    <Text style={[tw`text-white mb-2`,{fontFamily:'Inter-Medium'}]}>Sign-in code</Text>
                     <Field accessibilityLabel="Email sign-in code" value={otp} onChangeText={value=>setOtp(value.replace(/\D/g,'').slice(0,6))}
-                        placeholder="6-digit code" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6}
+                        autoFocus placeholder="6-digit code" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6}
                         editable={!loading} onSubmitEditing={handleLogin}/>
-                    <Text accessibilityLiveRegion="polite" style={tw`text-white/80 mt-2`}>{codeMessage}</Text>
-                    <View style={tw`flex-row justify-between mt-2`}>
-                      <TouchableOpacity disabled={loading} onPress={()=>{setOtpSent(false);setOtp('');setCodeMessage('');}}><Text style={tw`text-white underline py-3`}>Change email</Text></TouchableOpacity>
-                      <TouchableOpacity disabled={loading} onPress={sendCode}><Text style={tw`text-white underline py-3`}>Resend code</Text></TouchableOpacity>
-                    </View>
                 </View> : <Text style={tw`text-white/80 mb-5 text-center`}>Receive a one-time sign-in code by email.</Text>}
 
                 <TouchableOpacity
-                    style={[tw`rounded-2xl overflow-hidden mb-8`, { width: '80%', opacity: loading ? 0.7 : 1 }]}
+                    style={[tw`rounded-2xl overflow-hidden mb-8`, { width: '80%', marginBottom: enteringCode ? 4 : 32, opacity: loading ? 0.7 : 1 }]}
                     activeOpacity={0.92}
                     onPress={handleLogin}
                     disabled={loading}
@@ -190,7 +197,7 @@ export default function LoginScreen() {
                         end={{ x: 1, y: 0 }}
                         style={tw`py-4 items-center`}
                     >
-                        {loading ? (
+                        {loading && !resending ? (
                             <Spinner label={method==='otp' && !otpSent ? "Sending code…" : "Logging in…"} color="white"/>
                         ) : (
                             <Text
@@ -205,6 +212,13 @@ export default function LoginScreen() {
                     </LinearGradient>
                 </TouchableOpacity>
 
+                {enteringCode && <View style={tw`items-center mb-3`}>
+                    <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={sendCode}
+                        style={tw`min-h-11 px-4 justify-center`}>
+                        <Text style={[tw`text-purple-300`, {fontFamily: 'Inter-Medium'}]}>{resending ? 'Resending…' : 'Resend code'}</Text>
+                    </TouchableOpacity>
+                    {resent && !resending && <Text accessibilityLiveRegion="polite" style={tw`text-white/75 text-center`}>Check your inbox for the latest code.</Text>}
+                </View>}
                 <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={switchMethod} style={tw`items-center mb-6 py-2`}>
                   <Text style={[tw`text-white underline`,{fontFamily:'Inter-Medium'}]}>{method==='password'?'Log in with email OTP':'Log in with password'}</Text>
                 </TouchableOpacity>

@@ -19,6 +19,12 @@ export interface Membership {
   history:Grant[];
   nextPage:number|null;
 }
+export function isActivePaidMembership(data:Membership|null,now=Date.now()){
+  const current=data?.current;
+  return !!current?.plan && current.plan.pricePaise>0 &&
+    (!current.expiresAt || Date.parse(current.expiresAt)>now);
+}
+
 export function useMembership(preferCache=false){
   const [data,setData]=useState<Membership|null>(()=>preferCache ? browseCache.peek<Membership>('membership')??null : null);
   const [loading,setLoading]=useState(true);

@@ -1,6 +1,6 @@
 export type MainTabParamList = {
     Home: undefined;
-    Discover: {search?: string} | undefined;
+    Discover: {search?: string; focusSearch?: boolean} | undefined;
     Matches: undefined;
     Profile: undefined;
 };

@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,10 +23,12 @@ export function PeopleFilters({
   value,
   options,
   onApply,
+  searchInputRef,
 }: {
   value: PeopleQuery;
   options: FilterOptions;
   onApply: (value: PeopleQuery) => void;
+  searchInputRef?: React.Ref<TextInput>;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PeopleQuery>({});
@@ -49,6 +52,7 @@ export function PeopleFilters({
     <View style={s.bar}>
       <View style={{ flex: 1 }}>
         <SearchBox
+          inputRef={searchInputRef}
           value={value.search || ''}
           onChange={search => onApply({ ...value, search })}
           placeholder="Search by name or role"

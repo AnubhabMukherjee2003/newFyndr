@@ -1,5 +1,6 @@
+// @refresh reset
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Image, FlatList, StyleSheet, useWindowDimensions, Text, View} from 'react-native';
+import {Image, FlatList, StyleSheet, useWindowDimensions, Text, TextInput, View} from 'react-native';
 import {useFocusEffect, useIsFocused, useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
@@ -7,7 +8,7 @@ import {useCommunityAvailable} from '../services/capabilities';
 import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import {useAppDialog} from '../components/AppDialog';
-import {isPlanRestriction,usePlanUsage} from '../services/planAccess';
+import {isPlanRestriction} from '../services/planAccess';
 import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
 import {activeFilterCount, feedExperienceBands, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
@@ -22,7 +23,6 @@ import {MainTabParamList, RootStackParamList} from '../navigation/types';
 export default function DiscoverScreen({route, navigation: tabs}: BottomTabScreenProps<MainTabParamList, 'Discover'>) {
   const community = useCommunityAvailable();
   const {showDialog,dialog}=useAppDialog();
-  const {usage,recordSwipe}=usePlanUsage();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filters,setFilters]=useState<PeopleQuery>({});
   const bands = feedExperienceBands(filters.years);
@@ -40,6 +40,18 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
   const [cards, setCards] = useState(false);
   const {height} = useWindowDimensions();
   const focused = useIsFocused();
+  const listRef=useRef<FlatList<FeedItem>>(null);
+  const searchInputRef=useRef<TextInput>(null);
+  const focusSearch=route.params?.focusSearch;
+  useEffect(()=>{
+    if(!focused||!focusSearch)return;
+    listRef.current?.scrollToOffset({offset:0,animated:false});
+    const frame=requestAnimationFrame(()=>{
+      searchInputRef.current?.focus();
+      tabs.setParams({focusSearch:undefined});
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[focused,focusSearch,tabs]);
   const [matchedName, setMatchedName] = useState<string | null>(null);
   const version = useRef(0);
   const locked = useRef(false);
@@ -91,7 +103,6 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     try {
       const result = await matching.interact(action, row.candidate.id);
       if (request !== version.current) return;
-      if(result.counted!==false)recordSwipe(action);
       setItems(old => old.filter(item => item.candidate.id !== row.candidate.id));
       if (result.matched) setMatchedName(row.candidate.name);
     } catch (e) { if (request === version.current) handleActionError(e); }
@@ -109,7 +120,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     matchPercent: score == null ? undefined : score * 100,
     verified: candidate.isVerified,
   }));
-  return <Screen><FlatList keyboardShouldPersistTaps="handled" key={cards ? 'swipe' : 'grid'} numColumns={cards ? 1 : 2} initialNumToRender={cards ? 1 : 4} maxToRenderPerBatch={4} windowSize={5}
+  return <Screen><FlatList ref={listRef} keyboardShouldPersistTaps="handled" key={cards ? 'swipe' : 'grid'} numColumns={cards ? 1 : 2} initialNumToRender={cards ? 1 : 4} maxToRenderPerBatch={4} windowSize={5}
     columnWrapperStyle={cards ? undefined : styles.gridRow} contentContainerStyle={styles.page} data={cards ? visible.slice(0, 1) : visible}
     refreshing={refreshing} onRefresh={async () => {
       if (locked.current) return;
@@ -125,9 +136,8 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
         catch(e){handleActionError(e);} finally {locked.current=false;setBusy(false);}
       }}/>}
         <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></MainHeader>
-      <View style={styles.tools}><View style={{flex:1}}><PeopleFilters options={options} value={filters} onApply={setFilters}/></View>
+      <View style={styles.tools}><View style={{flex:1}}><PeopleFilters searchInputRef={searchInputRef} options={options} value={filters} onApply={setFilters}/></View>
         <ToolButton icon={cards?'view-grid-outline':'cards-outline'} label={cards?'Switch to grid view':'Switch to swipe view'} onPress={()=>setCards(!cards)}/></View>
-      {usage && <Text style={form.body}>{usage.planName} · {usage.swipesRemaining===null?'Unlimited swipes':usage.swipesRemaining+' swipes left'} · {usage.interestsRemaining===null?'Unlimited interests':usage.interestsRemaining+' interests left'}</Text>}
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
       {busy && items.length === 0 && <Spinner label="Updating feed…"/>}
     </View>}

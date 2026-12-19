@@ -21,6 +21,7 @@ export default function MainTabNavigator() {
             screenOptions={({ route }) => ({
                 headerShown: false,
                 tabBarShowLabel: true,
+                tabBarHideOnKeyboard: true,
                 tabBarLabelStyle: {
                     fontSize: 11,
                     fontFamily: 'Inter-Medium',

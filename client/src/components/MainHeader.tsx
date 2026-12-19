@@ -7,7 +7,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
-import {useMembership} from '../services/membership';
+import {isActivePaidMembership,useMembership} from '../services/membership';
 
 interface MainHeaderProps {
   onBellPress?: () => void;
@@ -28,8 +28,7 @@ export default function MainHeader({
   const {data,error}=useMembership(true);
   const current=data?.current;
   const plan=current?.plan;
-  const activePaid=!!plan && plan.pricePaise>0 && !error &&
-    (!current.expiresAt || Date.parse(current.expiresAt)>Date.now());
+  const activePaid=!!plan && !error && isActivePaidMembership(data);
   const label=activePaid?plan.name:plan&&!error?'Explore plans':'Plans';
   return (
     <View style={[styles.container, style]}>

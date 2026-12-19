@@ -59,15 +59,18 @@ export function SearchBox({
   value,
   onChange,
   placeholder,
+  inputRef,
 }: {
   value: string;
   onChange: (text: string) => void;
   placeholder: string;
+  inputRef?: React.Ref<TextInput>;
 }) {
   return (
     <View style={s.search}>
       <Icon name="magnify" size={21} color={colors.textSecondary} />
       <TextInput
+        ref={inputRef}
         accessibilityLabel={placeholder}
         placeholder={placeholder}
         placeholderTextColor="#BFB1CA"

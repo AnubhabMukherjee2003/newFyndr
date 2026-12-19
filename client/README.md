@@ -124,7 +124,7 @@ Plans loads the published backend catalogue and structured entitlements. Users c
 
 ## Authentication, allowances and identity
 
-Password login and email OTP login are separate options for the same verified account. Signup uses email verification and resumes onboarding. Discover displays remaining plan allowances and opens membership plans after a server-reported limit; Likes and Rewind honor plan access. Trust Profile opens the Cashfree DigiLocker flow and refreshes server verification after returning from the browser.
+Password login and email OTP login are separate options for the same verified account. Signup uses email verification and resumes onboarding. Discover opens membership plans after a server-reported limit and keeps the feed header focused on browsing; Likes and Rewind honor plan access. Trust Profile opens the Cashfree DigiLocker flow and refreshes server verification after returning from the browser.
 
 The Cashfree verification return uses `match://identity-verification` from the backend HTTPS callback. The app waits for session restoration, opens Identity Verification, and checks the backend. Verified users see a green check. Android and iOS require the native URL scheme configuration in the next installed build.
 
@@ -145,7 +145,7 @@ For backend deployment, provider setup and API smoke checks, see the [backend re
 
 ## Membership and trust UI
 
-The Plans screen has a spaced header, an expandable Current Plan card (expiry, benefits and history link), the original full-size alternative plan cards and a single initial loader. A custom confirmation shows the price and opens Razorpay for a priced plan. The pending checkout can be reopened, checked or cancelled; the app checks payment when returning to the foreground. A successful provider-backed confirmation updates the header, current plan and Subscription History. Free and expired plans display Explore plans; active paid plans show their catalogue name with a crown.
+The Plans screen has a spaced header, an expandable Current Plan card (expiry, benefits and history link), the original full-size alternative plan cards and a single initial loader. A custom confirmation shows the price and opens Razorpay for a priced plan. The pending checkout can be reopened, checked or cancelled; the app checks payment when returning to the foreground. A successful provider-backed confirmation updates the header, current plan and Subscription History. Free and expired plans display Explore plans and the Home locked matches preview; active paid plans show their catalogue name with a crown and omit the locked preview. Home search opens Discover and focuses its shared name/role search field.
 
 Home calculates trust score from confirmed government identity, saved commitment and uploaded intro video (equal thirds, rounded to 0%, 33%, 67%, 100%). The aligned cards display real completion states. The green identity seal appears in Home, Profile, Edit Profile, Discover grid/swipe, Matches, peer details, chat and visible notifications. Other-member list badges require the updated backend. The hosted test member's 33% score and Free header were visually checked on the Android development app.
 

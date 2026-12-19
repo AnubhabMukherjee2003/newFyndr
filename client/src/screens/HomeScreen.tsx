@@ -1,6 +1,6 @@
 // @refresh reset
 import React, { useCallback, useState } from 'react';
-import { View, Text, Image, StyleSheet, ImageBackground, Pressable, TextInput } from 'react-native';
+import { View, Text, Image, StyleSheet, ImageBackground, Pressable } from 'react-native';
 import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
 import {browseCache} from '../services/browseCache';
@@ -12,6 +12,7 @@ import MainHeader from '../components/MainHeader';
 import VerifiedBadge, {verifiedColor} from '../components/VerifiedBadge';
 import apiService, { User } from '../services/api';
 import { useFocusEffect } from '@react-navigation/native';
+import {isActivePaidMembership,useMembership} from '../services/membership';
 
 function getInitials(name?: string): string {
   if (!name) return '';
@@ -20,13 +21,14 @@ function getInitials(name?: string): string {
 
 type TrustDetails = {commitment: string | null; assets: {slot: string}[]};
 
-function HomeActions({onDiscover,onTrust,onRecord,community,user,trust}: {
+function HomeActions({onDiscover,onTrust,onRecord,community,user,trust,showLockedPreview}: {
   onDiscover: () => void;
   onTrust: () => void;
   onRecord: () => void;
   community: boolean;
   user: User | null;
   trust: TrustDetails | null;
+  showLockedPreview:boolean;
 }) {
   const previewRows = browseCache.peek<FeedPage>('feed')?.items;
   const verified = user?.isVerified === true || user?.identityVerificationStatus === 'VERIFIED';
@@ -69,6 +71,7 @@ function HomeActions({onDiscover,onTrust,onRecord,community,user,trust}: {
           <Text style={[styles.trustDetail,recorded && styles.done]}>{recorded?'Recorded':community?'Record':'Unavailable'}</Text>
         </Pressable>
       </View>
+      {showLockedPreview && <>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Potential Matches Are Waiting</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Unlock Matches" onPress={onDiscover}
         style={({pressed}) => [styles.preview, pressed && styles.pressed]}>
@@ -84,12 +87,15 @@ function HomeActions({onDiscover,onTrust,onRecord,community,user,trust}: {
         </View>
         <View style={styles.unlock}><Icon name="lock" size={15} color="#B87926"/><Text style={styles.unlockText}>Unlock Matches</Text></View>
       </Pressable>
+      </>}
     </>
   );
 }
 
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const community = useCommunityAvailable();
+  const membership=useMembership(true);
+  const showLockedPreview=!!membership.data?.current?.plan && !membership.error && !isActivePaidMembership(membership.data);
   const [user, setUser] = useState<User | null>(null);
   const [trust,setTrust]=useState<TrustDetails|null>(()=>browseCache.peek<TrustDetails>('trust/me')??null);
   useFocusEffect(useCallback(()=>{
@@ -145,12 +151,12 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <Text style={styles.caption}>{user?.roleSchema?.roleName || "Let’s get you ready to make your first connection."}</Text>
         </View>
       </View>
-      <View style={styles.search}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Search Discover" accessibilityHint="Opens Discover and focuses search"
+        style={({pressed})=>[styles.search,pressed&&styles.pressed]}
+        onPress={()=>navigation.navigate('Discover',{focusSearch:true})}>
         <Icon name="magnify" size={19} color="#D5CBDB"/>
-        <TextInput accessibilityLabel="Search Discover" placeholder="Search by name or role"
-          placeholderTextColor="#CEC7D3" returnKeyType="search" style={styles.searchInput}
-          onSubmitEditing={({nativeEvent}) => navigation.navigate('Discover', {search: nativeEvent.text.trim()})}/>
-      </View>
+        <Text style={styles.searchPlaceholder}>Search by name or role</Text>
+      </Pressable>
       <ImageBackground source={require('../assets/images/bg-card.png')} style={styles.banner} resizeMode="cover">
         <View style={styles.bannerCopy}>
           <Text style={styles.title}>Build With People Who Mean Business.</Text>
@@ -158,7 +164,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
         <Image source={require('../assets/images/people-illustration.png')} style={styles.image} resizeMode="contain"/>
       </ImageBackground>
-      <HomeActions community={community} user={user} trust={trust} onDiscover={() => navigation.navigate('Discover')}
+      <HomeActions community={community} user={user} trust={trust} showLockedPreview={showLockedPreview} onDiscover={() => navigation.navigate('Discover')}
         onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile" onPress={() => navigation.navigate('EditProfileScreen')}
         style={({pressed}) => [styles.tip, pressed && styles.pressed]}>
@@ -190,8 +196,8 @@ const styles = StyleSheet.create({
   name: {fontFamily:'Inter-Bold',fontSize:16,color:'#FFF',flexShrink:1},
   nameRow:{flexDirection:'row',alignItems:'center',gap:5},
   caption: {fontFamily:'Inter-Regular',fontSize:12,color:'#D1CADB'},
-  search: {flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderRadius:24,backgroundColor:'#373344'},
-  searchInput: {flex:1,minHeight:44,paddingVertical:6,color:'#FFF',fontFamily:'Inter-Regular',fontSize:13},
+  search: {flexDirection:'row',alignItems:'center',gap:8,minHeight:44,paddingHorizontal:12,paddingVertical:6,borderRadius:24,backgroundColor:'#373344'},
+  searchPlaceholder: {flex:1,color:'#CEC7D3',fontFamily:'Inter-Regular',fontSize:13},
   banner: {minHeight:118,borderRadius:13,overflow:'hidden',justifyContent:'center',padding:16,backgroundColor:'#79218E'},
   bannerCopy: {width:'62%',gap:6},
   title: {color:'#FFF',fontFamily:'ZenDots-Regular',fontSize:16,lineHeight:21},
