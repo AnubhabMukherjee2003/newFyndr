@@ -44,7 +44,7 @@ Implementation principles:
 
 The sidebar must expose **exactly four main destinations**:
 
-1.  **Dashboard** --- mock data
+1.  **Dashboard** --- live member, role, interest and match counts
 2.  **User Management** --- mock data
 3.  **Configuration Management** --- real backend integration
 4.  **Feature Toggle** --- mock data
@@ -613,3 +613,11 @@ At completion, report:
 -   API/backend gaps discovered
 -   Build/test commands run and results
 -   Remaining limitations
+
+## Discover and membership catalog
+
+The dashboard, member management, Discover minimum and plan catalog now use persisted backend data. Prices and benefits can be published to Match. Revenue, checkout, entitlements and identity verification integrations remain pending.
+
+## Membership and discounts
+
+Implemented plan assignment and expiry, plan filtering and membership history for member management, plus scheduled discounts managed in Discover & plans. Razorpay integration, financial reporting and paid feature enforcement remain pending.

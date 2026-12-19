@@ -29,10 +29,7 @@ export default function PremiumModal({ visible, onClose, onUnlock, onBack }: { v
           />
           <Text style={styles.title}>Become a member</Text>
           <View style={styles.list}>
-            <Feature text="Unlimited Swipes" />
-            <Feature text="Ad-Free Experience" />
-            <Feature text="Profile Boost (Monthly)" />
-            <Feature text="Enjoy more features" />
+            <Text style={styles.featureText}>Explore current membership plans and benefits.</Text>
           </View>
           <TouchableOpacity style={styles.button} onPress={onUnlock} accessibilityRole="button" accessibilityLabel="View membership plans">
             <Icon name="lock" size={18} color="#fff" />
@@ -42,15 +39,6 @@ export default function PremiumModal({ visible, onClose, onUnlock, onBack }: { v
         </ScrollView>
       </View>
     </Modal>
-  );
-}
-
-function Feature({ text }: { text: string }) {
-  return (
-    <View style={styles.featureRow}>
-      <View style={styles.checkWrap}><Icon name="check" size={16} color="#B993FF" /></View>
-      <Text style={styles.featureText}>{text}</Text>
-    </View>
   );
 }
 

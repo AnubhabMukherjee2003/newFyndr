@@ -978,3 +978,36 @@ Apply the Prisma migrations with `npm run deploy:migration`, then build and rest
 | DELETE | /community/me | Bearer token and JSON containing the member’s current password. Removes the member and related records, including shared conversations, and clears the session cookie. |
 
 The two Postman collections include upload, download and deletion in folder 07. Use a disposable account for the deletion request.
+
+## Administrative operations and membership catalog
+
+Deploy migration `20261219000100_admin_catalog` before starting the updated server. Requests below require an admin bearer token, except the app catalog which accepts any active signed-in member.
+
+| Endpoint under /api | Purpose |
+| --- | --- |
+| GET /admin/operations/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD | UTC-inclusive date window and comparison to the preceding window of equal duration. Interests include likes converted into matches. |
+| GET /admin/operations/members | Search by name or email with optional search, roleId and 1-based page (50 per page). Admin accounts are excluded. |
+| POST /admin/operations/members | Create a member with name, email, password and nullable roleSchemaId. |
+| PATCH or DELETE /admin/operations/members/:id | Set isActive or adminVerified, or permanently delete a member. |
+| GET or PUT /admin/catalog/discover-policy | Read or save minExperience (null disables the floor, 0–100 enables it). An active floor excludes profiles with unknown experience. |
+| GET or POST /admin/catalog/plans | List all plans or create one. |
+| PUT /admin/catalog/plans/:id | Replace plan display fields or unpublish a plan. Prices are integer paise. |
+| GET /catalog/plans | Published membership plans ordered by position and ID. |
+
+The server combines the Discover policy with the requested minimum and experience bands before scoring and pagination. Plans are display records. Checkout, revenue and subscription entitlements await a billing integration.
+
+## Membership assignments and discounts
+
+Deploy migration `20261219000200_memberships`. All members (including existing members) implicitly receive the protected, published, zero-price `free` plan. A published non-default plan can be assigned to a member until a future UTC expiry; expired or ended grants automatically resolve to Free on reads. No background task or payment provider is required. Grants remain in assignment history, and deleting a member cascades to their grants.
+
+| Endpoint under /api | Purpose |
+| --- | --- |
+| GET /catalog/membership?page=1 | Signed-in member's effective plan, expiry and assignment history (50 per page). |
+| GET /admin/operations/members?planId=free | Filter members by effective plan; each result includes membership and expiry. |
+| GET /admin/operations/members/:id/membership | Admin view of the same history (page optional). |
+| PUT /admin/operations/members/:id/membership | Assign with `{ "planId": "premium", "expiresAt": "2027-12-31T23:59:59Z" }`. Reset to Free with `{"planId":"free","expiresAt":null}`. |
+| GET or POST /admin/catalog/discounts | List or create scheduled offers. |
+| PUT /admin/catalog/discounts/:id | Replace offer details or disable an offer. |
+| GET /catalog/plans | Includes the best active discount per published plan, if any. |
+
+Discount fields are planId, name, kind (percent or fixed), value (whole percentage or integer paise), startsAt, expiresAt (ISO date-time with timezone), and enabled. Offers do not stack; the lowest price wins. Publishing and price edits cannot remove the default Free plan. These endpoints record membership and display prices; no checkout, Razorpay, payment record, invoice or premium feature entitlement enforcement is implemented.

@@ -1,0 +1,49 @@
+<h1>Discover &amp; plans</h1>
+<section><h2>Discover eligibility</h2><p>Apply a minimum before profiles are scored and paginated. Leave blank to include members who haven’t supplied experience.</p>
+<form #policyForm="ngForm" (ngSubmit)="savePolicy()"><label>Minimum years of experience<input style="max-width:12rem" type="number" min="0" max="100" step="1" name="minimum" [(ngModel)]="minimum"></label>
+<div class="actions"><button class="primary" [disabled]="!policyReady() || policyBusy() || policyForm.invalid">Save minimum</button>
+@if(!policyReady()){<button type="button" (click)="loadPolicy()">Reload</button>}<span role="status">{{policyMessage()}}</span></div></form></section>
+<section><div class="line"><h2>Membership plans</h2><button type="button" (click)="edit()" [disabled]="editing() || !catalogReady()">Add plan</button></div>
+<p>Published plans appear in the Match app. Prices are displayed in INR.</p>
+@if(!catalogReady()){<button type="button" (click)="loadPlans()">Reload plans</button>}
+@for(p of plans();track p.id){<article class="line"><div><strong>{{p.name}}</strong><p>{{p.pricePaise / 100 | currency:'INR'}} · {{p.interval}} · {{p.id==='free'?'Default · ':''}}{{p.published?'Published':'Draft'}}</p></div><button [disabled]="editing()" (click)="edit(p)">Edit</button></article>}
+@if(catalogReady() && !plans().length){<p>No plans yet.</p>}
+@if(editing()){<form #planForm="ngForm" (ngSubmit)="savePlan()">
+<h2>{{draft.id?'Edit plan':'New plan'}}</h2>
+<label>Plan name<input name="name" required maxlength="80" [(ngModel)]="draft.name"></label>
+<label>Description<textarea name="description" maxlength="500" [(ngModel)]="draft.description"></textarea></label>
+<div class="grid"><label>Price (₹)<input name="price" type="number" required min="0" step=".01" max="21474836.47" [disabled]="draft.id==='free'" [(ngModel)]="rupees"></label>
+<label>Billing interval<select name="interval" [(ngModel)]="draft.interval"><option value="month">Monthly</option><option value="year">Yearly</option><option value="once">One-time</option></select></label>
+<label>Display order<input name="position" type="number" min="0" max="100000" required [(ngModel)]="draft.position"></label></div>
+<label>Benefits (one per line)<textarea name="features" rows="5" [(ngModel)]="featureText"></textarea></label>
+<div class="actions"><label class="check"><input type="checkbox" name="popular" [(ngModel)]="draft.popular">Popular badge</label>
+<label class="check"><input type="checkbox" name="published" [disabled]="draft.id==='free'" [(ngModel)]="draft.published">Publish in app</label></div>
+<div class="actions"><button class="primary" [disabled]="planForm.invalid || busy()">Save plan</button><button type="button" [disabled]="busy()" (click)="editing.set(false)">Cancel</button></div></form>}
+<p role="status">{{message()}}</p></section>
+
+<section>
+  <div class="line"><h2>Plan discounts</h2><button type="button" [disabled]="discountEditing() || !discountsReady() || !catalogReady()" (click)="editDiscount()">Add discount</button></div>
+  <p>Apply scheduled percentage or fixed INR offers. The largest active discount is shown on the plan in Match.</p>
+  @if(!discountsReady()){<button (click)="loadDiscounts()">Reload discounts</button>}
+  @for(d of discounts();track d.id){<article class="line"><div><strong>{{d.name}} · {{planName(d.planId)}}</strong>
+    <p>{{d.kind==='percent'?d.value+'%':(d.value/100 | currency:'INR')}} off · {{discountState(d)}}</p><p>{{d.startsAt | date:'medium'}} — {{d.expiresAt | date:'medium'}}</p></div>
+    <button [disabled]="discountEditing()" (click)="editDiscount(d)">Edit</button></article>}
+  @if(discountsReady() && !discounts().length){<p>No discounts configured.</p>}
+  @if(discountEditing()){
+    <form #discountForm="ngForm" (ngSubmit)="saveDiscount()">
+      <h2>{{discount.id?'Edit discount':'New discount'}}</h2>
+      <label>Name<input name="discountName" required maxlength="80" [(ngModel)]="discount.name"></label>
+      <label>Plan<select name="discountPlan" required [(ngModel)]="discount.planId">
+        <option value="">Choose a plan</option>
+        @for(p of plans();track p.id){@if(p.pricePaise>0){<option [value]="p.id">{{p.name}}</option>}}
+      </select></label>
+      <div class="grid"><label>Type<select name="kind" [(ngModel)]="discount.kind"><option value="percent">Percentage</option><option value="fixed">Fixed amount (₹)</option></select></label>
+      <label>Amount<input name="discountValue" type="number" required [min]="discount.kind==='percent'?1:0.01" [max]="discount.kind==='percent'?100:21474836.47" [step]="discount.kind==='percent'?1:0.01" [(ngModel)]="discountValue"></label></div>
+      <div class="grid"><label>Starts (local time)<input type="datetime-local" name="startsAt" required [(ngModel)]="discount.startsAt"></label>
+      <label>Expires (local time)<input type="datetime-local" name="expiresAt" required [(ngModel)]="discount.expiresAt"></label></div>
+      <label class="check"><input type="checkbox" name="enabled" [(ngModel)]="discount.enabled">Enable discount</label>
+      <div class="actions"><button class="primary" [disabled]="discountForm.invalid || discountBusy()">Save discount</button><button type="button" [disabled]="discountBusy()" (click)="discountEditing.set(false)">Cancel</button></div>
+    </form>
+  }
+  <p role="status">{{discountMessage()}}</p>
+</section>

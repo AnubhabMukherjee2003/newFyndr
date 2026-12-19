@@ -1,3 +1,4 @@
+import {deleteMember} from "./deleteMember";
 import bcrypt from "bcrypt";
 import {chatFile, parseChatUpload} from "./chatAttachment";
 import { Router } from "express";
@@ -187,16 +188,7 @@ router.delete("/me", async (req, res) => {
   const {password} = z.object({password: z.string().min(1)}).parse(req.body);
   const account = await prisma.user.findUnique({where: {id}, select: {passwordHash: true}});
   if (!account || !await bcrypt.compare(password, account.passwordHash)) throw new AppError(403, "Incorrect password.");
-  const peers = await prisma.$transaction(async tx => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
-    const matches = await tx.interaction.findMany({where: {senderId: id, type: "MATCH"}, select: {receiverId: true}});
-    await tx.notice.deleteMany({where: {actorId: id}});
-    await tx.swipeEvent.deleteMany({where: {targetId: id}});
-    await tx.user.delete({where: {id, role: "USER", passwordHash: account.passwordHash}, select: {id: true}});
-    return matches;
-  });
-  for (const peer of peers) req.app.emit("chat:changed", id, peer.receiverId);
-  req.app.emit("chat:deactivated", id);
+  await deleteMember(req.app,id,account.passwordHash);
   res.clearCookie("refreshToken", {path: "/"}).json({deleted: true});
 });
 

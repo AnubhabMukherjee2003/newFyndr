@@ -58,6 +58,8 @@ model User {
   role                 UserRole           @default(USER)
   isActive             Boolean            @default(true)
   linkedinUrl          String?
+  membershipGrants     MembershipGrant[]
+  adminVerified        Boolean            @default(false)
   commitment           String?
   messagesSent         ChatMessage[]      @relation("MessageSender")
   messagesReceived     ChatMessage[]      @relation("MessageRecipient")
@@ -227,4 +229,48 @@ model SwipeEvent {
   createdAt DateTime @default(now())
   undone Boolean @default(false)
   @@index([userId, createdAt])
+}
+
+model DiscoveryPolicy {
+  id Int @id
+  minExperience Int?
+}
+
+model MembershipPlan {
+  id String @id @default(cuid())
+  name String
+  description String @default("")
+  pricePaise Int
+  interval String
+  features String[] @default([])
+  published Boolean @default(false)
+  popular Boolean @default(false)
+  position Int @default(0)
+  grants MembershipGrant[]
+  discounts PlanDiscount[]
+}
+
+model MembershipGrant {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  planId String
+  plan MembershipPlan @relation(fields:[planId],references:[id],onDelete:Restrict)
+  startsAt DateTime @default(now())
+  expiresAt DateTime
+  endedAt DateTime?
+  @@index([userId, startsAt])
+}
+
+model PlanDiscount {
+  id String @id @default(cuid())
+  planId String
+  plan MembershipPlan @relation(fields:[planId],references:[id],onDelete:Restrict)
+  name String
+  kind String
+  value Int
+  startsAt DateTime
+  expiresAt DateTime
+  enabled Boolean @default(false)
+  @@index([planId])
 }

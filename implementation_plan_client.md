@@ -87,3 +87,11 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 ### Chat files and account deletion
 
 Implemented private chat file uploads/downloads, optional captions, duplicate-send protection and password-confirmed account deletion. The backend requires the chat attachment migration and redeployment. Device acceptance includes picking and saving a file between two matched accounts in the updated mobile build.
+
+## Discover and membership catalog
+
+Implemented the admin-controlled Discover minimum and live published membership catalog. Payment collection, subscription history and plan enforcement remain pending.
+
+## Membership and discounts
+
+Membership status, expiry, admin grants, history and catalog discounts are connected. Free is the default for all members and automatically resumes when a grant expires. Payment processing, invoices and enforcement of premium feature limits remain pending.

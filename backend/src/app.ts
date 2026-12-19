@@ -1,3 +1,5 @@
+import {catalog,catalogAdmin} from "./modules/admin/catalog";
+import {members} from "./modules/admin/members";
 import community from "./modules/community/community.routes";
 import media from "./modules/community/media.routes";
 import cookieParser from "cookie-parser";
@@ -16,7 +18,7 @@ const app = express();
 
 const allowedOrigins = env.CORS_ORIGIN
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
 app.use(cors({
@@ -30,6 +32,9 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+app.use("/api/admin/operations", members);
+app.use("/api/admin/catalog", catalogAdmin);
+app.use("/api/catalog", catalog);
 app.use("/api/community",community);
 app.use("/api/media",media);
 app.use("/api/auth",         authRoutes);

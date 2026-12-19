@@ -113,3 +113,11 @@ To learn more about React Native, take a look at the following resources:
 In a matched chat, tap the paperclip, choose one PDF, JPEG or PNG (up to 8 MiB), optionally add a caption, then send. Tap **Save** on a file message to choose a device destination. Native builds must include `react-native-blob-util` for downloads. On iOS install pods after installing dependencies.
 
 **Settings → Delete my account** asks for the current password and a final confirmation. Deactivation remains available separately in Profile.
+
+## Discover and membership catalog
+
+Discover applies the administrator’s minimum years of experience alongside the selected ranges. Open the membership page to fetch published plan prices and benefits. Checkout and billing history require a future payment integration.
+
+## Membership and discounts
+
+Plans shows the current membership and the best active price offer. Subscription history shows admin-assigned memberships, expiry, history and Free fallback. No payment is collected.

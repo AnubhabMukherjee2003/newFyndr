@@ -1,5 +1,7 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React,{useState} from 'react';
+import {useMembership,Membership,Grant} from '../services/membership';
+import api from '../services/api';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import Screen from '../components/Screen';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -8,32 +10,20 @@ import type {RootStackParamList} from '../navigation/types';
 
 
 export default function SubscriptionHistoryScreen({ navigation }:NativeStackScreenProps<RootStackParamList,'SubscriptionHistoryScreen'>) {
-  // Example data (replace with real API or context data)
-  const currentPlan = {
-    name: "Premium Founder",
-    billingCycle: "Monthly",
-    nextBillingDate: "12 Oct 2025",
-    amount: "₹499 / month",
-    status: "Active",
+  const {data,loading,error,refresh}=useMembership();
+  const [extra,setExtra]=useState<{source:Membership;history:Grant[];nextPage:number|null}|null>(null);
+  const [moreBusy,setMoreBusy]=useState(false);
+  const [moreError,setMoreError]=useState(false);
+  const additional=extra?.source===data?extra:null;
+  const next=additional?additional.nextPage:data?.nextPage;
+  const loadMore=async()=>{
+    if(!data||!next||moreBusy)return;
+    setMoreBusy(true);setMoreError(false);
+    try{
+      const result=await api.request<Membership>('/api/catalog/membership?page='+next);
+      setExtra({source:data,history:[...(additional?.history??[]),...result.history],nextPage:result.nextPage});
+    }catch{setMoreError(true);}finally{setMoreBusy(false);}
   };
-
-  const history = [
-    {
-      planName: "Premium Founder",
-      period: "12 Sep 2025 – 12 Oct 2025",
-      amount: "₹499",
-      paid: true,
-      id: 1,
-    },
-    {
-      planName: "Premium Trial",
-      period: "7 days",
-      amount: "Free",
-      paid: true,
-      id: 2,
-    },
-  ];
-
   return (
     <Screen scroll>
         <View style={styles.container}>
@@ -54,65 +44,28 @@ export default function SubscriptionHistoryScreen({ navigation }:NativeStackScre
           </View>
           <View style={styles.divider} />
 
-          <Text style={styles.preview}>Design preview · Example billing records</Text>
-
-          <View style={styles.card}>
-            <View style={styles.currentPlanBadge}>
-              <Text style={styles.currentPlanBadgeText}>Current Plan</Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', position: 'absolute', top: 18, right: 18 }}>
-              <View style={styles.activeDot} />
-              <Text style={styles.activeStatus}>Active</Text>
-            </View>
-            <Text style={styles.planLabel}>PLAN NAME</Text>
-            <Text style={styles.planName}>{currentPlan.name}</Text>
-            <View style={{ flexDirection: 'row', marginTop: 8, marginBottom: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>BILLING CYCLE</Text>
-                <Text style={styles.infoValue}>{currentPlan.billingCycle}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>NEXT BILLING DATE</Text>
-                <Text style={styles.infoValue}>{currentPlan.nextBillingDate}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>AMOUNT</Text>
-                <Text style={styles.infoValue}>{currentPlan.amount}</Text>
-              </View>
-            </View>
-            <TouchableOpacity onPress={()=>navigation.navigate('PlansScreen')} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}>
-              <Text style={styles.manageText}>View plans</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* History */}
-          <Text style={styles.sectionTitle}>Subscription History List</Text>
-          <View style={{ paddingBottom: 30 }}>
-            {history.map(item => (
-              <View style={styles.card} key={item.id}>
-                <Text style={styles.planLabel}>PLAN NAME</Text>
-                <Text style={styles.planName}>{item.planName}</Text>
-                <View style={{ flexDirection: 'row', marginTop: 8, marginBottom: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.infoLabel}>BILLING PERIOD</Text>
-                    <Text style={styles.infoValue}>{item.period}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.infoLabel}>AMOUNT</Text>
-                    <Text style={styles.infoValue}>{item.amount}</Text>
-                  </View>
-                  <View style={{ flex: 1, alignItems: 'flex-end', justifyContent: 'flex-start' }}>
-                    <View style={styles.paidBadge}>
-                      <Text style={styles.paidText}>PAID</Text>
-                    </View>
-                  </View>
-                </View>
-                <TouchableOpacity disabled accessibilityRole="button" accessibilityState={{disabled:true}}>
-                  <Text style={styles.downloadInvoice}>Download Invoice</Text>
+          {loading ? <ActivityIndicator color="#C58AFE" accessibilityLabel="Loading membership"/> :
+            error ? <TouchableOpacity onPress={refresh} accessibilityRole="button"><Text style={styles.preview}>Couldn’t load membership. Tap to retry.</Text></TouchableOpacity> :
+            data && <>
+              <View style={styles.card}>
+                <Text style={styles.planLabel}>CURRENT PLAN</Text>
+                <Text style={styles.planName}>{data.current.plan.name}</Text>
+                <Text style={styles.infoValue}>{data.current.expiresAt?'Expires '+new Date(data.current.expiresAt).toLocaleString():'No expiry'}</Text>
+                <TouchableOpacity onPress={()=>navigation.navigate('PlansScreen')} accessibilityRole="button">
+                  <Text style={styles.manageText}>View membership plans</Text>
                 </TouchableOpacity>
               </View>
-            ))}
-          </View>
+              <Text style={styles.sectionTitle}>Membership history</Text>
+              {[...data.history,...(additional?.history??[])].map(g=><View key={g.id} style={styles.card}>
+                <Text style={styles.planLabel}>{g.status.toUpperCase()}</Text>
+                <Text style={styles.planName}>{g.planName}</Text>
+                <Text style={styles.infoValue}>From {new Date(g.startsAt).toLocaleString()}</Text>
+                <Text style={styles.infoValue}>{g.status==='ended'?'Ended ':'Expires '}{new Date(g.status==='ended' && g.endedAt?g.endedAt:g.expiresAt).toLocaleString()}</Text>
+              </View>)}
+              {data.history.length===0 && <View style={styles.card}><Text style={styles.infoValue}>Free membership since {new Date(data.memberSince).toLocaleDateString()}</Text></View>}
+              {next ? <TouchableOpacity disabled={moreBusy} onPress={loadMore} accessibilityRole="button"><Text style={styles.preview}>{moreBusy?'Loading…':moreError?'Couldn’t load more. Retry':'Load more'}</Text></TouchableOpacity> : null}
+              <Text style={styles.preview}>Payment history will be available when checkout is enabled.</Text>
+            </>}
         </View>
     </Screen>
   );

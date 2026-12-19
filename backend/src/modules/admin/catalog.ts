@@ -1,0 +1,50 @@
+import {discounts,publishedPlans} from "./discounts";
+import {getMembership,freeId} from "./membership";
+import {Router} from "express";
+import {z} from "zod";
+import {prisma} from "../../lib/prisma";
+import {authenticate} from "../../middleware/auth";
+import {adminOnly} from "../../middleware/adminOnly";
+import {AppError} from "../../middleware/errorHandler";
+
+const plan = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(500),
+  pricePaise: z.number().int().min(0).max(2147483647),
+  interval: z.enum(["month","year","once"]),
+  features: z.array(z.string().trim().min(1).max(160)).max(40),
+  position: z.number().int().min(0).max(100000),
+  published: z.boolean(), popular: z.boolean(),
+});
+const orderBy = [{position:"asc"}, {id:"asc"}] as const;
+export const catalog = Router();
+catalog.get("/plans", authenticate, async (_req,res) => {
+  res.json(await publishedPlans());
+});
+catalog.get("/membership", authenticate, async (req,res)=>{
+  const {page}=z.object({page:z.coerce.number().int().min(1).max(1000000).default(1)}).parse(req.query);
+  res.json(await getMembership(req.user!.userId,page));
+});
+export const catalogAdmin = Router();
+catalogAdmin.use(authenticate, adminOnly);
+catalogAdmin.use("/discounts", discounts);
+catalogAdmin.get("/plans", async (_req,res) => {
+  res.json(await prisma.membershipPlan.findMany({orderBy:[...orderBy]}));
+});
+catalogAdmin.post("/plans", async (req,res) => {
+  res.status(201).json(await prisma.membershipPlan.create({data:plan.parse(req.body)}));
+});
+catalogAdmin.put("/plans/:id", async (req,res) => {
+  const data=plan.parse(req.body);
+  if(req.params.id===freeId && (data.pricePaise!==0 || !data.published)) throw new AppError(400,"The default Free plan must remain published and free.");
+  const result = await prisma.membershipPlan.updateMany({where:{id:req.params.id}, data});
+  if (!result.count) throw new AppError(404,"Plan not found");
+  res.sendStatus(204);
+});
+catalogAdmin.get("/discover-policy", async (_req,res) => {
+  res.json(await prisma.discoveryPolicy.findUniqueOrThrow({where:{id:1}}));
+});
+catalogAdmin.put("/discover-policy", async (req,res) => {
+  const data = z.strictObject({minExperience:z.number().int().min(0).max(100).nullable()}).parse(req.body);
+  res.json(await prisma.discoveryPolicy.update({where:{id:1},data}));
+});

@@ -6806,6 +6806,350 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Admin operations and membership catalog",
+      "description": "Set adminToken from administrator login. Use disposable accounts for member mutations. Run writes individually.",
+      "item": [
+        {
+          "name": "Dashboard by UTC date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/dashboard?from=2026-01-01&to=2026-12-31"
+          }
+        },
+        {
+          "name": "Search members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members?page=1"
+          }
+        },
+        {
+          "name": "Create test member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test member\",\n  \"email\": \"{{testMemberEmail}}\",\n  \"password\": \"{{testMemberPassword}}\",\n  \"roleSchemaId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Set member review status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members/{{operationsMemberId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adminVerified\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Permanently delete selected test member",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members/{{operationsMemberId}}"
+          }
+        },
+        {
+          "name": "Read Discover policy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/discover-policy"
+          }
+        },
+        {
+          "name": "Set minimum experience (null clears)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/discover-policy",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"minExperience\": 2\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin plan catalog",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/plans"
+          }
+        },
+        {
+          "name": "Create draft plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/plans",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Update selected plan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/plans/{{catalogPlanId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Read published plans as a member",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/plans"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Membership assignments and discounts",
+      "description": "Use disposable member and draft discount records. Assignments and discount prices are independent of checkout.",
+      "item": [
+        {
+          "name": "My membership and history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/membership?page=1"
+          }
+        },
+        {
+          "name": "Filter members on Free",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members?planId=free"
+          }
+        },
+        {
+          "name": "Read member membership",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members/{{operationsMemberId}}/membership"
+          }
+        },
+        {
+          "name": "Assign plan to test member",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members/{{operationsMemberId}}/membership",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{membershipPlanId}}\",\n  \"expiresAt\": \"{{membershipExpiry}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Return test member to Free",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/operations/members/{{operationsMemberId}}/membership",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"free\",\n  \"expiresAt\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "List discounts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/discounts"
+          }
+        },
+        {
+          "name": "Create disabled discount",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/discounts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{membershipPlanId}}\",\n  \"name\": \"Preview offer\",\n  \"kind\": \"percent\",\n  \"value\": 20,\n  \"startsAt\": \"2026-12-01T00:00:00Z\",\n  \"expiresAt\": \"{{membershipExpiry}}\",\n  \"enabled\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit discount",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/catalog/discounts/{{discountId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{membershipPlanId}}\",\n  \"name\": \"Preview offer\",\n  \"kind\": \"percent\",\n  \"value\": 20,\n  \"startsAt\": \"2026-12-01T00:00:00Z\",\n  \"expiresAt\": \"{{membershipExpiry}}\",\n  \"enabled\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Published catalog with current offers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder1Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/plans"
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -7116,6 +7460,41 @@
     {
       "key": "disposableMemberPassword",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "catalogPlanId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "operationsMemberId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testMemberEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testMemberPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "discountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "membershipPlanId",
+      "value": "premium",
+      "type": "string"
+    },
+    {
+      "key": "membershipExpiry",
+      "value": "2027-12-31T23:59:59Z",
       "type": "string"
     }
   ]

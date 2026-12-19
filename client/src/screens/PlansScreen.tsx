@@ -1,60 +1,36 @@
-import React from 'react';
+import React, {useCallback, useState} from 'react';
+import api from '../services/api';
+import {Plan,useMembership} from '../services/membership';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  ActivityIndicator,
   Image,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 
-
-const plans = [
-  {
-    price: '₹499',
-    label: 'PREMIUM PLAN',
-    popular: true,
-    features: [
-      'Unlimited swipes',
-      'Higher interest limit',
-      'See who liked you',
-      'Advanced filters',
-      'Rewind swipe',
-      'Ad-free experience',
-      'Monthly profile boost',
-      'Priority discovery',
-    ],
-    button: 'Upgrade to Premium',
-    bg: ['#3B0A4E', '#631C87'],
-  },
-  {
-    price: '₹999',
-    label: 'PRO PLAN',
-    popular: false,
-    features: [
-      'Unlimited interests',
-      'Featured profile badge',
-      'Global discovery',
-      'Profile analytics',
-      'Revenue visibility',
-    ],
-    button: 'Upgrade to Pro',
-    bg: ['#181829', '#631C87'],
-  },
-  {
-    price: 'Free', label: 'FREE PLAN', popular: false,
-    features: ['Profile creation', 'Limited swipes', 'Limited interests', 'Receive interests', 'Accept or reject interests', 'Chat after a match', 'Blurred likes', 'Ads enabled'],
-    button: 'Get started', bg: ['#171021', '#35203D'],
-  },
-];
 
 export default function PlansScreen() {
   const navigation = useNavigation<any>();
+  const membership=useMembership();
+  const [plans,setPlans] = useState<Plan[]>([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState(false);
+  const [retry,setRetry] = useState(0);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoading(true); setError(false);
+    api.request<Plan[]>('/api/catalog/plans').then(rows=>{if(active)setPlans(rows);})
+      .catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[retry]));
   return (
     <Screen>
         {/* Header */}
@@ -76,7 +52,7 @@ export default function PlansScreen() {
             Choose The Plan That{'\n'}Matches Your Intent
           </Text>
           <Text style={styles.subHeader}>
-            Plan preview · Purchases are unavailable.
+            Membership plans · Purchases are unavailable.
           </Text>
         </View>
         {/* Plans */}
@@ -85,18 +61,24 @@ export default function PlansScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ alignItems: 'center', paddingBottom: 42 }}
         >
-          {plans.map((plan, idx) => (
-            <PlanCard key={idx} plan={plan} />
-          ))}
+          {membership.loading ? <ActivityIndicator color="#C58AFE" accessibilityLabel="Loading membership"/> :
+            membership.error ? <TouchableOpacity onPress={membership.refresh}><Text style={styles.planDesc}>Couldn't load membership. Tap to retry.</Text></TouchableOpacity> :
+            membership.data && <Text style={[styles.planDesc,{marginVertical:10}]}>Current plan: {membership.data.current.plan.name}{membership.data.current.expiresAt ? ' · Expires '+new Date(membership.data.current.expiresAt).toLocaleDateString() : ' · No expiry'}</Text>}
+          {loading ? <ActivityIndicator accessibilityLabel="Loading plans" color="#C58AFE"/> :
+            error ? <TouchableOpacity accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={styles.planDesc}>Couldn’t load plans. Tap to retry.</Text></TouchableOpacity> :
+            plans.length ? plans.map(plan=><PlanCard key={plan.id} plan={plan} current={membership.data?.current.plan.id===plan.id && !membership.loading && !membership.error}/>) :
+            <Text style={styles.planDesc}>No membership plans are published yet.</Text>}
         </ScrollView>
     </Screen>
   );
 }
 
-function PlanCard({ plan }: {plan:(typeof plans)[number]}) {
+function PlanCard({plan,current}: {plan:Plan;current:boolean}) {
+  const price=plan.discount?.pricePaise??plan.pricePaise;
+  const format=(paise:number)=>'₹'+(paise/100).toLocaleString('en-IN');
   return (
     <LinearGradient
-      colors={plan.bg}
+      colors={plan.popular ? ['#3B0A4E','#631C87'] : ['#171021','#35203D']}
       start={{ x: 0, y: 0 }}
       end={{ x: 0.8, y: 1 }}
       style={styles.card}
@@ -115,16 +97,15 @@ function PlanCard({ plan }: {plan:(typeof plans)[number]}) {
       />
       {/* Price */}
       <Text style={styles.price}>
-        {plan.price}
-        {plan.price !== 'Free' && <Text style={styles.perMonth}> /month</Text>}
+        {plan.pricePaise ? format(price) : 'Free'}
+        {plan.pricePaise > 0 && <Text style={styles.perMonth}>{plan.interval==='once'?' one-time':' /'+plan.interval}</Text>}
       </Text>
+      {plan.discount && <View style={{marginVertical:6}}><Text style={[styles.planDesc,{textDecorationLine:'line-through'}]}>{format(plan.pricePaise)}</Text><Text style={styles.planDesc}>{plan.discount.name} · Until {new Date(plan.discount.expiresAt).toLocaleDateString()}</Text></View>}
       {/* Label */}
-      <Text style={styles.planLabel}>{plan.label}</Text>
+      <Text style={styles.planLabel}>{plan.name}</Text>
       {/* Description */}
       <Text style={styles.planDesc}>
-        {plan.popular
-          ? "Designed for users actively looking to build or join startups."
-          : plan.price === "Free" ? "Create your profile and discover people." : "Maximum visibility and deeper insights for faster decisions."}
+        {plan.description}
       </Text>
       {/* Features */}
       <View style={{ marginTop: 20, marginBottom: 20 }}>
@@ -148,7 +129,7 @@ function PlanCard({ plan }: {plan:(typeof plans)[number]}) {
           end={{ x: 1, y: 0 }}
           style={styles.upgradeBtnGradient}
         >
-          <Text style={styles.upgradeBtnText}>{plan.button}</Text>
+          <Text style={styles.upgradeBtnText}>{current?'Current plan':'Plan preview'}</Text>
         </LinearGradient>
       </TouchableOpacity>
 

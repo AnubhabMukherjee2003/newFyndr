@@ -1,3 +1,4 @@
+import {AppSettingsComponent} from './components/admin/app-settings/app-settings.component';
 import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './components/admin/admin-layout.component';
 import { AdminManagementComponent } from './components/admin/admin-management/admin-management.component';
@@ -29,6 +30,7 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: 'app-settings', component: AppSettingsComponent },
       { path: 'dashboard', component: DashboardComponent },
       { path: 'user-management', component: UserManagementComponent },
       { path: 'admin-management', component: AdminManagementComponent },

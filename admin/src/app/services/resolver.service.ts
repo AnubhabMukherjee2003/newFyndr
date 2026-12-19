@@ -24,6 +24,10 @@ export class ResolverService {
     return this.http.post(`${this.apiURL}/auth/login`, payload);
   }
 
+  refresh(): Observable<{accessToken:string}> {
+    return this.http.post<{accessToken:string}>(`${this.apiURL}/auth/refresh`, {}, {withCredentials:true});
+  }
+
   getMe(): Observable<any> {
     return this.http.get(`${this.apiURL}/users/me`);
   }

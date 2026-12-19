@@ -1,9 +1,10 @@
 
 <div class="space-y-6">
-  <div class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Demo data only. User actions on this page update local sample data and do not change real accounts.</div>
+  @if(actionError()){<p role="alert" class="text-red-700">{{actionError()}}</p>}
+  @if(state()){<p role="status">{{state()}}</p>}
   <!-- Filters are specific to User Management, so they stay here -->
   <div class="p-4 bg-white rounded-lg shadow-md">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <div class="md:col-span-2">
         <label for="search" class="sr-only">Search</label>
         <input 
@@ -20,23 +21,28 @@
           id="role"
           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
           (change)="onRoleChange($event)">
-          <option value="All">All Roles</option>
-          <option value="builder">Builder</option>
-          <option value="joiner">Joiner</option>
-          <option value="investor">Investor</option>
+          <option value="">All roles</option>
+          @for(role of roles();track role.id){<option [value]="role.id">{{role.roleName}}</option>}
         </select>
       </div>
+      <label><span class="sr-only">Filter by membership</span><select class="w-full px-3 py-2 border border-gray-300 rounded-lg" (change)="onPlanChange($event)">
+        <option value="">All plans</option>
+        @for(plan of planOptions();track plan.id){<option [value]="plan.id">{{plan.name}}</option>}
+      </select></label>
     </div>
   </div>
 
   <app-table
     [title]="'User Management'"
-    [data]="filteredUsers()"
+    [data]="rows()"
     [columns]="columns"
-    [addLabel]="'Add Demo User'"
+    [addLabel]="'Add member'"
     (addItem)="openAddUserModal()"
     (action)="handleUserAction($event)">
   </app-table>
+  <div class="flex items-center gap-4"><button class="border rounded p-2" [disabled]="page()<=1" (click)="page.set(page()-1)">Previous</button>
+    <span>Page {{page()}} · {{total()}} members</span><button class="border rounded p-2" [disabled]="page()*50>=total()" (click)="page.set(page()+1)">Next</button>
+    <button class="border rounded p-2" (click)="revision.set(revision()+1)">Refresh</button></div>
 </div>
 
 
@@ -64,11 +70,10 @@
           <select id="modal-role" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             (change)="newUserRole.set($any($event.target).value)">
             <option value="">— Select role —</option>
-            <option value="builder">Builder</option>
-            <option value="joiner">Joiner</option>
-            <option value="investor">Investor</option>
+            @for(role of roles();track role.id){@if(role.isActive){<option [value]="role.id">{{role.roleName}}</option>}}
           </select>
         </div>
+        <label class="block text-sm">Initial password<input class="block w-full border rounded p-2" type="password" autocomplete="new-password" [value]="password()" (input)="password.set($any($event.target).value)"></label>
         @if(newUserError()) {
           <p class="text-sm text-red-600">{{ newUserError() }}</p>
         }
@@ -77,10 +82,38 @@
         <button type="button" (click)="closeAddUserModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
           Cancel
         </button>
-        <button type="button" (click)="saveNewUser()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+        <button type="button" [disabled]="busy()" (click)="saveNewUser()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
           Save User
         </button>
       </div>
     </div>
+  </div>
+}
+
+@if(selected();as member){
+  <div class="fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-4">
+    <section class="bg-white rounded-xl shadow-xl w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto space-y-4">
+      <header class="flex justify-between items-center"><h2 class="text-xl font-semibold">Manage membership</h2><button [disabled]="busy() || membershipLoading()" (click)="selected.set(null)" aria-label="Close membership">✕</button></header>
+      <p class="text-gray-600">{{member.name}} · {{member.email}}</p>
+      @if(membershipError()){<p role="alert" class="text-red-600">{{membershipError()}}</p>}
+      @if(membershipLoading()){<p role="status">Loading membership…</p>}
+      @if(detail();as data){
+        <div class="bg-indigo-50 rounded-lg p-4"><strong>{{data.current.plan.name}}</strong><p>Expires {{data.current.expiresAt ? (data.current.expiresAt | date:'medium') : 'Never'}}</p></div>
+        <form class="space-y-3" (ngSubmit)="saveMembership()">
+          <label class="block">Assign plan<select class="block w-full p-2 rounded border" name="plan" [(ngModel)]="planId">
+            @for(p of planOptions();track p.id){@if(p.published){<option [value]="p.id">{{p.name}}</option>}}
+            @if(!data.current.plan.published){<option [value]="data.current.plan.id" disabled>{{data.current.plan.name}} (unpublished)</option>}
+          </select></label>
+          @if(planId!=='free'){<label class="block">Expiry (your local time)<input class="block w-full p-2 rounded border" required name="expiry" type="datetime-local" [(ngModel)]="expiry"></label>}
+          <p class="text-sm text-gray-500">Members automatically return to Free when their assignment expires.</p>
+          <button class="bg-indigo-600 text-white rounded-lg px-4 py-2" [disabled]="busy() || membershipLoading() || (planId!=='free' && !expiry)">Save membership</button>
+        </form>
+        <h3 class="font-semibold">Assignment history</h3>
+        @for(grant of data.history;track grant.id){
+          <div class="border-b pb-2"><strong>{{grant.planName}}</strong> · {{grant.status}}<p class="text-sm">{{grant.startsAt | date:'medium'}} — {{(grant.status==='ended' ? grant.endedAt : grant.expiresAt) | date:'medium'}}</p></div>
+        } @empty {<p class="text-gray-500">No paid-plan assignments yet.</p>}
+        @if(data.nextPage){<button [disabled]="membershipLoading()" class="border rounded p-2" (click)="loadMembership(data.nextPage!)">Load more</button>}
+      }
+    </section>
   </div>
 }
