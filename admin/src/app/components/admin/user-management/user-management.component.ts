@@ -7,9 +7,9 @@ import {Column} from '../shared/table/column.model';
 import {API_BASE_URL} from '../../../api-config.generated';
 import {AdminConfigurationService,RoleSchemaRecord} from '../../../services/admin-configuration.service';
 
-interface Plan {id:string;name:string;published:boolean}
+interface Plan {id:string;name:string;published:boolean;interval:'month'|'year'|'once'}
 interface Membership {plan:Plan;expiresAt:string|null;lastGrant:Grant|null}
-interface Grant {id:string;planName:string;startsAt:string;expiresAt:string;endedAt:string|null;status:string}
+interface Grant {id:string;planName:string;startsAt:string;expiresAt:string|null;endedAt:string|null;status:string}
 interface Member {id:string; name:string; email:string; roleSchema:{roleName:string}|null; isActive:boolean; adminVerified:boolean; createdAt:string;membership:Membership}
 @Component({selector:'app-user-management',templateUrl:'./user-management.component.html',imports:[TableComponent,FormsModule,DatePipe]})
 export class UserManagementComponent {
@@ -89,7 +89,9 @@ export class UserManagementComponent {
   private localDateTime(value:string){const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
   saveMembership(){
     const m=this.selected();if(!m||this.busy()||this.membershipLoading())return;
-    const date=this.planId==='free'?null:new Date(this.expiry);
+    const requiresExpiry=this.planOptions().find(p=>p.id===this.planId)?.interval!=='once'&&this.planId!=='free';
+    const date=this.planId==='free'||(!requiresExpiry&&!this.expiry)?null:new Date(this.expiry);
+    if(requiresExpiry&&!this.expiry){this.membershipError.set('Choose an expiry date.');return;}
     if(date&&(!Number.isFinite(date.getTime())||date.getTime()<=Date.now())){this.membershipError.set('Choose a future expiry date.');return;}
     this.busy.set(true);this.membershipError.set('');
     this.http.put(this.url+'/'+encodeURIComponent(m.id)+'/membership',{planId:this.planId,expiresAt:date?.toISOString()??null}).subscribe({
@@ -97,6 +99,7 @@ export class UserManagementComponent {
       error:e=>{this.busy.set(false);this.membershipError.set(e.error?.error||'Could not assign plan.');}
     });
   }
+  planNeedsExpiry(){return this.planId!=='free'&&this.planOptions().find(p=>p.id===this.planId)?.interval!=='once';}
   handleUserAction({action,item}:{action:string;item:Member}){
     if(this.busy())return;
     if(action==='membership'){this.openMembership(item);return;}

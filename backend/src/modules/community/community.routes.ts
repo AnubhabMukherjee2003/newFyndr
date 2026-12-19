@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { authenticate } from "../../middleware/auth";
 import { AppError } from "../../middleware/errorHandler";
+import { resolveEffectivePlan } from "../admin/membership";
 
 const router = Router();
 router.use(authenticate);
@@ -27,6 +28,8 @@ async function requireMatch(userId: string, peer: string) {
     );
 }
 router.get("/likes", async (req, res) => {
+  const plan=await prisma.$transaction(tx=>resolveEffectivePlan(tx,req.user!.userId));
+  if(!plan.canSeeWhoLiked) throw new AppError(403,"See who liked you is not included in your plan.");
   const rows = await prisma.interaction.findMany({
     where: {
       receiverId: req.user!.userId,

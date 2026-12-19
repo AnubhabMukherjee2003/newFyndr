@@ -120,4 +120,4 @@ Discover applies the administrator’s minimum years of experience alongside the
 
 ## Membership and discounts
 
-Plans shows the current membership and the best active price offer. Subscription history shows admin-assigned memberships, expiry, history and Free fallback. No payment is collected.
+Plans loads the published backend catalogue and structured entitlements. Users can confirm Free, Premium or Pro selection; the backend activates the selected published plan immediately without payment in this initial phase. The app updates only after the backend confirms the change and then refreshes current membership. Prices and limits are never hardcoded in the app. Subscription history shows the current plan, grant history, expiry/no-expiry and paginated older grants. No payment, invoice or transaction is created. Open Settings to view plans or subscription history; the PRO header action also opens the plan catalogue.

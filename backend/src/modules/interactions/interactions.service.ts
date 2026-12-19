@@ -2,7 +2,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
 import { candidateScoreSelect, scoreForViewer, viewerScoreSelect } from "../../domain/matching/profileScore";
-import { env } from "../../config/env";
+import { resolveEffectivePlan } from "../admin/membership";
+import { exceedsDailyLimit } from "../admin/membership.rules";
 
 export const publicPerson = {
   id: true,
@@ -35,19 +36,21 @@ async function swipe(
         return { matched: false, passed: type === "PASS" };
       throw new AppError(409, "Rewind your previous swipe first.");
     }
-    if (env.DAILY_SWIPE_LIMIT) {
-      const start = new Date();
-      start.setUTCHours(0, 0, 0, 0);
-      const count = await tx.swipeEvent.count({
-        where: { userId, createdAt: { gte: start } },
-      });
-      if (count >= env.DAILY_SWIPE_LIMIT)
-        throw new AppError(
-          429,
-          "Daily swipe limit reached. Try again tomorrow."
-        );
+    const now = new Date();
+    const plan = await resolveEffectivePlan(tx, userId, now);
+    const start = new Date(now);
+    start.setUTCHours(0, 0, 0, 0);
+    if (plan.swipeLimit !== -1) {
+      const count = await tx.swipeEvent.count({ where: { userId, createdAt: { gte: start } } });
+      if (exceedsDailyLimit(plan.swipeLimit,count))
+        throw new AppError(429, "Daily swipe limit reached. Try again tomorrow.");
     }
-    await tx.swipeEvent.create({ data: { userId, targetId } });
+    if (type === "LIKE" && plan.interestLimit !== -1) {
+      const count = await tx.swipeEvent.count({ where: { userId, isInterest: true, createdAt: { gte: start } } });
+      if (exceedsDailyLimit(plan.interestLimit,count))
+        throw new AppError(429, "Daily interest limit reached. Try again tomorrow.");
+    }
+    await tx.swipeEvent.create({ data: { userId, targetId, isInterest: type === "LIKE" } });
     const reverse = await tx.interaction.findUnique({
       where: {
         senderId_receiverId: { senderId: targetId, receiverId: userId },
@@ -91,6 +94,8 @@ export const superLike = (userId: string, target: string) =>
 export async function rewind(userId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const plan = await resolveEffectivePlan(tx, userId, new Date());
+    if (!plan.canRewindSwipe) throw new AppError(403, "Swipe rewind is not included in your plan.");
     const event = await tx.swipeEvent.findFirst({
       where: { userId, undone: false },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],

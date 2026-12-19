@@ -263,6 +263,7 @@ model SwipeEvent {
   targetId String
   createdAt DateTime @default(now())
   undone Boolean @default(false)
+  isInterest Boolean @default(false)
   @@index([userId, createdAt])
 }
 
@@ -278,6 +279,11 @@ model MembershipPlan {
   pricePaise Int
   interval String
   features String[] @default([])
+  swipeLimit Int @default(-1)
+  interestLimit Int @default(-1)
+  canSeeWhoLiked Boolean @default(false)
+  adsVisible Boolean @default(true)
+  canRewindSwipe Boolean @default(false)
   published Boolean @default(false)
   popular Boolean @default(false)
   position Int @default(0)
@@ -292,7 +298,7 @@ model MembershipGrant {
   planId String
   plan MembershipPlan @relation(fields:[planId],references:[id],onDelete:Restrict)
   startsAt DateTime @default(now())
-  expiresAt DateTime
+  expiresAt DateTime?
   endedAt DateTime?
   @@index([userId, startsAt])
 }

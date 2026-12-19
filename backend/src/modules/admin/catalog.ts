@@ -1,5 +1,5 @@
 import {discounts,publishedPlans} from "./discounts";
-import {getMembership,freeId} from "./membership";
+import {getMembership,freeId,selectMembership} from "./membership";
 import {Router} from "express";
 import {z} from "zod";
 import {prisma} from "../../lib/prisma";
@@ -13,17 +13,26 @@ const plan = z.strictObject({
   pricePaise: z.number().int().min(0).max(2147483647),
   interval: z.enum(["month","year","once"]),
   features: z.array(z.string().trim().min(1).max(160)).max(40),
+  swipeLimit: z.number().int().min(-1).max(2147483647),
+  interestLimit: z.number().int().min(-1).max(2147483647),
+  canSeeWhoLiked: z.boolean(),
+  adsVisible: z.boolean(),
+  canRewindSwipe: z.boolean(),
   position: z.number().int().min(0).max(100000),
   published: z.boolean(), popular: z.boolean(),
 });
 const orderBy = [{position:"asc"}, {id:"asc"}] as const;
 export const catalog = Router();
-catalog.get("/plans", authenticate, async (_req,res) => {
+catalog.get("/plans", async (_req,res) => {
   res.json(await publishedPlans());
 });
 catalog.get("/membership", authenticate, async (req,res)=>{
   const {page}=z.object({page:z.coerce.number().int().min(1).max(1000000).default(1)}).parse(req.query);
   res.json(await getMembership(req.user!.userId,page));
+});
+catalog.post("/membership/select", authenticate, async (req,res)=>{
+  const data=z.strictObject({planId:z.string().min(1).max(100)}).parse(req.body);
+  res.json(await selectMembership(req.user!.userId,data.planId));
 });
 export const catalogAdmin = Router();
 catalogAdmin.use(authenticate, adminOnly);

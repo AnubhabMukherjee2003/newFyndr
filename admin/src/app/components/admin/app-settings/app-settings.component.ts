@@ -6,10 +6,11 @@ import {API_BASE_URL} from '../../../api-config.generated';
 
 interface Plan {
   id:string; name:string; description:string; pricePaise:number; interval:'month'|'year'|'once';
-  features:string[]; published:boolean; popular:boolean; position:number;
+  features:string[]; swipeLimit:number; interestLimit:number; canSeeWhoLiked:boolean; adsVisible:boolean; canRewindSwipe:boolean;
+  published:boolean; popular:boolean; position:number;
 }
 interface Discount {id:string;planId:string;name:string;kind:'percent'|'fixed';value:number;startsAt:string;expiresAt:string;enabled:boolean}
-const empty = ():Plan=>({id:'',name:'',description:'',pricePaise:0,interval:'month',features:[],published:false,popular:false,position:0});
+const empty = ():Plan=>({id:'',name:'',description:'',pricePaise:0,interval:'month',features:[],swipeLimit:-1,interestLimit:-1,canSeeWhoLiked:false,adsVisible:true,canRewindSwipe:false,published:false,popular:false,position:0});
 @Component({selector:'app-settings',imports:[FormsModule,CurrencyPipe,DatePipe],templateUrl:'./app-settings.component.html',
  styles:[`
   :host{display:block;max-width:64rem}h1{font-size:1.8rem;font-weight:700}h2{font-size:1.25rem;font-weight:650}
@@ -68,6 +69,8 @@ export class AppSettingsComponent {
   edit(plan=empty()){this.draft={...plan};this.rupees=plan.pricePaise/100;this.featureText=plan.features.join('\n');this.editing.set(true);this.message.set('');}
   savePlan(){
     if(this.busy()||this.rupees===null)return;
+    if(!Number.isFinite(this.rupees)||this.rupees<0||!Number.isInteger(this.draft.swipeLimit)||this.draft.swipeLimit < -1||!Number.isInteger(this.draft.interestLimit)||this.draft.interestLimit < -1){this.message.set('Enter a valid price and limits. Limits must be -1 or greater.');return;}
+    if(this.draft.id==='free'&&(this.rupees!==0||!this.draft.published)){this.message.set('The Free plan must stay published at ₹0.');return;}
     const {id,...fields}=this.draft;
     const payload={...fields,pricePaise:Math.round(this.rupees*100),features:this.featureText.split('\n').map(f=>f.trim()).filter(Boolean)};
     const req=id?this.http.put(this.base+'/plans/'+encodeURIComponent(id),payload):this.http.post(this.base+'/plans',payload);

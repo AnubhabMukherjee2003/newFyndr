@@ -50,6 +50,7 @@ export default function SubscriptionHistoryScreen({ navigation }:NativeStackScre
               <View style={styles.card}>
                 <Text style={styles.planLabel}>CURRENT PLAN</Text>
                 <Text style={styles.planName}>{data.current.plan.name}</Text>
+                <Text style={styles.infoValue}>Started {new Date(data.current.startsAt??data.memberSince).toLocaleString()}</Text>
                 <Text style={styles.infoValue}>{data.current.expiresAt?'Expires '+new Date(data.current.expiresAt).toLocaleString():'No expiry'}</Text>
                 <TouchableOpacity onPress={()=>navigation.navigate('PlansScreen')} accessibilityRole="button">
                   <Text style={styles.manageText}>View membership plans</Text>
@@ -60,7 +61,7 @@ export default function SubscriptionHistoryScreen({ navigation }:NativeStackScre
                 <Text style={styles.planLabel}>{g.status.toUpperCase()}</Text>
                 <Text style={styles.planName}>{g.planName}</Text>
                 <Text style={styles.infoValue}>From {new Date(g.startsAt).toLocaleString()}</Text>
-                <Text style={styles.infoValue}>{g.status==='ended'?'Ended ':'Expires '}{new Date(g.status==='ended' && g.endedAt?g.endedAt:g.expiresAt).toLocaleString()}</Text>
+                <Text style={styles.infoValue}>{g.status==='ended'&&g.endedAt?'Ended '+new Date(g.endedAt).toLocaleString():g.expiresAt?'Expires '+new Date(g.expiresAt).toLocaleString():'No expiry'}</Text>
               </View>)}
               {data.history.length===0 && <View style={styles.card}><Text style={styles.infoValue}>Free membership since {new Date(data.memberSince).toLocaleDateString()}</Text></View>}
               {next ? <TouchableOpacity disabled={moreBusy} onPress={loadMore} accessibilityRole="button"><Text style={styles.preview}>{moreBusy?'Loading…':moreError?'Couldn’t load more. Retry':'Load more'}</Text></TouchableOpacity> : null}

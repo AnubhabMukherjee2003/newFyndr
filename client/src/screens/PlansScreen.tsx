@@ -1,6 +1,6 @@
 import React, {useCallback, useState} from 'react';
 import api from '../services/api';
-import {Plan,useMembership} from '../services/membership';
+import {Membership,Plan,useMembership} from '../services/membership';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
+  Alert,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
@@ -24,6 +25,24 @@ export default function PlansScreen() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState(false);
   const [retry,setRetry] = useState(0);
+  const [selecting,setSelecting] = useState<string|null>(null);
+  const [selectionError,setSelectionError] = useState('');
+  const selectPlan=(plan:Plan)=>Alert.alert(
+    `Select ${plan.name}?`,
+    'This plan will activate immediately without payment in this initial version.',
+    [{text:'Cancel',style:'cancel'},{text:'Activate plan',onPress:()=>{void activatePlan(plan);}}],
+  );
+  const activatePlan=async(plan:Plan)=>{
+    if(selecting)return;
+    setSelecting(plan.id);setSelectionError('');
+    try{
+      const selected=await api.request<Membership>('/api/catalog/membership/select',{method:'POST',body:JSON.stringify({planId:plan.id})});
+      membership.setData(selected);
+      await membership.refresh();
+      Alert.alert('Plan activated',`${plan.name} is now your current plan. No payment was made.`);
+    }catch(e){setSelectionError(e instanceof Error?e.message:'Could not select this plan. Please try again.');}
+    finally{setSelecting(null);}
+  };
   useFocusEffect(useCallback(() => {
     let active = true;
     setLoading(true); setError(false);
@@ -51,9 +70,7 @@ export default function PlansScreen() {
           <Text style={styles.header}>
             Choose The Plan That{'\n'}Matches Your Intent
           </Text>
-          <Text style={styles.subHeader}>
-            Membership plans · Purchases are unavailable.
-          </Text>
+          <Text style={styles.subHeader}>Plans activate immediately without payment in this initial version.</Text>
         </View>
         {/* Plans */}
         <ScrollView
@@ -61,19 +78,22 @@ export default function PlansScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ alignItems: 'center', paddingBottom: 42 }}
         >
-          {membership.loading ? <ActivityIndicator color="#C58AFE" accessibilityLabel="Loading membership"/> :
-            membership.error ? <TouchableOpacity onPress={membership.refresh}><Text style={styles.planDesc}>Couldn't load membership. Tap to retry.</Text></TouchableOpacity> :
-            membership.data && <Text style={[styles.planDesc,{marginVertical:10}]}>Current plan: {membership.data.current.plan.name}{membership.data.current.expiresAt ? ' · Expires '+new Date(membership.data.current.expiresAt).toLocaleDateString() : ' · No expiry'}</Text>}
+          {membership.loading && !membership.data ? <ActivityIndicator color="#C58AFE" accessibilityLabel="Loading membership"/> :
+            membership.data ? <>
+              <Text style={[styles.planDesc,{marginVertical:10}]}>Current plan: {membership.data.current.plan.name}{membership.data.current.expiresAt ? ' · Expires '+new Date(membership.data.current.expiresAt).toLocaleDateString() : ' · No expiry'}</Text>
+              {membership.error && <TouchableOpacity onPress={()=>void membership.refresh()}><Text style={styles.planDesc}>Couldn’t refresh membership. Tap to retry.</Text></TouchableOpacity>}
+            </> : membership.error ? <TouchableOpacity onPress={()=>void membership.refresh()}><Text style={styles.planDesc}>Couldn't load membership. Tap to retry.</Text></TouchableOpacity> : null}
+          {!!selectionError && <Text accessibilityRole="alert" style={styles.planDesc}>{selectionError}</Text>}
           {loading ? <ActivityIndicator accessibilityLabel="Loading plans" color="#C58AFE"/> :
             error ? <TouchableOpacity accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={styles.planDesc}>Couldn’t load plans. Tap to retry.</Text></TouchableOpacity> :
-            plans.length ? plans.map(plan=><PlanCard key={plan.id} plan={plan} current={membership.data?.current.plan.id===plan.id && !membership.loading && !membership.error}/>) :
+            plans.length ? plans.map(plan=><PlanCard key={plan.id} plan={plan} current={membership.data?.current.plan.id===plan.id && !membership.error} busy={selecting!==null} activating={selecting===plan.id} onSelect={()=>selectPlan(plan)}/>) :
             <Text style={styles.planDesc}>No membership plans are published yet.</Text>}
         </ScrollView>
     </Screen>
   );
 }
 
-function PlanCard({plan,current}: {plan:Plan;current:boolean}) {
+function PlanCard({plan,current,busy,activating,onSelect}: {plan:Plan;current:boolean;busy:boolean;activating:boolean;onSelect:()=>void}) {
   const price=plan.discount?.pricePaise??plan.pricePaise;
   const format=(paise:number)=>'₹'+(paise/100).toLocaleString('en-IN');
   return (
@@ -100,41 +120,38 @@ function PlanCard({plan,current}: {plan:Plan;current:boolean}) {
         {plan.pricePaise ? format(price) : 'Free'}
         {plan.pricePaise > 0 && <Text style={styles.perMonth}>{plan.interval==='once'?' one-time':' /'+plan.interval}</Text>}
       </Text>
-      {plan.discount && <View style={{marginVertical:6}}><Text style={[styles.planDesc,{textDecorationLine:'line-through'}]}>{format(plan.pricePaise)}</Text><Text style={styles.planDesc}>{plan.discount.name} · Until {new Date(plan.discount.expiresAt).toLocaleDateString()}</Text></View>}
+      {plan.discount && <View style={{marginVertical:6}}><Text style={[styles.planDesc,{textDecorationLine:'line-through'}]}>{format(plan.pricePaise)}</Text><Text style={styles.planDesc}>{plan.discount.name}{plan.discount.expiresAt?` · Until ${new Date(plan.discount.expiresAt).toLocaleDateString()}`:''}</Text></View>}
       {/* Label */}
       <Text style={styles.planLabel}>{plan.name}</Text>
       {/* Description */}
       <Text style={styles.planDesc}>
-        {plan.description}
+        {plan.description || 'Membership plan'}
       </Text>
-      {/* Features */}
       <View style={{ marginTop: 20, marginBottom: 20 }}>
-        {plan.features.map((feature, i) => (
-          <View style={styles.featureRow} key={i}>
-            <Icon
-              name="check-circle"
-              size={20}
-              color="#B762FE"
-              style={{ marginRight: 9 }}
-            />
-            <Text style={styles.featureText}>{feature}</Text>
-          </View>
-        ))}
+        <Entitlement name="Daily swipes" value={limitText(plan.swipeLimit)}/>
+        <Entitlement name="Daily interests" value={limitText(plan.interestLimit)}/>
+        <Entitlement name="See who liked" value={plan.canSeeWhoLiked?'Included':'Not included'}/>
+        <Entitlement name="Advertisements" value={plan.adsVisible?'Shown':'Hidden'}/>
+        <Entitlement name="Swipe rewind" value={plan.canRewindSwipe?'Included':'Not included'}/>
       </View>
-      {/* Button */}
-      <TouchableOpacity disabled accessibilityRole="button" accessibilityState={{disabled:true}} style={styles.upgradeBtn}>
+      <TouchableOpacity disabled={current||busy} onPress={onSelect} accessibilityRole="button" accessibilityState={{disabled:current||busy}} style={styles.upgradeBtn}>
         <LinearGradient
           colors={['#A23AFF', '#DD39E7']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.upgradeBtnGradient}
         >
-          <Text style={styles.upgradeBtnText}>{current?'Current plan':'Plan preview'}</Text>
+          <Text style={styles.upgradeBtnText}>{current?'Current Plan':activating?'Activating…':'Select Plan'}</Text>
         </LinearGradient>
       </TouchableOpacity>
 
     </LinearGradient>
   );
+}
+
+function limitText(value:number){return value===-1?'Unlimited':value===0?'Not included':`${value} per day`;}
+function Entitlement({name,value}:{name:string;value:string}){
+  return <View style={styles.featureRow}><Icon name="check-circle" size={20} color="#B762FE" style={{marginRight:9}}/><Text style={styles.featureText}>{name}: {value}</Text></View>;
 }
 
 const styles = StyleSheet.create({

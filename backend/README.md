@@ -618,7 +618,25 @@ Interactions record actions between users.
 | GET | `/media/asset/:id?ticket=…` | Download with the returned 10-minute ticket. Byte ranges are supported. |
 | GET | `/media/photo/:id/:version/:expires/:signature` | Download the signed photo path returned in Discover for a stored JPEG, PNG or WebP. |
 
-Messages and notices return up to 50 items with a `next` cursor for the optional `before` parameter. Read requests accept 1–100 IDs. The optional `DAILY_SWIPE_LIMIT` caps swipes per member per UTC day. Billing, plan-based entitlements and identity verification are pending.
+Messages and notices return up to 50 items with a `next` cursor for the optional `before` parameter. Read requests accept 1–100 IDs. Plan-based quotas supersede the legacy optional `DAILY_SWIPE_LIMIT` setting.
+
+## Membership plans and entitlements
+
+`MembershipPlan` is the source of truth for price, publication and structured entitlements. `swipeLimit` and `interestLimit` use `-1` for unlimited, `0` for disabled and positive daily limits. `canSeeWhoLiked`, `adsVisible` and `canRewindSwipe` are booleans. Legacy `features` remain available for old clients but are not used to enforce entitlements. Plan prices remain in paise.
+
+Every newly registered USER receives a Free `MembershipGrant` in the same transaction as account creation. Admin-created members also receive Free. Free grants have no expiry; existing users without a live grant resolve to Free, and the new migration backfills grants without replacing open memberships or deleting history. A paid grant that expires or ends resolves to Free.
+
+| Method | Endpoint | Access and behaviour |
+|---|---|---|
+| GET | `/api/catalog/plans` | Published plans only, ordered by position; includes structured entitlements and the applicable active discount. |
+| GET | `/api/catalog/membership?page=1` | Authenticated current effective plan, current grant, paginated grant history and `nextPage`. |
+| POST | `/api/catalog/membership/select` | Authenticated `{ "planId": "premium" }`; validates a published plan and changes the signed-in user's grant transactionally. |
+| GET, POST, PUT | `/api/admin/catalog/plans` and `/api/admin/catalog/plans/:id` | ADMIN only; list/create/update plans and entitlements. Free is protected at ₹0 and published. |
+| GET, PUT | `/api/admin/operations/members/:id/membership` | ADMIN only; inspect history or assign a plan and optional expiry. |
+
+During this initial phase plan selection activates Premium and Pro immediately without payment. This does not represent a payment and creates no payment record. Revisit the self-service endpoint before connecting a payment gateway. Month and year selections expire one calendar month or year after activation; one-time and Free plans do not expire unless an administrator supplies a date.
+
+Daily swipe and outgoing-interest limits are enforced in the interaction transaction using a UTC day boundary. `LIKE` and `PASS` consume swipe quota; `LIKE` and `SUPER LIKE` consume interest quota. `SwipeEvent.isInterest` preserves the outgoing-interest count when reciprocal likes become matches. User-row locks serialize requests for the same member. Rewind checks `canRewindSwipe` and retains mutual-match protection.
 
 The backend registers `GET /api/admin/roles/hints`, but its handler expects a missing route parameter. Use the role-specific propagation preview. Both [developer](postman/Finder_API_Simple_Developer_Collection.json) and [QA](postman/Finder_Postman_Collection_Organized.json) collections include the registered routes. See the [two-member test](test/README.md#two-member-postman-test).
 

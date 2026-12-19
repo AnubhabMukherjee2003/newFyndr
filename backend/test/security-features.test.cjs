@@ -9,6 +9,7 @@ process.env.OTP_HMAC_SECRET = 'test-otp-hmac-secret-at-least-32-characters-long'
 
 const {generateEmailOtp, hashEmailOtp, safeEqualHex} = require('../dist/modules/auth/otp.util.js');
 const {resolveIdentityStatus} = require('../dist/modules/identity-verification/identityVerification.rules.js');
+const {grantIsActive,alreadyOnPlan,exceedsDailyLimit,planExpiry} = require('../dist/modules/admin/membership.rules.js');
 
 test('signup OTP is six digits and HMAC-bound to the normalized email', () => {
   const otp = generateEmailOtp();
@@ -30,4 +31,36 @@ test('DigiLocker requires authenticated status plus Aadhaar request and consent'
   assert.equal(resolveIdentityStatus('PENDING', ['AADHAAR'], ['AADHAAR']), 'PENDING');
   assert.equal(resolveIdentityStatus('EXPIRED', [], []), 'EXPIRED');
   assert.equal(resolveIdentityStatus('CONSENT_DENIED', [], []), 'FAILED');
+});
+
+test('membership grant resolves to active only when open and unexpired', () => {
+  const now = new Date('2026-06-15T12:00:00.000Z');
+  assert.equal(grantIsActive({endedAt:null,expiresAt:null}, now), true);
+  assert.equal(grantIsActive({endedAt:null,expiresAt:new Date('2026-06-15T12:01:00.000Z')}, now), true);
+  assert.equal(grantIsActive({endedAt:null,expiresAt:new Date('2026-06-15T11:59:00.000Z')}, now), false);
+  assert.equal(grantIsActive({endedAt:now,expiresAt:null}, now), false);
+  assert.equal(grantIsActive(undefined, now), false);
+});
+
+test('daily entitlement limits handle unlimited, disabled and finite values', () => {
+  assert.equal(exceedsDailyLimit(-1, 100000), false);
+  assert.equal(exceedsDailyLimit(0, 0), true);
+  assert.equal(exceedsDailyLimit(5, 4), false);
+  assert.equal(exceedsDailyLimit(5, 5), true);
+});
+
+test('reselecting the same active plan is idempotent', () => {
+  const now = new Date('2026-06-15T12:00:00.000Z');
+  const grant = {planId:'premium',endedAt:null,expiresAt:new Date('2026-07-15T12:00:00.000Z')};
+  assert.equal(alreadyOnPlan(grant,'premium',now), true);
+  assert.equal(alreadyOnPlan(grant,'pro',now), false);
+  assert.equal(alreadyOnPlan({...grant,expiresAt:new Date('2026-06-14T12:00:00.000Z')},'premium',now), false);
+});
+
+test('plan expiry uses calendar intervals and leaves Free and one-time grants open', () => {
+  const jan31 = new Date('2027-01-31T12:30:00.000Z');
+  assert.equal(planExpiry('free','month',jan31), null);
+  assert.equal(planExpiry('lifetime','once',jan31), null);
+  assert.equal(planExpiry('premium','month',jan31).toISOString(), '2027-02-28T12:30:00.000Z');
+  assert.equal(planExpiry('premium','year',new Date('2028-02-29T12:30:00.000Z')).toISOString(), '2029-02-28T12:30:00.000Z');
 });

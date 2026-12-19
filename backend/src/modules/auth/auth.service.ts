@@ -11,8 +11,15 @@ export async function register(name: string, email: string, password: string) {
   const emailLower = email.toLowerCase().trim();
   const passwordHash = await bcrypt.hash(password, 12);
   try {
-    const user = await prisma.user.create({
-      data: { name, email: emailLower, passwordHash, emailVerified: false },
+    const user = await prisma.$transaction(async (tx) => {
+      const free = await tx.membershipPlan.findUniqueOrThrow({ where: { id: "free" } });
+      if (!free.published || free.pricePaise !== 0) throw new AppError(500, "Default Free plan is not configured");
+      return tx.user.create({
+        data: {
+          name, email: emailLower, passwordHash, emailVerified: false,
+          membershipGrants: { create: { planId: free.id, startsAt: new Date(), expiresAt: null } },
+        },
+      });
     });
     try {
       await issueSignupOtp(user.id, emailLower);

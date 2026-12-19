@@ -8,7 +8,7 @@ The admin uses `API_URL` from `admin/.env`. Sign in with a backend administrator
 
 - **Dashboard** shows dated member registrations by role, directed interests and unique mutual matches. Revenue reporting awaits billing.
 - **User Management** searches real members, creates accounts, updates their active or manual review status, and permanently deletes a selected member after confirmation. Manual review is separate from government ID verification.
-- **Discover & plans** sets the minimum experience in years and manages membership plan names, INR prices, intervals, benefits, ordering and publication. The app shows published plans on opening its membership page.
+- **Discover & plans** sets the minimum experience and manages membership plan names, INR prices, intervals, legacy display benefits, daily swipe and interest quotas, who-liked visibility, ad visibility, rewind access, ordering, popularity and publication. The Free plan stays published at ₹0. Quotas use `-1` for unlimited, `0` for disabled and positive values for per-day limits.
 
 ## Chat release handoff
 
@@ -16,7 +16,7 @@ Deploy the backend and mobile chat changes using the [backend guide](../backend/
 
 ## Membership and discounts
 
-User Management includes active plan and expiry columns, plan filtering and a membership editor/history. Free is assigned automatically to every member and is the fallback on expiry. Discover & plans includes scheduled percent and fixed INR discounts.
+User Management includes active plan and expiry columns, plan filtering, transactional membership assignment and paginated membership history. Free is assigned during registration and to admin-created members; missing or expired memberships resolve to Free. Discover & plans includes scheduled percent and fixed INR discounts. Selecting Premium or Pro in the mobile app activates it immediately without payment in this initial phase; no payment is claimed or recorded.
 
 ## Styling and sessions
 

@@ -3,12 +3,13 @@ import {useFocusEffect} from '@react-navigation/native';
 import api from './api';
 
 export interface Plan {
-  id:string; name:string; description:string; pricePaise:number; interval:'month'|'year'|'once';
-  popular:boolean; features:string[];
-  discount?:{name:string;pricePaise:number;expiresAt:string}|null;
+  id:string; name:string; description:string|null; pricePaise:number; interval:'month'|'year'|'once';
+  swipeLimit:number; interestLimit:number; canSeeWhoLiked:boolean; adsVisible:boolean; canRewindSwipe:boolean;
+  published:boolean; popular:boolean; position:number; features?:string[];
+  discount?:{name:string;pricePaise:number;expiresAt?:string}|null;
 }
 export interface Grant {
-  id:string; planName:string; startsAt:string; expiresAt:string; endedAt:string|null;
+  id:string; planName:string; startsAt:string; expiresAt:string|null; endedAt:string|null;
   status:'active'|'expired'|'ended';
 }
 export interface Membership {
@@ -21,14 +22,12 @@ export function useMembership(){
   const [data,setData]=useState<Membership|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState(false);
-  const [revision,setRevision]=useState(0);
-  useFocusEffect(useCallback(()=>{
-    let active=true;
+  const refresh=useCallback(async()=>{
     setLoading(true);setError(false);
-    api.request<Membership>('/api/catalog/membership').then(result=>{if(active)setData(result);})
-      .catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});
-    return ()=>{active=false;};
-  },[revision]));
-  const refresh=()=>setRevision(n=>n+1);
-  return {data,loading,error,refresh};
+    try{const result=await api.request<Membership>('/api/catalog/membership');setData(result);return result;}
+    catch{setError(true);return null;}
+    finally{setLoading(false);}
+  },[]);
+  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
+  return {data,loading,error,refresh,setData};
 }

@@ -16,7 +16,7 @@ members.get("/members", async (req,res) => {
   const q = z.object({page:z.coerce.number().int().min(1).max(1000000).default(1),
     search:z.string().trim().max(200).default(""),roleId:z.string().optional(),planId:z.string().optional()}).parse(req.query);
   const now=new Date();
-  const activeGrant={endedAt:null,expiresAt:{gt:now}};
+  const activeGrant={endedAt:null,OR:[{expiresAt:null},{expiresAt:{gt:now}}]};
   const where: Prisma.UserWhereInput = {role:"USER", roleSchemaId:q.roleId,
     ...(q.planId && {membershipGrants:q.planId==="free"?{none:activeGrant}:{some:{...activeGrant,planId:q.planId}}}),
     ...(q.search && {OR:[{email:{contains:q.search,mode:"insensitive"}},{name:{contains:q.search,mode:"insensitive"}}]})};
@@ -31,7 +31,12 @@ members.post("/members", async (req,res) => {
     throw new AppError(400,"Choose an active role");
   try {
     const passwordHash = await bcrypt.hash(data.password,12);
-    const {membershipGrants,...member}=await prisma.user.create({data:{name:data.name,email:data.email.toLowerCase(),passwordHash,roleSchemaId:data.roleSchemaId},select});
+    const {membershipGrants,...member}=await prisma.$transaction(async tx=>{
+      const free=await tx.membershipPlan.findUniqueOrThrow({where:{id:"free"}});
+      if(!free.published || free.pricePaise!==0) throw new AppError(500,"Default Free plan is not configured");
+      return tx.user.create({data:{name:data.name,email:data.email.toLowerCase(),passwordHash,roleSchemaId:data.roleSchemaId,
+        membershipGrants:{create:{plan:{connect:{id:free.id}},startsAt:new Date(),expiresAt:null}}},select});
+    });
     res.status(201).json({...member,membership:membership(await freePlan(),membershipGrants[0],new Date())});
   } catch(e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code==="P2002") throw new AppError(409,"Email already registered");

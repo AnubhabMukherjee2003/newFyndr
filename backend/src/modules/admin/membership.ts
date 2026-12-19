@@ -1,6 +1,7 @@
 import {Prisma} from "@prisma/client";
 import {prisma} from "../../lib/prisma";
 import {AppError} from "../../middleware/errorHandler";
+import {alreadyOnPlan,grantIsActive,planExpiry} from "./membership.rules";
 
 export const freeId = "free";
 const includePlan = {plan:true} as const;
@@ -8,18 +9,30 @@ type Grant = Prisma.MembershipGrantGetPayload<{include:typeof includePlan}>;
 type Plan = Prisma.MembershipPlanGetPayload<{}>;
 export const latestGrant = {orderBy:[{startsAt:"desc"},{id:"desc"}],take:1,include:includePlan} satisfies Prisma.User$membershipGrantsArgs;
 
+function grantStatus(grant:Grant, now:Date) {
+  if (grant.endedAt && (!grant.expiresAt || grant.endedAt < grant.expiresAt)) return "ended" as const;
+  if (grant.expiresAt && grant.expiresAt <= now) return "expired" as const;
+  return "active" as const;
+}
+
 export function membership(free:Plan, latest:Grant|undefined, now:Date) {
-  const active = latest && !latest.endedAt && latest.expiresAt > now;
+  const active = grantIsActive(latest,now);
   return {
-    plan: active ? latest.plan : free,
-    expiresAt: active ? latest.expiresAt : null,
-    startsAt: active ? latest.startsAt : null,
+    plan: active ? latest!.plan : free,
+    expiresAt: active ? latest!.expiresAt : null,
+    startsAt: active ? latest!.startsAt : null,
     lastGrant: latest ? {
       id:latest.id, planName:latest.plan.name, startsAt:latest.startsAt,
       expiresAt:latest.expiresAt, endedAt:latest.endedAt,
-      status:latest.endedAt && latest.endedAt < latest.expiresAt ? "ended" : latest.expiresAt <= now ? "expired" : "active"
+      status:grantStatus(latest,now)
     } : null
   };
+}
+
+export async function resolveEffectivePlan(tx:Prisma.TransactionClient,userId:string,now=new Date()) {
+  const grant=await tx.membershipGrant.findFirst({where:{userId,endedAt:null},include:{plan:true},orderBy:[{startsAt:"desc"},{id:"desc"}]});
+  if(grantIsActive(grant,now)) return grant!.plan;
+  return tx.membershipPlan.findUniqueOrThrow({where:{id:freeId}});
 }
 
 export function freePlan() {
@@ -38,24 +51,42 @@ export async function getMembership(userId:string, page=1) {
     current:membership(free,user.membershipGrants[0],now),
     memberSince:user.createdAt,
     history:history.slice(0,50).map(g=>({id:g.id,planName:g.plan.name,startsAt:g.startsAt,expiresAt:g.expiresAt,endedAt:g.endedAt,
-      status:g.endedAt && g.endedAt < g.expiresAt ? "ended" : g.expiresAt <= now ? "expired" : "active"})),
+      status:grantStatus(g,now)})),
     nextPage:history.length>50 ? page+1 : null
   };
+}
+
+async function assignWithinTransaction(tx:Prisma.TransactionClient,userId:string,planId:string,expiresAt:Date|null) {
+  const now = new Date();
+  const plan=await tx.membershipPlan.findUnique({where:{id:planId}});
+  if (!plan?.published) throw new AppError(400,"Choose a published plan.");
+  if (planId===freeId && (plan.pricePaise!==0 || expiresAt)) throw new AppError(400,"Free must remain free and has no expiry.");
+  if (planId!==freeId && plan.interval!=="once" && (!expiresAt || expiresAt<=now)) throw new AppError(400,"Choose a future expiry date.");
+  const open=await tx.membershipGrant.findFirst({where:{userId,endedAt:null}});
+  if (open && open.planId===planId && (open.expiresAt?.getTime() ?? null)===(expiresAt?.getTime() ?? null)) return;
+  if (open) await tx.membershipGrant.update({where:{id:open.id},data:{endedAt:now}});
+  await tx.membershipGrant.create({data:{userId,planId,startsAt:now,expiresAt}});
 }
 
 export async function assignMembership(userId:string,planId:string,expiresAt:Date|null) {
   return prisma.$transaction(async tx=>{
     const locked = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "User" WHERE id=${userId} AND role='USER' FOR UPDATE`;
     if (!locked.length) throw new AppError(404,"Member not found");
-    const now = new Date();
-    if (planId!==freeId && (!expiresAt || expiresAt<=now)) throw new AppError(400,"Choose a future expiry date.");
-    const plan=await tx.membershipPlan.findUnique({where:{id:planId}});
-    if (!plan?.published) throw new AppError(400,"Choose a published plan.");
-    if (planId===freeId && expiresAt) throw new AppError(400,"Free has no expiry.");
-    // Repeating an assignment with the same expiry is idempotent.
-    const open=await tx.membershipGrant.findFirst({where:{userId,endedAt:null}});
-    if (open && open.planId===planId && open.expiresAt.getTime()===expiresAt?.getTime()) return;
-    if (open) await tx.membershipGrant.update({where:{id:open.id},data:{endedAt:now}});
-    if (planId!==freeId && expiresAt) await tx.membershipGrant.create({data:{userId,planId,startsAt:now,expiresAt}});
+    await assignWithinTransaction(tx,userId,planId,expiresAt);
   },{maxWait:15000,timeout:20000});
+}
+
+export async function selectMembership(userId:string,planId:string) {
+  await prisma.$transaction(async tx=>{
+    const locked=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "User" WHERE id=${userId} AND role='USER' FOR UPDATE`;
+    if(!locked.length) throw new AppError(404,"Member not found");
+    const plan=await tx.membershipPlan.findUnique({where:{id:planId}});
+    if(!plan?.published) throw new AppError(400,"Choose a published plan.");
+    const now=new Date();
+    const current=await tx.membershipGrant.findFirst({where:{userId,endedAt:null,OR:[{expiresAt:null},{expiresAt:{gt:now}}]}});
+    if(alreadyOnPlan(current,planId,now))return;
+    const expiresAt=planExpiry(plan.id,plan.interval,new Date());
+    await assignWithinTransaction(tx,userId,planId,expiresAt);
+  },{maxWait:15000,timeout:20000});
+  return getMembership(userId);
 }

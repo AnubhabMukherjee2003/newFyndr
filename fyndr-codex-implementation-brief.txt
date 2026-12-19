@@ -1,0 +1,550 @@
+CODEX IMPLEMENTATION BRIEF — FY NDR / FINDR BACKEND
+Features: Cashfree DigiLocker identity verification + signup email OTP resend
+
+IMPORTANT SECURITY NOTICE
+The Resend API key pasted in the chat is exposed. Revoke/rotate it in Resend immediately. Do not copy the exposed key into source code, this document, Git, logs, or frontend code. Store the replacement as RESEND_API_KEY in the backend environment only. The Cashfree Client Secret must also remain backend-only; rotate it if it was previously exposed.
+
+PROJECT CONTEXT
+This is an existing Fyndr/Finder backend. It uses Node.js, Express, TypeScript, Prisma and PostgreSQL. There is an existing authentication/signup flow and an existing User model. Do not create a separate demo login, a parallel user table, or a new authentication system.
+
+FIRST ACTION — INSPECT THE REPOSITORY
+1. Read package.json, Prisma schema, auth routes/controllers/services, signup flow, email service, validation middleware, auth middleware, error handling and existing tests.
+2. Identify the actual User primary key, email field, password/signup state, existing OTP model/table, existing mail provider abstraction, route naming and response conventions.
+3. Reuse existing architecture and naming. If email OTP already exists, extend it rather than duplicating it.
+4. Check whether "DP" in the request means the User database/schema. The intended change here is to update the existing Prisma User record with identity-verification fields. Do not add a profile-picture field unless the repository already has a profile-picture requirement.
+5. Implement both features, add migrations and tests, and report the exact changed files and commands run.
+6. Do not change unrelated APIs or break existing login/signup behaviour.
+
+============================================================
+FEATURE 1 — CASHFREE DIGILOCKER IDENTITY VERIFICATION
+============================================================
+
+GOAL
+A logged-in Fyndr user can click "Verify identity", complete Cashfree DigiLocker authentication and Aadhaar document consent, and receive a verified tick in Fyndr.
+
+The application does NOT need to download or store the Aadhaar document or demographic information. Do not request the document retrieval endpoint. Do not store Aadhaar number, OTP, name, DOB, gender, mobile number, or document contents.
+
+The previous live test succeeded with:
+- POST https://api.cashfree.com/verification/digilocker
+- Headers: x-client-id, x-client-secret, Content-Type: application/json
+- JSON body:
+  {
+    "verification_id": "<unique-id>",
+    "redirect_url": "<configured-frontend-callback-url>",
+    "user_flow": "signup",
+    "document_requested": ["AADHAAR"]
+  }
+- Successful create response contained url, verification_id, reference_id, status=PENDING.
+- GET https://api.cashfree.com/verification/digilocker?verification_id=<id>
+- Successful status response contained status=AUTHENTICATED, document_requested=["AADHAAR"], document_consent=["AADHAAR"].
+Use Cashfree sandbox/production base URL from environment. These request shapes match the user's successful test; check current Cashfree documentation before adding untested fields or webhook handling.
+
+PRISMA MODEL CHANGE
+Adapt to the existing schema and enum conventions. Suggested fields:
+
+enum IdentityVerificationStatus {
+  NOT_STARTED
+  PENDING
+  VERIFIED
+  FAILED
+  EXPIRED
+}
+
+model User {
+  // preserve all existing fields and relations
+
+  identityVerificationStatus IdentityVerificationStatus @default(NOT_STARTED)
+  identityVerifiedAt         DateTime?
+  cashfreeVerificationId     String? @unique
+  cashfreeReferenceId        Int?
+}
+
+Do not replace or rename existing User fields. If the project uses snake_case mappings, follow that convention. If a separate IdentityVerification model is more appropriate because users can retry and history is needed, explain the trade-off and implement it consistently. For the basic requirement, the User fields above are sufficient.
+
+Do not add both isVerified and identityVerificationStatus unless there is a strong existing compatibility requirement. Derive the boolean in API responses:
+isVerified = user.identityVerificationStatus === "VERIFIED"
+
+MIGRATION
+Create a Prisma migration and run prisma generate. Existing users must default to NOT_STARTED. Do not mark existing users verified.
+
+ENVIRONMENT VARIABLES
+Add documented backend-only variables:
+CASHFREE_ENV=sandbox | production
+CASHFREE_CLIENT_ID=...
+CASHFREE_CLIENT_SECRET=...
+CASHFREE_REDIRECT_URL=https://<frontend-domain>/settings/verification/callback
+
+Never expose credentials through API responses or frontend environment variables. Ensure .env is gitignored.
+
+BACKEND MODULE / FILE STRUCTURE
+Follow existing structure. A reasonable structure if no equivalent exists:
+src/modules/identity-verification/
+  identityVerification.routes.ts
+  identityVerification.controller.ts
+  identityVerification.service.ts
+  cashfree.client.ts
+  identityVerification.validation.ts
+
+Use the existing authenticated-user middleware on every endpoint. Obtain userId from req.user (or the project's established auth context), never from request body.
+
+API CONTRACT
+
+1) POST /api/identity-verification/start
+Auth required.
+- Reject if user already VERIFIED.
+- Generate a cryptographically random unique verification_id, e.g. "fyndr-" + crypto.randomUUID().
+- Create Cashfree DigiLocker session requesting only AADHAAR.
+- Store verification ID and Cashfree reference ID against the authenticated user; set status PENDING.
+- Return only:
+  {
+    "status": "PENDING",
+    "redirectUrl": "<Cashfree hosted URL>"
+  }
+- Do not return provider user_details or any PII.
+- Handle Cashfree errors without leaking secrets or full provider payloads.
+- Prevent accidental duplicate active sessions, or define a safe retry policy.
+
+2) POST /api/identity-verification/status
+Auth required.
+- Do not accept a verification_id from the client.
+- Load the verification ID from the authenticated user's database record.
+- Call Cashfree status endpoint server-to-server.
+- Mark VERIFIED only if all are true:
+  response.status === "AUTHENTICATED"
+  response.document_requested includes "AADHAAR"
+  response.document_consent includes "AADHAAR"
+- Set identityVerifiedAt to server timestamp.
+- If Cashfree reports EXPIRED, set EXPIRED.
+- If Cashfree reports CONSENT_DENIED or another final failure state, set FAILED.
+- Otherwise keep PENDING.
+- Return only status/isVerified/verifiedAt. Never return user_details, Aadhaar fields, or the full Cashfree response.
+- Use a database transaction where needed.
+- Make the status operation idempotent.
+
+3) GET /api/identity-verification/status (optional)
+Auth required. Return the locally stored status only; do not call Cashfree on every profile fetch.
+
+CALLBACK / REDIRECT
+Cashfree redirects to CASHFREE_REDIRECT_URL and may append verification_id as a query parameter.
+- Frontend callback must call the authenticated backend status endpoint.
+- The backend must ignore a browser-supplied ID and use the ID saved for the logged-in user.
+- A redirect is NOT proof of successful verification.
+- Never update VERIFIED based only on query parameters or frontend state.
+- If browser session/auth cookie is involved, ensure callback navigation works with the app's actual cookie/CORS configuration.
+- Prefer a dedicated callback route rather than the homepage.
+
+CASHFREE CLIENT — TYPESCRIPT REFERENCE
+Adapt imports, fetch/HTTP client, config and error handling to the repository. Node 20+ has global fetch.
+
+--- cashfree.client.ts ---
+
+import crypto from "node:crypto";
+
+const baseUrl =
+  process.env.CASHFREE_ENV === "production"
+    ? "https://api.cashfree.com/verification"
+    : "https://sandbox.cashfree.com/verification";
+
+function cashfreeHeaders() {
+  const clientId = process.env.CASHFREE_CLIENT_ID;
+  const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    throw new Error("Cashfree credentials are not configured");
+  }
+
+  return {
+    "Content-Type": "application/json",
+    "x-client-id": clientId,
+    "x-client-secret": clientSecret,
+  };
+}
+
+export async function createDigilockerSession(verificationId: string) {
+  const response = await fetch(`${baseUrl}/digilocker`, {
+    method: "POST",
+    headers: cashfreeHeaders(),
+    body: JSON.stringify({
+      verification_id: verificationId,
+      redirect_url: process.env.CASHFREE_REDIRECT_URL,
+      user_flow: "signup",
+      document_requested: ["AADHAAR"],
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  const body = await response.json().catch(() => ({}));
+
+  if (!response.ok || !body?.url) {
+    // Log only status and a safe provider error code/request ID if available.
+    // Never log credentials, Aadhaar data, user_details or the full response.
+    throw new Error(`Cashfree DigiLocker session creation failed (${response.status})`);
+  }
+
+  return {
+    url: String(body.url),
+    referenceId: body.reference_id == null ? null : Number(body.reference_id),
+  };
+}
+
+export async function getDigilockerStatus(verificationId: string) {
+  const url = new URL(`${baseUrl}/digilocker`);
+  url.searchParams.set("verification_id", verificationId);
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: cashfreeHeaders(),
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  const body = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(`Cashfree DigiLocker status failed (${response.status})`);
+  }
+
+  // Return only the fields required by the service; discard demographic details.
+  return {
+    status: String(body?.status ?? "").toUpperCase(),
+    documentRequested: Array.isArray(body?.document_requested)
+      ? body.document_requested.map(String)
+      : [],
+    documentConsent: Array.isArray(body?.document_consent)
+      ? body.document_consent.map(String)
+      : [],
+  };
+}
+
+export function newVerificationId() {
+  return `fyndr-${crypto.randomUUID()}`;
+}
+
+--- end cashfree.client.ts ---
+
+SERVICE LOGIC — TYPESCRIPT REFERENCE
+Use the repository's Prisma singleton and actual field names. This is a behavioural reference, not permission to create a second Prisma client.
+
+--- identityVerification.service.ts (core logic) ---
+
+import { PrismaClient, IdentityVerificationStatus } from "@prisma/client";
+import {
+  createDigilockerSession,
+  getDigilockerStatus,
+  newVerificationId,
+} from "./cashfree.client";
+
+const prisma = new PrismaClient(); // Prefer importing the existing shared Prisma singleton.
+
+export async function startIdentityVerification(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new Error("USER_NOT_FOUND");
+
+  if (user.identityVerificationStatus === IdentityVerificationStatus.VERIFIED) {
+    throw new Error("ALREADY_VERIFIED");
+  }
+
+  const verificationId = newVerificationId();
+  const session = await createDigilockerSession(verificationId);
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      identityVerificationStatus: IdentityVerificationStatus.PENDING,
+      identityVerifiedAt: null,
+      cashfreeVerificationId: verificationId,
+      cashfreeReferenceId: session.referenceId,
+    },
+  });
+
+  return { status: "PENDING" as const, redirectUrl: session.url };
+}
+
+export async function refreshIdentityVerification(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new Error("USER_NOT_FOUND");
+  if (!user.cashfreeVerificationId) throw new Error("NO_VERIFICATION_SESSION");
+
+  if (user.identityVerificationStatus === IdentityVerificationStatus.VERIFIED) {
+    return {
+      status: "VERIFIED" as const,
+      isVerified: true,
+      verifiedAt: user.identityVerifiedAt,
+    };
+  }
+
+  const provider = await getDigilockerStatus(user.cashfreeVerificationId);
+  const aadhaarRequested = provider.documentRequested.includes("AADHAAR");
+  const aadhaarConsented = provider.documentConsent.includes("AADHAAR");
+
+  let nextStatus: IdentityVerificationStatus = IdentityVerificationStatus.PENDING;
+  let verifiedAt: Date | null = null;
+
+  if (
+    provider.status === "AUTHENTICATED" &&
+    aadhaarRequested &&
+    aadhaarConsented
+  ) {
+    nextStatus = IdentityVerificationStatus.VERIFIED;
+    verifiedAt = new Date();
+  } else if (provider.status === "EXPIRED") {
+    nextStatus = IdentityVerificationStatus.EXPIRED;
+  } else if (
+    provider.status === "CONSENT_DENIED" ||
+    provider.status === "FAILED"
+  ) {
+    nextStatus = IdentityVerificationStatus.FAILED;
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      identityVerificationStatus: nextStatus,
+      identityVerifiedAt: verifiedAt,
+    },
+  });
+
+  return {
+    status: updated.identityVerificationStatus,
+    isVerified: updated.identityVerificationStatus === "VERIFIED",
+    verifiedAt: updated.identityVerifiedAt,
+  };
+}
+
+--- end service logic ---
+
+IMPORTANT CODE REVIEW NOTES FOR FEATURE 1
+- Reuse the existing shared Prisma client; do not instantiate a new PrismaClient in each module.
+- Check actual User primary key type; the sample uses string id only as an illustration.
+- Prisma enum values must match schema exactly.
+- Consider concurrency: two simultaneous start requests must not overwrite each other. Use a transaction/conditional update or serialize requests if the current architecture supports it.
+- Do not allow a previously expired/failed verification response to downgrade a VERIFIED account.
+- Use Cashfree webhook only if current docs support it and implement signature verification; otherwise status polling is enough for this initial feature.
+- Add rate limits to start/status endpoints.
+- Do not log raw provider response because it may include personal details.
+- Ensure a user cannot check or modify another user's verification record.
+- Store only provider reference identifiers and minimal status metadata.
+- The status AUTHENTICATED plus Aadhaar consent is the condition for this product's "DigiLocker identity authenticated" badge. Do not describe this as having manually inspected the Aadhaar document or as stronger KYC than the provider response supports.
+
+FRONTEND EXPECTATIONS
+- Profile/settings page shows "Verify identity" when NOT_STARTED, PENDING, FAILED or EXPIRED.
+- On click, call start endpoint and redirect to returned redirectUrl.
+- Callback page calls status endpoint after return.
+- Show a verified tick only when backend returns isVerified=true.
+- Do not trust query string verification_id or localStorage to set the badge.
+- Display clear states: Not started, Pending, Verified, Failed, Expired.
+- Refresh user profile after status check.
+
+============================================================
+FEATURE 2 — RESEND EMAIL OTP DURING SIGNUP
+============================================================
+
+GOAL
+When a user signs up, send an OTP to the email address they supplied. If it does not arrive or expires, they can request a new OTP. Only a valid, unexpired OTP should verify the email.
+
+Use the existing signup/login/authentication structure and existing OTP table if present. Do not create duplicate OTP systems.
+
+RESEND SDK
+Install if not already installed:
+
+npm install resend
+
+Do not hardcode the API key. Configure:
+RESEND_API_KEY=...
+EMAIL_FROM=onboarding@resend.dev
+
+The provided sender onboarding@resend.dev is suitable only for Resend's limited testing use. For production, verify your sending domain in Resend and use a sender address on that domain.
+
+EMAIL SERVICE — TYPESCRIPT REFERENCE
+--- email.service.ts ---
+
+import { Resend } from "resend";
+
+const apiKey = process.env.RESEND_API_KEY;
+if (!apiKey) throw new Error("RESEND_API_KEY is not configured");
+
+const resend = new Resend(apiKey);
+
+export async function sendSignupOtpEmail(to: string, otp: string) {
+  const from = process.env.EMAIL_FROM;
+  if (!from) throw new Error("EMAIL_FROM is not configured");
+
+  const { data, error } = await resend.emails.send({
+    from,
+    to,
+    subject: "Verify your Fyndr email",
+    html: `
+      <div style="font-family:Arial,sans-serif;line-height:1.6">
+        <h2>Verify your email</h2>
+        <p>Your Fyndr verification code is:</p>
+        <p style="font-size:28px;font-weight:bold;letter-spacing:6px">${otp}</p>
+        <p>This code expires in 10 minutes. Do not share it with anyone.</p>
+        <p>If you did not request this code, you can ignore this email.</p>
+      </div>
+    `,
+  });
+
+  if (error) {
+    // Log safe error metadata only; never log OTP.
+    throw new Error(`Email delivery failed: ${error.message}`);
+  }
+
+  return data;
+}
+
+--- end email.service.ts ---
+
+OTP GENERATION AND STORAGE
+- Generate a cryptographically secure 6-digit OTP using node:crypto, not Math.random().
+- Store only a hash/HMAC of the OTP, never the plaintext OTP.
+- Bind OTP to normalized email and the intended action (SIGNUP_EMAIL_VERIFY).
+- Expiry: 10 minutes (configurable).
+- Maximum verification attempts: 5 per OTP.
+- Resend cooldown: 60 seconds (configurable).
+- Rate limit resend per email and per IP; e.g. maximum 5 sends per hour per email and an appropriate IP limit.
+- Invalidate previous active OTP when issuing a new one.
+- Use constant-time comparison when comparing hashes where practical.
+- Do not expose whether an email belongs to an existing account in a way that enables account enumeration. Follow existing product behaviour.
+- Do not log OTP, OTP hash, full email body, or API key.
+- Do not mark email verified merely because email was sent. Mark it only after correct OTP submission.
+- Email delivery failure must not leave a usable OTP pretending it was delivered; invalidate the generated OTP or make the transaction state safe.
+
+OTP PRISMA MODEL
+Inspect whether a suitable OTP model exists. If not, create a model consistent with project naming, for example:
+
+enum EmailOtpPurpose {
+  SIGNUP_EMAIL_VERIFY
+}
+
+model EmailOtp {
+  id          String   @id @default(cuid())
+  email       String
+  purpose     EmailOtpPurpose
+  otpHash     String
+  expiresAt   DateTime
+  attempts    Int      @default(0)
+  lastSentAt  DateTime @default(now())
+  consumedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([email, purpose, createdAt])
+}
+
+Use a userId relation if the existing signup flow creates the user before email verification. If signup is staged before User creation, bind the OTP to normalized email and a short-lived pending signup record. Do not store plaintext OTP. Consider storing an HMAC with a server-side OTP_HMAC_SECRET rather than an unsalted plain hash, because six-digit OTPs have a small search space.
+
+AUTH FLOW / ENDPOINTS
+Fit route names to the existing auth module. Expected behaviour:
+
+1) Signup endpoint:
+- Validate email/password and normalize email.
+- Create pending/unverified account or pending signup record according to current architecture.
+- Generate OTP, persist hash + expiry + attempts.
+- Send OTP using Resend.
+- Return a generic success response that does not include OTP.
+- Do not issue a fully authenticated session until email verification if that is the current security requirement.
+
+2) POST /api/auth/verify-email-otp
+Body: { "email": "...", "otp": "123456" }
+- Validate format.
+- Find latest unconsumed OTP for email and purpose SIGNUP_EMAIL_VERIFY.
+- Reject if missing, expired, consumed, or attempts exhausted.
+- Compare securely; increment attempts on wrong code.
+- On success, atomically consume OTP and set User.emailVerified=true (or the project's existing equivalent).
+- Issue login/session/JWT only according to existing auth flow.
+- Never return OTP hash.
+
+3) POST /api/auth/resend-email-otp
+Body: { "email": "..." }
+- Validate and normalize email.
+- Enforce cooldown and hourly/email/IP limits.
+- Invalidate previous active OTP and issue a new OTP.
+- Send the new OTP via Resend.
+- Return generic response, e.g. "If this address can receive a verification code, one has been sent."
+- Do not reveal account existence.
+- Do not allow resend for already verified accounts; return the same generic response if needed to prevent enumeration.
+- Use database transaction carefully. Avoid holding a DB transaction open while waiting for Resend network request. Design a safe pending-send state or invalidate the newly created OTP if delivery fails.
+- Ensure old OTP no longer works after resend.
+
+OTP UTILITY — TYPESCRIPT REFERENCE
+Use an HMAC secret from environment and cryptographic randomness. Adapt storage and purpose enum to existing project.
+
+--- otp.util.ts ---
+
+import crypto from "node:crypto";
+
+const OTP_SECRET = process.env.OTP_HMAC_SECRET;
+if (!OTP_SECRET) throw new Error("OTP_HMAC_SECRET is not configured");
+
+export function generateEmailOtp() {
+  return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+}
+
+export function hashEmailOtp(email: string, otp: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  return crypto
+    .createHmac("sha256", OTP_SECRET)
+    .update(`${normalizedEmail}:SIGNUP_EMAIL_VERIFY:${otp}`)
+    .digest("hex");
+}
+
+export function safeEqualHex(a: string, b: string) {
+  const aBuffer = Buffer.from(a, "hex");
+  const bBuffer = Buffer.from(b, "hex");
+  return aBuffer.length === bBuffer.length &&
+    crypto.timingSafeEqual(aBuffer, bBuffer);
+}
+
+--- end otp.util.ts ---
+
+Add:
+OTP_HMAC_SECRET=<long-random-secret>
+RESEND_API_KEY=<newly-rotated-resend-key>
+EMAIL_FROM=<verified-sender>
+
+============================================================
+TESTS / ACCEPTANCE CRITERIA
+============================================================
+
+IDENTITY VERIFICATION
+1. Unauthenticated user cannot start/check verification.
+2. Authenticated user can start; backend creates Cashfree session and returns hosted URL.
+3. User status becomes PENDING after successful session creation.
+4. Browser cannot mark a user verified by editing URL/query parameters.
+5. Status endpoint uses stored verification ID, not request body ID.
+6. AUTHENTICATED + requested AADHAAR + consented AADHAAR => VERIFIED and verifiedAt set.
+7. PENDING remains PENDING.
+8. EXPIRED becomes EXPIRED.
+9. CONSENT_DENIED/final failure becomes FAILED.
+10. No Aadhaar document or demographic details are saved or returned.
+11. One user's verification cannot affect another user's record.
+12. A VERIFIED account cannot be downgraded by stale status.
+
+EMAIL OTP
+1. Signup sends an email through Resend.
+2. API response and logs never expose OTP.
+3. Correct, unexpired OTP verifies email.
+4. Wrong OTP increments attempts and eventually locks that OTP.
+5. Expired OTP is rejected.
+6. Resend cooldown is enforced.
+7. Resend invalidates old OTP; only latest code works.
+8. Hourly and IP rate limits work.
+9. Already verified email cannot be re-verified by OTP.
+10. Resend delivery failure is handled safely and does not leave an apparently delivered active code.
+11. Existing login and signup flows continue to work.
+
+FINAL CODEX OUTPUT REQUIRED
+After implementation, report:
+- Files changed and why.
+- Prisma migration name and commands run.
+- New environment variables (names only; never print values).
+- API routes and example request/response bodies.
+- Tests run and results.
+- Any manual dashboard setup needed in Cashfree or Resend.
+- Any assumptions or existing-schema conflicts found.
+
+DO NOT
+- Hardcode any API key or secret.
+- Put Cashfree/Resend secrets in frontend code.
+- Store Aadhaar number, OTP, DigiLocker document, name, DOB, gender or mobile number for this badge-only use case.
+- Trust frontend redirects as verification proof.
+- Create a new demo auth system inside the real Fyndr backend.
+- Rewrite unrelated auth or user functionality.
