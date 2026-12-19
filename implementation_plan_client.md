@@ -69,7 +69,7 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 
 ## Implemented in the mobile app
 
-- Email/password sessions, dynamic role selection, profile fields, matching answers and editable profiles. Startup names support letters or digits with punctuation such as `R&D Labs`. Team size takes a positive whole number.
+- Email/password and optional email-OTP sessions, signup email verification, dynamic role selection, profile fields, matching answers and editable profiles. Startup names support letters or digits with punctuation such as `R&D Labs`. Team size takes a positive whole number.
 - Discover opens with swipe cards. The feed supplies score, coverage and pagination. Discover sends selected experience bands to the feed API before pagination. Other browse filters operate on loaded results. Discover and Matches reuse account-specific snapshots.
 - A reciprocal Like creates a mutual match. The Community and Conversation screens use the other member’s user ID for messages, incoming likes, notifications and read state.
 - A member can select a profile image, record or choose an intro video, attach up to three PDFs and edit trust details. The mobile trust screen omits the pitch slot.
@@ -80,7 +80,7 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 
 ## Pending implementation and release checks
 
-- Paid subscriptions, purchase history, plan-specific entitlements and Cashfree identity verification need backend contracts. The existing optional daily swipe limit is server-wide.
+- Pending: real payment processing, invoices, mobile-number OTP, ad integration and hosted provider acceptance. Plan-specific entitlements and Cashfree identity API integration are implemented.
 - Offline writes, reconnection refresh and release-build photo timing are tracked in the [performance plan](client/OPTIMIZATION.md#next-steps-in-priority-order).
 - On the target deployment, run the [HTTP and socket redeployment check](backend/test/README.md#verify-live-chat-after-deployment) through the public proxy. Then test the same flow on Android, including keyboard scrolling, icons and media selection in the release APK. Source coverage and device acceptance are tracked separately.
 
@@ -90,8 +90,16 @@ Implemented private chat file uploads/downloads, optional captions, duplicate-se
 
 ## Discover and membership catalog
 
-Implemented the admin-controlled Discover minimum and live published membership catalog. Payment collection, subscription history and plan enforcement remain pending.
+Implemented the admin-controlled Discover minimum and live published membership catalog. Payment collection remains pending. Membership history and structured plan enforcement are implemented.
 
 ## Membership and discounts
 
-Membership status, expiry, admin grants, history and catalog discounts are connected. Free is the default for all members and automatically resumes when a grant expires. Payment processing, invoices and enforcement of premium feature limits remain pending.
+Membership status, expiry, admin grants, history and catalog discounts are connected. Free is the default for all members and automatically resumes when a grant expires. Payment processing and invoices remain pending. The backend enforces daily quotas, likes access and rewind access.
+
+## Authentication, allowances and identity
+
+Implemented optional email-OTP sign-in, mandatory signup email verification/resend, server-enforced daily swipe and interest allowances with a membership prompt, plan-restricted rewind/likes, and Cashfree DigiLocker identity entry from Home and Trust Profile. SMS login and real payments remain pending.
+
+Cashfree return-to-app callback is implemented with native scheme registration and status refresh. Automatic return requires the next installed native build; the existing app refreshes on manual return.
+
+Deployment checklist: [backend deployment and API acceptance](backend/README.md#deployment-and-api-acceptance). Local OTP and Cashfree state transitions passed with mocked providers. Live Cashfree testing requires the deployed backend IP to be whitelisted in Secure ID and the public HTTPS callback to return 200.

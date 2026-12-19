@@ -86,7 +86,7 @@ export default function ProfileScreen() {
                         icon={user?.isVerified ? "check-decagram" : "shield-check-outline"}
                         color={user?.isVerified ? "#54D890" : "#BC3AFF"}
                         label={user?.isVerified ? "Identity verified ✓" : "Verify identity"}
-                        onPress={() => nav.navigate("IdentityVerificationScreen")}
+                        onPress={() => nav.navigate("TrustProfile")}
                     />
                     <ProfileMenuItem
                         icon="pencil"

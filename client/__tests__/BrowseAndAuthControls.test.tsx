@@ -4,9 +4,13 @@ import {ActivityIndicator, TextInput} from 'react-native';
 import {Action} from '../src/components/MatchingForm';
 import LoginScreen from '../src/screens/LoginScreen';
 import SignupScreen from '../src/screens/SignupScreen';
+import api,{HttpError} from '../src/services/api';
+import {isPlanRestriction} from '../src/services/planAccess';
+import {isIdentityReturn} from '../src/navigation/identityReturn';
 import {activeFilterCount, filterOptions, includesPerson} from '../src/services/peopleQuery';
 
-jest.mock('@react-navigation/native', () => ({useNavigation: () => ({canGoBack: () => false})}));
+const mockReset=jest.fn();
+jest.mock('@react-navigation/native', () => ({useNavigation: () => ({canGoBack: () => false,reset:mockReset})}));
 jest.mock('../src/components/Screen', () => ({children}: {children: React.ReactNode}) => children);
 
 it.each([['login', LoginScreen], ['signup', SignupScreen]] as const)(
@@ -47,4 +51,41 @@ it('matches any selection within each group and every selected group', () => {
   expect(includesPerson(person, 'Founder', undefined, {...q, city: ['Mumbai']})).toBe(false);
   expect(includesPerson(person, 'Founder', undefined, {...q, years: ['1–2 years']})).toBe(false);
   expect(activeFilterCount({city: [], role: [], search: 'Sam'})).toBe(0);
+});
+
+it('lets a member choose email OTP and sign in using the same email',async()=>{
+  const send=jest.spyOn(api,'requestLoginEmailOtp').mockResolvedValue();
+  const login=jest.spyOn(api,'loginWithEmailOtp').mockResolvedValue();
+  const getUser=jest.spyOn(api,'getUser').mockResolvedValue({id:'otp-member',email:'member@example.test',fullName:'Member'});
+  let tree!:renderer.ReactTestRenderer;
+  try{
+    await act(async()=>{tree=renderer.create(<LoginScreen/>);});
+    const button=(label:string)=>tree.root.findAll(node=>typeof node.props.onPress==='function' && node.findAll(child=>child.props.children===label).length>0)
+      .find(node=>node.props.disabled!==undefined)!;
+    await act(async()=>button('Log in with email OTP').props.onPress());
+    const email=()=>tree.root.findAllByType(TextInput).find(node=>node.props.placeholder==='Enter your email')!;
+    await act(async()=>email().props.onChangeText('Member@Example.test'));
+    await act(async()=>button('Send code').props.onPress());
+    expect(send).toHaveBeenCalledWith('member@example.test');
+    const code=tree.root.findAllByType(TextInput).find(node=>node.props.accessibilityLabel==='Email sign-in code')!;
+    await act(async()=>code.props.onChangeText('123456'));
+    await act(async()=>button('Log in').props.onPress());
+    expect(login).toHaveBeenCalledWith('member@example.test','123456');
+    expect(mockReset).toHaveBeenCalledWith({index:0,routes:[{name:'OnboardingReason'}]});
+  }finally{if(tree)await act(async()=>tree.unmount());send.mockRestore();login.mockRestore();getUser.mockRestore();}
+});
+
+it('recognizes only plan entitlement errors as upgrade prompts',()=>{
+  expect(isPlanRestriction(new HttpError(429,'Limit reached','SWIPE_LIMIT'))).toBe(true);
+  expect(isPlanRestriction(new HttpError(403,'See who liked you is not included in your plan.'))).toBe(true);
+  expect(isPlanRestriction(new HttpError(429,'Too many messages.'))).toBe(false);
+  expect(isPlanRestriction(new HttpError(403,'Access denied.'))).toBe(false);
+});
+
+it('accepts only the fixed verification return link',()=>{
+  expect(isIdentityReturn('match://identity-verification')).toBe(true);
+  expect(isIdentityReturn('match://identity-verification/')).toBe(true);
+  expect(isIdentityReturn('match://identity-verification?verified=true')).toBe(false);
+  expect(isIdentityReturn('match://identity-verification/other')).toBe(false);
+  expect(isIdentityReturn('https://example.invalid/identity-verification')).toBe(false);
 });

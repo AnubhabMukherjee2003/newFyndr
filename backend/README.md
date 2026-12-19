@@ -6,15 +6,15 @@
 
 ---
 
-## Cashfree identity and signup email verification
+## Cashfree identity and email authentication
 
-The backend supports Cashfree DigiLocker identity verification and email OTP verification during signup. Configure the backend-only variables in `.env.example`; never expose Cashfree or Resend credentials to the mobile app. Signup mail uses Resend, and the sender `onboarding@resend.dev` is for limited testing only.
+The backend supports Cashfree DigiLocker identity verification and email OTP verification during signup and optional OTP sign-in. Configure the backend-only variables in `.env.example`; never expose Cashfree or Resend credentials to the mobile app. Signup mail uses Resend, and the sender `onboarding@resend.dev` is for limited testing only.
 
 Identity endpoints (authenticated): `POST /api/identity-verification/start`, `POST /api/identity-verification/status` to refresh from Cashfree, and `GET /api/identity-verification/status` for the stored state. The application requests only Aadhaar consent; it does not retrieve the document.
 
 Signup email endpoints: `POST /api/auth/register` sends the initial code and returns HTTP 202 without an access token; `POST /api/auth/verify-email-otp` accepts `{ "email": "...", "otp": "123456" }` and returns the access token after successful verification; `POST /api/auth/resend-email-otp` accepts `{ "email": "..." }` and returns a generic response. Existing database users default to email verified in the migration so they do not need to repeat signup verification.
 
-Apply the new schema with `npm run deploy:migration`, then restart the API. The Cashfree redirect URL must be configured in the Cashfree dashboard to the app's callback/return URL. For production email delivery, configure a verified Resend domain and use its sender address.
+See [Deployment and API acceptance](#deployment-and-api-acceptance) for the migration, provider configuration and verification sequence.
 
 ---
 
@@ -440,13 +440,17 @@ Authentication handles account registration, login, and session refresh.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/auth/register` | Register a new user account. |
+| POST | `/api/auth/register` | Create an unverified member on Free and send a signup code (202). |
+| POST | `/api/auth/resend-email-otp` | Request another signup code (202). |
+| POST | `/api/auth/verify-email-otp` | Verify the signup code and begin the session (200). |
+| POST | `/api/auth/request-login-otp` | Request a sign-in code for a verified active member (202). |
+| POST | `/api/auth/verify-login-otp` | Authenticate the same account by email code (200). |
 | POST | `/api/auth/login` | Authenticate a user and issue authentication tokens. |
 | POST | `/api/auth/refresh` | Refresh the authentication session using the refresh mechanism. |
 
 **Behind the scenes:**
 
-- Registration creates the user's authentication identity.
+- Registration creates the user, a Free grant and an email-verification challenge before issuing a session. Password login requires a verified email.
 - Login validates the supplied credentials and issues JWT authentication tokens.
 - Protected API requests use the access token.
 - Refresh allows the client to obtain a renewed access session through the configured refresh mechanism.
@@ -630,13 +634,14 @@ Every newly registered USER receives a Free `MembershipGrant` in the same transa
 |---|---|---|
 | GET | `/api/catalog/plans` | Published plans only, ordered by position; includes structured entitlements and the applicable active discount. |
 | GET | `/api/catalog/membership?page=1` | Authenticated current effective plan, current grant, paginated grant history and `nextPage`. |
+| GET | `/api/catalog/entitlements` | Authenticated effective plan ID/name, remaining swipes and interests, rewind/likes access, UTC reset timestamp. Unlimited is JSON null. |
 | POST | `/api/catalog/membership/select` | Authenticated `{ "planId": "premium" }`; validates a published plan and changes the signed-in user's grant transactionally. |
 | GET, POST, PUT | `/api/admin/catalog/plans` and `/api/admin/catalog/plans/:id` | ADMIN only; list/create/update plans and entitlements. Free is protected at ₹0 and published. |
 | GET, PUT | `/api/admin/operations/members/:id/membership` | ADMIN only; inspect history or assign a plan and optional expiry. |
 
 During this initial phase plan selection activates Premium and Pro immediately without payment. This does not represent a payment and creates no payment record. Revisit the self-service endpoint before connecting a payment gateway. Month and year selections expire one calendar month or year after activation; one-time and Free plans do not expire unless an administrator supplies a date.
 
-Daily swipe and outgoing-interest limits are enforced in the interaction transaction using a UTC day boundary. `LIKE` and `PASS` consume swipe quota; `LIKE` and `SUPER LIKE` consume interest quota. `SwipeEvent.isInterest` preserves the outgoing-interest count when reciprocal likes become matches. User-row locks serialize requests for the same member. Rewind checks `canRewindSwipe` and retains mutual-match protection.
+Daily swipe and outgoing-interest limits are enforced in the interaction transaction using a UTC day boundary. Like, Pass and Super Like consume swipe quota; Like and Super Like also consume interest quota. An idempotent retry does not consume quota again. `SwipeEvent.isInterest` preserves the outgoing-interest count when reciprocal likes become matches. User-row locks serialize requests for the same member. Rewind checks `canRewindSwipe` and retains mutual-match protection. Exhausted quotas return 429 with `SWIPE_LIMIT` or `INTEREST_LIMIT`; restricted rewind and incoming likes return 403 with `REWIND_NOT_INCLUDED` or `LIKES_NOT_INCLUDED`. Incoming-like notifications hide the actor when the plan restricts incoming likes.
 
 The backend registers `GET /api/admin/roles/hints`, but its handler expects a missing route parameter. Use the role-specific propagation preview. Both [developer](postman/Finder_API_Simple_Developer_Collection.json) and [QA](postman/Finder_Postman_Collection_Organized.json) collections include the registered routes. See the [two-member test](test/README.md#two-member-postman-test).
 
@@ -1024,11 +1029,11 @@ Deploy migration `20261219000100_admin_catalog` before starting the updated serv
 | PUT /admin/catalog/plans/:id | Replace plan display fields or unpublish a plan. Prices are integer paise. |
 | GET /catalog/plans | Published membership plans ordered by position and ID. |
 
-The server combines the Discover policy with the requested minimum and experience bands before scoring and pagination. Plans are display records. Checkout, revenue and subscription entitlements await a billing integration.
+The server combines the Discover policy with the requested minimum and experience bands before scoring and pagination. Plans supply prices, discounts and enforced entitlements. Checkout, payments and revenue reporting await a billing integration.
 
 ## Membership assignments and discounts
 
-Deploy migration `20261219000200_memberships`. All members (including existing members) implicitly receive the protected, published, zero-price `free` plan. A published non-default plan can be assigned to a member until a future UTC expiry; expired or ended grants automatically resolve to Free on reads. No background task or payment provider is required. Grants remain in assignment history, and deleting a member cascades to their grants.
+Deploy migration `20261219000200_memberships`. New members receive a persisted Free grant. Existing members without an active grant resolve to the protected, published, zero-price `free` plan. A published non-default plan can be assigned to a member until a future UTC expiry; expired or ended grants automatically resolve to Free on reads. No background task or payment provider is required. Grants remain in assignment history, and deleting a member cascades to their grants.
 
 | Endpoint under /api | Purpose |
 | --- | --- |
@@ -1040,4 +1045,65 @@ Deploy migration `20261219000200_memberships`. All members (including existing m
 | PUT /admin/catalog/discounts/:id | Replace offer details or disable an offer. |
 | GET /catalog/plans | Includes the best active discount per published plan, if any. |
 
-Discount fields are planId, name, kind (percent or fixed), value (whole percentage or integer paise), startsAt, expiresAt (ISO date-time with timezone), and enabled. Offers do not stack; the lowest price wins. Publishing and price edits cannot remove the default Free plan. These endpoints record membership and display prices; no checkout, Razorpay, payment record, invoice or premium feature entitlement enforcement is implemented.
+Discount fields are planId, name, kind (percent or fixed), value (whole percentage or integer paise), startsAt, expiresAt (ISO date-time with timezone), and enabled. Offers do not stack; the lowest price wins. Publishing and price edits cannot remove the default Free plan. These endpoints record memberships and display prices. Structured plan access is enforced; checkout, Razorpay, payment records and invoices remain pending.
+
+## Sign-in email OTP, entitlements and verification
+
+Apply `20261219000500_email_login_otp` after the existing signup and subscription migrations. Password login remains available. Public registration verifies the email using the signup code. Existing verified member accounts can choose email OTP as an alternative login; this uses the same account, never creates a new member, and is separate from signup verification. OTP delivery uses the existing backend-only Resend settings and cooldown/expiry configuration.
+
+- `POST /api/auth/request-login-otp` accepts `{email}` and returns HTTP 202. Ineligible, unknown and throttled accounts get the same response.
+- `POST /api/auth/verify-login-otp` accepts `{email,otp}` and returns the usual access token and refresh cookie after one-time verification.
+- `GET /api/catalog/entitlements` returns the member’s effective plan, daily remaining swipe and interest counts, rewind/likes access and UTC reset time. Unlimited remaining is JSON null. Set limits from the admin catalog; -1 is unlimited.
+- `POST /api/catalog/membership/select` activates a published plan for testing. No money is collected.
+- `POST /api/identity-verification/start`, `GET /api/identity-verification/status` and `POST /api/identity-verification/status` start DigiLocker, read current status, and refresh the status from Cashfree. Only verified Aadhaar consent sets the verified identity flag.
+
+Configure `RESEND_API_KEY`, `EMAIL_FROM`, `OTP_HMAC_SECRET`, `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` and `CASHFREE_REDIRECT_URL` on the backend. The app does not need provider credentials. Cashfree identity verification is separate from payments.
+
+## DigiLocker return to Match
+
+Configure the hosted backend with:
+
+```env
+CASHFREE_REDIRECT_URL=https://fyndr.mahakarshan.com/api/identity-verification/callback
+```
+
+`GET /api/identity-verification/callback` is the public browser handoff after DigiLocker. It attempts to reopen `match://identity-verification` and has an Open Match button. It does not read callback query parameters or mark identities verified. The signed-in mobile app refreshes its stored verification status from Cashfree and displays a green verified badge only after successful Aadhaar consent. Deploy the callback route before using this URL. Existing mobile builds can return to Match manually; automatic app return requires a build containing the new Android intent filter and iOS URL scheme.
+
+## Deployment and API acceptance
+
+The mobile production origin is `https://fyndr.mahakarshan.com`. The backend calls Cashfree and Resend directly. The provider sees the backend's outbound IP; for a local USB test, that is the development machine's public IP. In Cashfree **Secure ID → Developers → Two-Factor Authentication → IP Whitelist**, approve the hosted backend's public IPv4 address in the matching sandbox or production environment. A 403 with `ip_validation_failed` means the calling backend IP is not allowed. The environment, API credentials and whitelist must belong to the same Secure ID account. See the [Cashfree IP whitelisting guide](https://www.cashfree.com/docs/secure-id/get-started/integration/ip-whitelisting-verification).
+
+Set these backend-only environment variables through the deployment's secret configuration. Keep real values out of Git and Postman.
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Mail provider credential |
+| `EMAIL_FROM` | Approved sender address |
+| `OTP_HMAC_SECRET` | At least 32 characters; server-only OTP hash secret |
+| `SIGNUP_OTP_TTL_MINUTES` | Expiry of signup and login codes, default 10 minutes |
+| `SIGNUP_OTP_RESEND_COOLDOWN_SECONDS` | Resend interval, default 60 seconds |
+| `CASHFREE_ENV` | `sandbox` or `production`, matching the Secure ID credentials |
+| `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` | Secure ID credentials |
+| `CASHFREE_REDIRECT_URL` | `https://fyndr.mahakarshan.com/api/identity-verification/callback` |
+
+The current Cashfree client uses the Secure ID client credentials and IP whitelist. If additional Public Key signature authentication is enabled on that account, its server-side signature integration is still required.
+
+From the updated backend checkout using the configured deployment environment:
+
+```bash
+cd backend
+npm ci
+npm run deploy:migration
+npm run build
+```
+
+Restart the existing Node service with its normal deployment process (`npm start` for a direct process). Prisma must report the following migrations applied: `20261219000300_identity_and_signup_email_otp`, `20261219000400_subscription_entitlements`, and `20261219000500_email_login_otp`, along with their predecessors. The latest return callback itself needs no additional database migration.
+
+Post-deployment checks:
+
+1. `GET /api/health` returns 200. Open `GET /api/identity-verification/callback` without authentication; it must return 200 HTML.
+2. Import either [Developer Postman](postman/Finder_API_Simple_Developer_Collection.json) or [Organized QA Postman](postman/Finder_Postman_Collection_Organized.json). Set `baseUrl` to the hosted origin without `/api`. Use the email OTP, plan, and identity folder and the manual test instructions in [test/README.md](test/README.md#verify-email-otp-membership-limits-and-identity-after-deployment).
+3. From admin, configure positive finite Free swipe/interest quotas for testing. All three initial plans may still have `-1` (unlimited), so the upgrade prompt appears only when a configured allowance is exhausted. Validate both the API response and the mobile prompt.
+4. Test Cashfree from a disposable signed-in member: start the session, complete consent in DigiLocker, and refresh the authenticated status. Expect `VERIFIED` only after the provider confirms authentication and Aadhaar consent. The currently installed app can return manually; automatic deep-link return requires the native update.
+
+The latest local tests exercised signup, email OTP login, plan limits and mocked Cashfree status transitions. A live local Cashfree request returned `ip_validation_failed` before a verification session could be created. Hosted provider acceptance remains to be verified after deployment.

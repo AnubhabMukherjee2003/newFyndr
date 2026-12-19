@@ -133,11 +133,13 @@ export async function getPublicProfile(targetId: string) {
       name: true,
       profilePhotoUrl: true,
       profileData: true,
+      identityVerificationStatus:true,
       roleSchema: { select: { id: true, roleName: true, description: true } },
     },
   });
   if (!user) throw new AppError(404, "User not found");
-  return user;
+  const {identityVerificationStatus,...profile}=user;
+  return {...profile,isVerified:identityVerificationStatus==="VERIFIED"};
 }
 
 export async function updateProfilePhoto(userId: string, profilePhotoUrl: string) {

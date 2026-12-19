@@ -182,7 +182,7 @@ function stripReadOnly<T extends Record<string, any>>(data: T): Omit<T, 'id' | '
 }
 
 export class HttpError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(readonly status: number, message: string, readonly code?:string) { super(message); }
 }
 
 class ApiService {
@@ -313,7 +313,7 @@ class ApiService {
       const error = await response.json().catch(() => ({}));
       const detail = error?.details?.[0]?.message || error?.error?.message ||
         (typeof error?.error === 'string' && error.error) || error?.message;
-      throw new HttpError(response.status, detail || 'Request failed (' + response.status + ')');
+      throw new HttpError(response.status, detail || 'Request failed (' + response.status + ')', typeof error?.code==='string'?error.code:undefined);
     }
     if (validator) validator.tag = response.headers.get('ETag') ?? undefined;
     const body = await response.text();
@@ -334,6 +334,15 @@ class ApiService {
     if (!(await this.storeHostedSession(response))) {
       throw new Error('The server did not return a sign-in token.');
     }
+  }
+
+  async requestLoginEmailOtp(email:string):Promise<void>{
+    await this.request('/api/auth/request-login-otp',{method:'POST',body:JSON.stringify({email})});
+  }
+
+  async loginWithEmailOtp(email:string,otp:string):Promise<void>{
+    const response=await this.request<HostedAuthResponse>('/api/auth/verify-login-otp',{method:'POST',body:JSON.stringify({email,otp})});
+    if(!await this.storeHostedSession(response))throw new Error('The server did not return a sign-in token.');
   }
 
   async signup(name: string, email: string, password: string): Promise<boolean | 'verification-required'> {

@@ -22,6 +22,7 @@ enum IdentityVerificationStatus {
 
 enum EmailOtpPurpose {
   SIGNUP_EMAIL_VERIFY
+  LOGIN_EMAIL
 }
 
 enum ModuleDirection {

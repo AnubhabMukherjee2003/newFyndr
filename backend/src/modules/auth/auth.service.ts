@@ -5,7 +5,7 @@ import { env }    from "../../config/env";
 import { AppError } from "../../middleware/errorHandler";
 import { JwtPayload } from "../../middleware/auth";
 import { Prisma } from "@prisma/client";
-import { issueSignupOtp, resendSignupOtp as resendEmailOtp, verifySignupOtp as verifyEmailOtp } from "./emailOtp.service";
+import { issueSignupOtp, resendSignupOtp as resendEmailOtp, verifySignupOtp as verifyEmailOtp, requestLoginOtp, verifyLoginOtp } from "./emailOtp.service";
 
 export async function register(name: string, email: string, password: string) {
   const emailLower = email.toLowerCase().trim();
@@ -41,7 +41,7 @@ export async function login(email: string, password: string) {
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) throw new AppError(401, "Invalid credentials");
-  if (!user.emailVerified) throw new AppError(403, "Verify your email before signing in");
+  if (!user.emailVerified) throw new AppError(403, "Verify your email before signing in", "EMAIL_VERIFICATION_REQUIRED");
 
   return signTokens(user.id, user.role as "USER" | "ADMIN");
 }
@@ -67,6 +67,12 @@ export async function resendSignupOtp(email: string) {
 export async function verifySignupOtp(email: string, otp: string) {
   const { userId, role } = await verifyEmailOtp(email, otp);
   return signTokens(userId, role);
+}
+
+export function requestEmailLoginOtp(email:string){return requestLoginOtp(email);}
+export async function verifyEmailLoginOtp(email:string,otp:string){
+  const {userId,role}=await verifyLoginOtp(email,otp);
+  return signTokens(userId,role);
 }
 
 function signTokens(userId: string, role: "USER" | "ADMIN") {

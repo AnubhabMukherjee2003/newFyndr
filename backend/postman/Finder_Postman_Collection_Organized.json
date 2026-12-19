@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "finder-api-deployment-collection",
     "name": "Finder API - Postman Collection",
-    "description": "Finder API reference and deployment scenarios. Uses https://fyndr.mahakarshan.com by default; change the baseUrl collection variable for another environment. Existing request bodies, response tests, token/ID capture scripts, and normalized {{baseUrl}} URLs are preserved. The collection includes QA data-creation requests; run against a disposable/staging database, not production. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events.",
+    "description": "Finder API reference and deployment scenarios. Uses https://fyndr.mahakarshan.com by default; change the baseUrl collection variable for another environment. Existing request bodies, response tests, token/ID capture scripts, and normalized {{baseUrl}} URLs are preserved. The collection includes QA data-creation requests; run against a disposable/staging database, not production. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events. For the latest release, manually run the email OTP, membership limits and Cashfree identity folder. The public callback must return HTTP 200 after deployment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -138,7 +138,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Founder 1",
+          "name": "B.1 Create QA Founder 1",
           "request": {
             "method": "POST",
             "header": [
@@ -151,13 +151,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Founder 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Founder 1\",\n  \"email\": \"qa+founder-1@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Founder 1\",\n  \"email\": \"qa+founder-1@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -188,7 +192,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Founder 2",
+          "name": "B.1 Create QA Founder 2",
           "request": {
             "method": "POST",
             "header": [
@@ -201,13 +205,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Founder 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Founder 2\",\n  \"email\": \"qa+founder-2@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Founder 2\",\n  \"email\": \"qa+founder-2@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -238,7 +246,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Employee 1",
+          "name": "B.1 Create QA Employee 1",
           "request": {
             "method": "POST",
             "header": [
@@ -251,13 +259,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Employee 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Employee 1\",\n  \"email\": \"qa+employee-1@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Employee 1\",\n  \"email\": \"qa+employee-1@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -288,7 +300,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Employee 2",
+          "name": "B.1 Create QA Employee 2",
           "request": {
             "method": "POST",
             "header": [
@@ -301,13 +313,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Employee 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Employee 2\",\n  \"email\": \"qa+employee-2@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Employee 2\",\n  \"email\": \"qa+employee-2@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -338,7 +354,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Investor 1",
+          "name": "B.1 Create QA Investor 1",
           "request": {
             "method": "POST",
             "header": [
@@ -351,13 +367,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Investor 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Investor 1\",\n  \"email\": \"qa+investor-1@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Investor 1\",\n  \"email\": \"qa+investor-1@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -388,7 +408,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Employee 3",
+          "name": "B.1 Create QA Employee 3",
           "request": {
             "method": "POST",
             "header": [
@@ -401,13 +421,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Employee 3\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Employee 3\",\n  \"email\": \"qa+employee-3@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Employee 3\",\n  \"email\": \"qa+employee-3@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -438,7 +462,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Investor 2",
+          "name": "B.1 Create QA Investor 2",
           "request": {
             "method": "POST",
             "header": [
@@ -451,13 +475,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Investor 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Investor 2\",\n  \"email\": \"qa+investor-2@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Investor 2\",\n  \"email\": \"qa+investor-2@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -488,7 +516,7 @@
           ]
         },
         {
-          "name": "B.1 Register QA Investor 3",
+          "name": "B.1 Create QA Investor 3",
           "request": {
             "method": "POST",
             "header": [
@@ -501,13 +529,17 @@
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/auth/register",
-            "description": "B.1 Register QA Investor 3\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "url": "{{baseUrl}}/api/admin/operations/members",
+            "description": "Creates a verified disposable QA fixture through the admin endpoint. Use the separate public email OTP folder for actual signup.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"QA Investor 3\",\n  \"email\": \"qa+investor-3@finder.local\",\n  \"password\": \"{{qaPassword}}\"\n}",
+              "raw": "{\n  \"name\": \"QA Investor 3\",\n  \"email\": \"qa+investor-3@finder.local\",\n  \"password\": \"{{qaPassword}}\",\n  \"roleSchemaId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6956,7 +6988,7 @@
             "url": "{{baseUrl}}/api/admin/catalog/plans",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false\n}"
+              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false,\n  \"swipeLimit\": 20,\n  \"interestLimit\": 10,\n  \"canSeeWhoLiked\": false,\n  \"adsVisible\": true,\n  \"canRewindSwipe\": false\n}"
             }
           }
         },
@@ -6977,7 +7009,7 @@
             "url": "{{baseUrl}}/api/admin/catalog/plans/{{catalogPlanId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false\n}"
+              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false,\n  \"swipeLimit\": 20,\n  \"interestLimit\": 10,\n  \"canSeeWhoLiked\": false,\n  \"adsVisible\": true,\n  \"canRewindSwipe\": false\n}"
             }
           }
         },
@@ -7148,6 +7180,580 @@
             ],
             "url": "{{baseUrl}}/api/catalog/plans"
           }
+        }
+      ]
+    },
+    {
+      "name": "Email OTP, membership limits and Cashfree identity",
+      "description": "Run individual requests with a disposable real inbox and candidate accounts. Email OTP values must be entered manually. Cashfree uses the deployed backend IP whitelist. Plan selection activates test access without collecting payment. Set finite plan quotas before attempting exhausted-limit checks. See backend/test/README.md.",
+      "item": [
+        {
+          "name": "Register with email and password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\",\n  \"name\": \"{{otpName}}\",\n  \"password\": \"{{otpPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 202', () => pm.response.to.have.status(202));",
+                  "pm.test('OTP required before sign-in',()=>{const r=pm.response.json();pm.expect(r.emailVerificationRequired).to.eql(true);pm.expect(r).not.to.have.property('accessToken');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resend signup email code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/resend-email-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify signup email code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/verify-email-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\",\n  \"otp\": \"{{signupOtp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set('otpMemberToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member after signup",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.collectionVariables.set('otpMemberId',pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Password login for the same member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\",\n  \"password\": \"{{otpPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set('otpMemberToken',pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request sign-in OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/request-login-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in with email OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/verify-login-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\",\n  \"otp\": \"{{loginOtp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set('otpMemberToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Same account after OTP sign-in",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Run Member after signup first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Same user ID as signup',()=>pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('otpMemberId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Used login code is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/verify-login-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otpEmail}}\",\n  \"otp\": \"{{loginOtp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Run only after the code was successfully used."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read effective daily allowance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/entitlements"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Effective allowance contract',()=>{const r=pm.response.json();pm.expect(r).to.include.keys('planId','planName','swipesRemaining','interestsRemaining','canSeeWhoLiked','canRewindSwipe','resetAt');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activate plan for testing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/membership/select",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{membershipPlanId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read saved government ID status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/identity-verification/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start DigiLocker verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/identity-verification/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Open the returned HTTPS redirectUrl on the phone or browser and complete Aadhaar consent. If Cashfree returns ip_validation_failed, whitelist the public IPv4 of the backend receiving the API calls."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Provider session created',()=>{const r=pm.response.json();pm.expect(r.status).to.eql('PENDING');pm.expect(r.redirectUrl).to.match(/^https:\\/\\//);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh provider verification status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otpMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/identity-verification/status",
+            "description": "After completing DigiLocker, call this endpoint as the same member. VERIFIED requires provider authentication and Aadhaar consent; pending/failed/expired are valid provider states."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public DigiLocker return page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/identity-verification/callback",
+            "description": "Public HTTPS callback; it must work without an access token and must never mark a member verified from query parameters."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('HTML callback returns to Match',()=>{pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');pm.expect(pm.response.text()).to.include('match://identity-verification');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Manual plan-limit rejection checks",
+          "description": "Prepare the member and plan in admin. Run one request at a time, with the appropriate preconditions and disposable candidate.",
+          "item": [
+            {
+              "name": "Exhausted swipe quota returns 429",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{otpMemberToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/interactions/pass/{{quotaTargetId}}",
+                "description": "Set a finite swipe quota and consume it; choose another unswiped disposable candidate. Run only when swipe allowance is exhausted."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected HTTP 429', () => pm.response.to.have.status(429));",
+                      "pm.test('Swipe-limit code',()=>pm.expect(pm.response.json().code).to.eql('SWIPE_LIMIT'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Exhausted interest quota returns 429",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{otpMemberToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/interactions/like/{{quotaTargetId}}",
+                "description": "Use a new candidate. Exhaust finite interest quota while swipe quota still has room. This is a separate manual check."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected HTTP 429', () => pm.response.to.have.status(429));",
+                      "pm.test('Interest-limit code',()=>pm.expect(pm.response.json().code).to.eql('INTEREST_LIMIT'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Restricted rewind returns 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{otpMemberToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/interactions/rewind",
+                "description": "Requires a member whose plan disables rewind."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Rewind access code',()=>pm.expect(pm.response.json().code).to.eql('REWIND_NOT_INCLUDED'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Restricted incoming likes returns 403",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{otpMemberToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/community/likes",
+                "description": "Requires a member whose plan disables incoming likes."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Incoming likes access code',()=>pm.expect(pm.response.json().code).to.eql('LIKES_NOT_INCLUDED'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }
@@ -7495,6 +8101,46 @@
     {
       "key": "membershipExpiry",
       "value": "2027-12-31T23:59:59Z",
+      "type": "string"
+    },
+    {
+      "key": "otpEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otpName",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otpPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "signupOtp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loginOtp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otpMemberToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otpMemberId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "quotaTargetId",
+      "value": "",
       "type": "string"
     }
   ]

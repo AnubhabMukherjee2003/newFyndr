@@ -7,8 +7,7 @@ the existing Angular admin-panel repository. Update the current panel to
 use the dynamic Finder backend model while preserving the existing
 application structure and UI conventions where practical.
 
-**This document is a plan, not a claim that implementation is
-complete.** Before coding, inspect the current frontend and backend
+**This document records the original migration plan.** The implementation status at the end supersedes the historical mock-page requirements. Before coding, inspect the current frontend and backend
 source. Actual controllers, validators, DTOs, Prisma models, and
 response shapes are authoritative. Do not invent API fields or
 capabilities.
@@ -616,8 +615,10 @@ At completion, report:
 
 ## Discover and membership catalog
 
-The dashboard, member management, Discover minimum and plan catalog now use persisted backend data. Prices and benefits can be published to Match. Revenue, checkout, entitlements and identity verification integrations remain pending.
+The dashboard, member management, Discover minimum and plan catalog now use persisted backend data. Prices and benefits can be published to Match. Revenue and checkout remain pending. Structured plan entitlements and mobile Cashfree verification are implemented.
 
 ## Membership and discounts
 
-Implemented plan assignment and expiry, plan filtering and membership history for member management, plus scheduled discounts managed in Discover & plans. Razorpay integration, financial reporting and paid feature enforcement remain pending.
+Implemented plan assignment and expiry, plan filtering and membership history for member management, plus scheduled discounts managed in Discover & plans. Razorpay integration and financial reporting remain pending. Plan limits, likes access and rewind are enforced by the backend and configured through Discover & plans.
+
+See the [admin README](admin/README.md) and [backend deployment checklist](backend/README.md#deployment-and-api-acceptance) for current configuration, migration order and acceptance checks.

@@ -10,6 +10,7 @@ import {browseCache} from '../services/browseCache';
 import Screen from './Screen';
 import { Action, form } from './MatchingForm';
 import api from '../services/api';
+import {isPlanRestriction} from '../services/planAccess';
 import { watchChat } from '../services/chatSocket';
 import { matching, matchedProfileParams, message, type FeedPage, type Match, type PublicProfile } from '../services/matching';
 
@@ -59,6 +60,7 @@ export default function CommunityList({navigation, view}: {
   const byPeer = React.useMemo(() => new Map(matches.map(row=>[row.receiver.id,row])), [matches]);
   const feed = view === 'notices' ? browseCache.peek<FeedPage>('feed') : undefined;
   const feedPeers = React.useMemo(() => new Map(feed?.items.map(({candidate})=>[candidate.id,candidate])), [feed]);
+  const [planLocked,setPlanLocked]=useState(false);
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<Row[]>([]),
     [next, setNext] = useState<string | null>(null);
@@ -127,13 +129,13 @@ export default function CommunityList({navigation, view}: {
     useCallback(() => {
       let live = true;
       setBusy(true);
-      setError('');
+      setError('');setPlanLocked(false);
       const refresh = async () => {
         try {
           const page = await load();
           if (live) {setRows(page.items); setNext(page.next); setError('');}
         } catch (e) {
-          if (live) setError(message(e));
+          if (live) {setError(message(e));setPlanLocked(view==='likes' && isPlanRestriction(e));if(view==='likes')setRows([]);}
         } finally {
           if (live) setBusy(false);
         }
@@ -233,8 +235,8 @@ export default function CommunityList({navigation, view}: {
               <>
                 <Text style={form.error}>{error}</Text>
                 <Action
-                  title="Try again"
-                  onPress={() => setRevision(n => n + 1)}
+                  title={planLocked?"View plans":"Try again"}
+                  onPress={() => planLocked?navigation.navigate('PlansScreen'):setRevision(n => n + 1)}
                 />
               </>
             )}

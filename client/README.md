@@ -1,16 +1,16 @@
 # Match mobile app
 
-The React Native client supports email/password sign-in, dynamic role onboarding, profile photos, Discover, matches and mutual-match chat. The mobile API origin is set in [mobileConfig.ts](src/services/mobileConfig.ts). It should be an origin such as `https://fyndr.mahakarshan.com`; request paths already include `/api`.
+The React Native client supports password and email-OTP sign-in, dynamic role onboarding, profile photos, Discover, matches and mutual-match chat. The mobile API origin is set in [mobileConfig.ts](src/services/mobileConfig.ts). It should be an origin such as `https://fyndr.mahakarshan.com`; request paths already include `/api`.
 
 ## Test a match
 
 Use two active test members with mutually discoverable roles. Complete both profiles, Like from A to B, then Like back as B. Open Matches and send a message. The recipient can open the thread and mark it read. The app checks `GET /api/health` for `features.community` when determining server availability for community actions.
 
-See the [implementation plan](../implementation_plan_client.md) for available features and pending billing and verification work, the [mobile testing notes](OPTIMIZATION.md) for cache and media checks, and the [Postman test](../backend/test/README.md#two-member-postman-test) to exercise the same flow directly.
+See the [implementation plan](../implementation_plan_client.md) for available features and pending billing and release checks, the [mobile testing notes](OPTIMIZATION.md) for cache and media checks, and the [Postman test](../backend/test/README.md#two-member-postman-test) to exercise the same flow directly.
 
 ## Test the updated mobile build
 
-Build from this checkout after the backend restart. From `client/` install locked dependencies with `npm ci`, then from `client/android/` run `gradlew.bat assembleRelease` on Windows or `./gradlew assembleRelease` on macOS/Linux. The APK is written to `app/build/outputs/apk/release/app-release.apk` under the Android folder.
+Install locked dependencies with `npm ci`. The existing USB development build can use Metro to test JavaScript changes. For an explicitly requested release build, run `gradlew.bat assembleRelease` from `client/android/` on Windows or `./gradlew assembleRelease` on macOS/Linux; the output is `app/build/outputs/apk/release/app-release.apk`.
 
 Open the chat between two matched members. A new message and its read receipt should appear while the conversation stays open. Reopen the chat after reconnecting to check history. The [Postman redeployment test](../backend/test/README.md#verify-live-chat-after-deployment) exercises the same actions independently. For this build also check the password eye on both auth forms, the multi-select Discover filters, the empty Discover illustration and the profile-save indicator.
 
@@ -121,3 +121,24 @@ Discover applies the administrator’s minimum years of experience alongside the
 ## Membership and discounts
 
 Plans loads the published backend catalogue and structured entitlements. Users can confirm Free, Premium or Pro selection; the backend activates the selected published plan immediately without payment in this initial phase. The app updates only after the backend confirms the change and then refreshes current membership. Prices and limits are never hardcoded in the app. Subscription history shows the current plan, grant history, expiry/no-expiry and paginated older grants. No payment, invoice or transaction is created. Open Settings to view plans or subscription history; the PRO header action also opens the plan catalogue.
+
+## Authentication, allowances and identity
+
+Password login and email OTP login are separate options for the same verified account. Signup uses email verification and resumes onboarding. Discover displays remaining plan allowances and opens membership plans after a server-reported limit; Likes and Rewind honor plan access. Trust Profile opens the Cashfree DigiLocker flow and refreshes server verification after returning from the browser.
+
+The Cashfree verification return uses `match://identity-verification` from the backend HTTPS callback. The app waits for session restoration, opens Identity Verification, and checks the backend. Verified users see a green check. Android and iOS require the native URL scheme configuration in the next installed build.
+
+### Test with the hosted backend
+
+After the backend owner redeploys, run Metro in hosted mode (Windows PowerShell, from `client/`):
+
+```powershell
+Remove-Item Env:MATCH_USB_TEST -ErrorAction SilentlyContinue
+npm start -- --port 8082
+```
+
+Connect the existing development app using `adb reverse tcp:8082 tcp:8082` and reload it. Setting `MATCH_USB_TEST=1` instead routes requests to the local backend via port 4092. The normal Match API origin is the hosted HTTPS server. When testing Cashfree, the IP whitelist applies to whichever backend actually sends the verification request.
+
+Sign in with password or request a one-time email code. Set a finite limit in admin, exhaust it on a disposable member in Discover, and verify the membership prompt. Activate a published test plan and check the remaining allowances. In Home or Profile, open Trust Profile → Identity verification. Follow Cashfree, consent to Aadhaar verification, and return to Match. A green verified badge appears when the confirmed status is VERIFIED.
+
+For backend deployment, provider setup and API smoke checks, see the [backend redeployment guide](../backend/README.md#deployment-and-api-acceptance).

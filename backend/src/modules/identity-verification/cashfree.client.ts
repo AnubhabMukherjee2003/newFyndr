@@ -1,3 +1,4 @@
+import {documentTypes} from "./identityVerification.rules";
 import crypto from "node:crypto";
 import { env } from "../../config/env";
 import { AppError } from "../../middleware/errorHandler";
@@ -23,7 +24,8 @@ export function newVerificationId() {
 }
 
 export async function createDigilockerSession(verificationId: string) {
-  if (!env.CASHFREE_REDIRECT_URL) throw new AppError(503, "Identity verification is not configured");
+  if (!env.CASHFREE_REDIRECT_URL || new URL(env.CASHFREE_REDIRECT_URL).protocol !== "https:")
+    throw new AppError(503, "Configure an HTTPS identity verification return URL.");
   const requestHeaders = headers();
   let response: Response;
   try {
@@ -66,7 +68,7 @@ export async function getDigilockerStatus(verificationId: string) {
   if (!response.ok) throw new AppError(502, `Cashfree identity status failed (${response.status})`);
   return {
     status: typeof body.status === "string" ? body.status.toUpperCase() : "",
-    documentRequested: Array.isArray(body.document_requested) ? body.document_requested.map(String) : [],
-    documentConsent: Array.isArray(body.document_consent) ? body.document_consent.map(String) : [],
+    documentRequested: documentTypes(body.document_requested),
+    documentConsent: documentTypes(body.document_consent,true),
   };
 }

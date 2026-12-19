@@ -5,7 +5,7 @@ import { View, Text, TextInput, TouchableOpacity, Image } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Screen from '../components/Screen';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, RouteProp } from '@react-navigation/native';
 import tw from 'twrnc';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -14,14 +14,15 @@ import apiService from '../services/api';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
-export default function SignupScreen() {
+export default function SignupScreen({route}: {route?:RouteProp<RootStackParamList,'SignupScreen'>} = {}) {
     const {showDialog, dialog} = useAppDialog();
     const navigation = useNavigation<NavProp>();
-    const [email, setEmail] = useState('');
+    const resumedEmail=route?.params?.resumeEmail;
+    const [email, setEmail] = useState(resumedEmail??'');
     const [fullName, setFullName] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
-    const [awaitingOtp, setAwaitingOtp] = useState(false);
+    const [awaitingOtp, setAwaitingOtp] = useState(!!resumedEmail);
     const [signupOtp, setSignupOtp] = useState('');
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
@@ -58,7 +59,7 @@ export default function SignupScreen() {
                 ]);
             }
         } catch (error: any) {
-            if (error.message?.includes('already exists')) {
+            if (/already (exists|registered)/i.test(error.message)) {
                 showDialog(
                     'Account Exists',
                     'An account with this email already exists. Would you like to login?',
@@ -115,13 +116,13 @@ export default function SignupScreen() {
                         { fontFamily: 'ZenDots-Regular' }
                     ]}
                 >
-                    Sign Up
+                    {awaitingOtp ? "Verify email" : "Sign Up"}
                 </Text>
 
                 {awaitingOtp ? (
                   <View style={tw`w-full`}>
                     <Text style={[tw`text-white text-base mb-4 text-center`, {fontFamily: 'Inter-Regular'}]}>Enter the six-digit verification code sent to {email.trim().toLowerCase()}.</Text>
-                    <Field value={signupOtp} onChangeText={value => setSignupOtp(value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit email code" keyboardType="number-pad" maxLength={6} editable={!loading} style={[tw`w-full rounded-xl border px-4 py-4 text-white mb-5`, {borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.05)', fontFamily: 'Inter-Regular'}]} placeholderTextColor="#CCCCCC" />
+                    <Field value={signupOtp} onChangeText={value => setSignupOtp(value.replace(/\D/g, '').slice(0, 6))} accessibilityLabel="Signup email code" autoComplete="one-time-code" placeholder="6-digit email code" keyboardType="number-pad" maxLength={6} editable={!loading} style={[tw`w-full rounded-xl border px-4 py-4 text-white mb-5`, {borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.05)', fontFamily: 'Inter-Regular'}]} placeholderTextColor="#CCCCCC" />
                     <TouchableOpacity style={tw`rounded-2xl overflow-hidden mb-4`} onPress={handleVerifyOtp} disabled={loading}>
                       <LinearGradient colors={['#680083', '#D542FF']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} style={tw`py-4 items-center`}>
                         {loading ? <Spinner label="Verifying…" color="white"/> : <Text style={[tw`text-white text-lg font-bold`, {fontFamily: 'Inter-Bold'}]}>Verify email</Text>}

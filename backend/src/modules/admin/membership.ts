@@ -7,7 +7,7 @@ export const freeId = "free";
 const includePlan = {plan:true} as const;
 type Grant = Prisma.MembershipGrantGetPayload<{include:typeof includePlan}>;
 type Plan = Prisma.MembershipPlanGetPayload<{}>;
-export const latestGrant = {orderBy:[{startsAt:"desc"},{id:"desc"}],take:1,include:includePlan} satisfies Prisma.User$membershipGrantsArgs;
+export const latestGrant = {orderBy:[{endedAt:{sort:"desc",nulls:"first"}},{startsAt:"desc"},{id:"desc"}],take:1,include:includePlan} satisfies Prisma.User$membershipGrantsArgs;
 
 function grantStatus(grant:Grant, now:Date) {
   if (grant.endedAt && (!grant.expiresAt || grant.endedAt < grant.expiresAt)) return "ended" as const;
@@ -61,7 +61,7 @@ async function assignWithinTransaction(tx:Prisma.TransactionClient,userId:string
   const plan=await tx.membershipPlan.findUnique({where:{id:planId}});
   if (!plan?.published) throw new AppError(400,"Choose a published plan.");
   if (planId===freeId && (plan.pricePaise!==0 || expiresAt)) throw new AppError(400,"Free must remain free and has no expiry.");
-  if (planId!==freeId && plan.interval!=="once" && (!expiresAt || expiresAt<=now)) throw new AppError(400,"Choose a future expiry date.");
+  if (planId!==freeId && ((plan.interval!=="once" && !expiresAt) || (expiresAt && expiresAt<=now))) throw new AppError(400,"Choose a future expiry date.");
   const open=await tx.membershipGrant.findFirst({where:{userId,endedAt:null}});
   if (open && open.planId===planId && (open.expiresAt?.getTime() ?? null)===(expiresAt?.getTime() ?? null)) return;
   if (open) await tx.membershipGrant.update({where:{id:open.id},data:{endedAt:now}});

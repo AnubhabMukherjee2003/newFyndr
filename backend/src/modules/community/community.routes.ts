@@ -28,8 +28,8 @@ async function requireMatch(userId: string, peer: string) {
     );
 }
 router.get("/likes", async (req, res) => {
-  const plan=await prisma.$transaction(tx=>resolveEffectivePlan(tx,req.user!.userId));
-  if(!plan.canSeeWhoLiked) throw new AppError(403,"See who liked you is not included in your plan.");
+  const plan=await resolveEffectivePlan(prisma,req.user!.userId);
+  if(!plan.canSeeWhoLiked) throw new AppError(403,"See who liked you is not included in your plan.", "LIKES_NOT_INCLUDED");
   const rows = await prisma.interaction.findMany({
     where: {
       receiverId: req.user!.userId,
@@ -155,6 +155,7 @@ router.post("/conversations/:peer/read", async (req, res) => {
 router.get("/notices", async (req, res) => {
   const userId = req.user!.userId;
   const before = z.string().optional().parse(req.query.before);
+  const plan=await resolveEffectivePlan(prisma,userId);
   const rows = await prisma.notice.findMany({
     where: { userId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -168,11 +169,11 @@ router.get("/notices", async (req, res) => {
   });
   const names = new Map(people.map((p) => [p.id, p.name]));
   res.json({
-    items: items.map((r) => ({
-      ...r,
-      name: names.get(r.actorId) ?? "Former member",
-      available: names.has(r.actorId),
-    })),
+    items: items.map(r=>{
+      if(!plan.canSeeWhoLiked && (r.kind==="like" || r.kind==="super_like"))
+        return {...r,actorId:"",name:"Someone",available:false};
+      return {...r,name:names.get(r.actorId)??"Former member",available:names.has(r.actorId)};
+    }),
     next: rows.length > 50 ? items[49].id : null,
   });
 });

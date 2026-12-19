@@ -1,5 +1,5 @@
 import {discounts,publishedPlans} from "./discounts";
-import {getMembership,freeId,selectMembership} from "./membership";
+import {getMembership,freeId,selectMembership,resolveEffectivePlan} from "./membership";
 import {Router} from "express";
 import {z} from "zod";
 import {prisma} from "../../lib/prisma";
@@ -29,6 +29,21 @@ catalog.get("/plans", async (_req,res) => {
 catalog.get("/membership", authenticate, async (req,res)=>{
   const {page}=z.object({page:z.coerce.number().int().min(1).max(1000000).default(1)}).parse(req.query);
   res.json(await getMembership(req.user!.userId,page));
+});
+catalog.get("/entitlements",authenticate,async(req,res)=>{
+  const userId=req.user!.userId;
+  const now=new Date(),start=new Date(now);
+  start.setUTCHours(0,0,0,0);
+  const resetAt=new Date(start);resetAt.setUTCDate(start.getUTCDate()+1);
+  const [plan,counts]=await Promise.all([
+    resolveEffectivePlan(prisma,userId,now),
+    prisma.swipeEvent.groupBy({by:["isInterest"],where:{userId,createdAt:{gte:start}},_count:true})
+  ]);
+  const interests=counts.find(row=>row.isInterest)?._count??0;
+  const swipes=counts.reduce((sum,row)=>sum+row._count,0);
+  const remaining=(limit:number,used:number)=>limit===-1?null:Math.max(0,limit-used);
+  res.json({planId:plan.id,planName:plan.name,swipesRemaining:remaining(plan.swipeLimit,swipes),
+    interestsRemaining:remaining(plan.interestLimit,interests),canSeeWhoLiked:plan.canSeeWhoLiked,canRewindSwipe:plan.canRewindSwipe,resetAt});
 });
 catalog.post("/membership/select", authenticate, async (req,res)=>{
   const data=z.strictObject({planId:z.string().min(1).max(100)}).parse(req.body);

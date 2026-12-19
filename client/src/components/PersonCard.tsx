@@ -35,6 +35,7 @@ export default function PersonCard({person, role, score, coverage, tier, details
     </View>
     <View style={styles.sheet}>
       <View style={styles.handle}/>
+      {person.isVerified && <Text style={[form.label,{color:"#90E2BD"}]}>✓ Identity verified</Text>}
       {children}
       <View style={styles.summary}>{summary.map(([label,value])=><View key={label} style={styles.fact}>
         <Text style={form.body}>{label}</Text><Text style={form.label}>{value || '—'}</Text>

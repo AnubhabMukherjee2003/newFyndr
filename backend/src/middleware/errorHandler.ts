@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 
 export class AppError extends Error {
-  constructor(public statusCode: number, message: string) {
+  constructor(public statusCode: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -18,5 +18,5 @@ export function errorHandler(
     return;
   }
   const status = err instanceof AppError ? err.statusCode : 500;
-  res.status(status).json({ error: err.message });
+  res.status(status).json({ error: err.message, ...(err instanceof AppError && err.code ? {code:err.code} : {}) });
 }

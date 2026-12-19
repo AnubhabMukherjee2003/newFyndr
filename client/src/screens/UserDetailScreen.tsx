@@ -4,6 +4,8 @@ import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
+import {useAppDialog} from '../components/AppDialog';
+import {isPlanRestriction} from '../services/planAccess';
 import {Spinner, Action, form} from '../components/MatchingForm';
 import MatchModal from '../components/MatchModal';
 import MainHeader from '../components/MainHeader';
@@ -17,6 +19,7 @@ import {RootStackParamList} from '../navigation/types';
 
 export default function UserDetailScreen({navigation, route}: NativeStackScreenProps<RootStackParamList, 'UserDetailScreen'>) {
   const community = useCommunityAvailable();
+  const {showDialog,dialog}=useAppDialog();
   const [person, setPerson] = useState<PublicProfile | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -39,7 +42,11 @@ export default function UserDetailScreen({navigation, route}: NativeStackScreenP
       if (!navigation.isFocused()) return;
       if (action !== 'pass' && result.matched) setMatched(true);
       else navigation.goBack();
-    } catch (e) {setError(message(e)); lock.current = false;}
+    } catch (e) {
+      if(isPlanRestriction(e))showDialog('Membership limit',message(e),[{text:'Later',style:'cancel'},{text:'View plans',onPress:()=>navigation.navigate('PlansScreen')}]);
+      else setError(message(e));
+      lock.current = false;
+    }
     finally {setSending(false);}
   }
   useEffect(() => {
@@ -71,6 +78,7 @@ export default function UserDetailScreen({navigation, route}: NativeStackScreenP
     </> : error ?
       <><Text style={form.error}>{error}</Text><Action title="Try again" onPress={() => setAttempt(a => a + 1)}/></> :
       <Spinner label="Loading profile…"/>}
+    {dialog}
     {matched && <MatchModal visible name={person?.name} onClose={() => navigation.goBack()} onMatches={() => {
       setMatched(false);
       navigation.popTo('MainTabNavigator', {screen: 'Matches'});

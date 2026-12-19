@@ -6,6 +6,8 @@ import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
+import {useAppDialog} from '../components/AppDialog';
+import {isPlanRestriction,usePlanUsage} from '../services/planAccess';
 import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
 import {activeFilterCount, feedExperienceBands, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
@@ -19,6 +21,8 @@ import {MainTabParamList, RootStackParamList} from '../navigation/types';
 
 export default function DiscoverScreen({route, navigation: tabs}: BottomTabScreenProps<MainTabParamList, 'Discover'>) {
   const community = useCommunityAvailable();
+  const {showDialog,dialog}=useAppDialog();
+  const {usage,recordSwipe}=usePlanUsage();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filters,setFilters]=useState<PeopleQuery>({});
   const bands = feedExperienceBands(filters.years);
@@ -73,6 +77,11 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     return () => { version.current++; locked.current = false; };
   }, [load]));
 
+  function handleActionError(error:unknown){
+    if(isPlanRestriction(error)){
+      showDialog('Membership limit',message(error),[{text:'Later',style:'cancel'},{text:'View plans',onPress:()=>navigation.navigate('PlansScreen')}]);
+    }else setError(message(error));
+  }
   async function interact(action: 'like' | 'pass' | 'super-like', row: FeedItem) {
     if (locked.current) return;
     const request = ++version.current;
@@ -82,9 +91,10 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     try {
       const result = await matching.interact(action, row.candidate.id);
       if (request !== version.current) return;
+      if(result.counted!==false)recordSwipe(action);
       setItems(old => old.filter(item => item.candidate.id !== row.candidate.id));
       if (result.matched) setMatchedName(row.candidate.name);
-    } catch (e) { if (request === version.current) setError(message(e)); }
+    } catch (e) { if (request === version.current) handleActionError(e); }
     finally { if (request === version.current) {locked.current = false; setBusy(false);} }
   }
   const options = React.useMemo(() => filterOptions(items.map(({candidate}) => ({person: candidate, role: candidate.role?.roleName}))), [items]);
@@ -111,11 +121,12 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
       {community && <ToolButton icon="undo-variant" label="Rewind last swipe" disabled={busy} onPress={async () => {
         if (locked.current) return; locked.current=true; setBusy(true);
         try {await matching.rewind(); locked.current=false; await load(null,true);}
-        catch(e){setError(message(e));} finally {locked.current=false;setBusy(false);}
+        catch(e){handleActionError(e);} finally {locked.current=false;setBusy(false);}
       }}/>}
         <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></MainHeader>
       <View style={styles.tools}><View style={{flex:1}}><PeopleFilters options={options} value={filters} onApply={setFilters}/></View>
         <ToolButton icon={cards?'view-grid-outline':'cards-outline'} label={cards?'Switch to grid view':'Switch to swipe view'} onPress={()=>setCards(!cards)}/></View>
+      {usage && <Text style={form.body}>{usage.planName} · {usage.swipesRemaining===null?'Unlimited swipes':usage.swipesRemaining+' swipes left'} · {usage.interestsRemaining===null?'Unlimited interests':usage.interestsRemaining+' interests left'}</Text>}
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
       {busy && items.length === 0 && <Spinner label="Updating feed…"/>}
     </View>}
@@ -145,6 +156,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
       role={item.candidate.role?.roleName} score={item.score}
       onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}/>}
     ListFooterComponent={cursor && (!cards || !visible.length) ? <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/> : null}/>
+    {dialog}
     {matchedName !== null && <MatchModal visible name={matchedName} onClose={() => setMatchedName(null)} onMatches={() => {
       setMatchedName(null);
       navigation.navigate('MainTabNavigator', {screen: 'Matches'});

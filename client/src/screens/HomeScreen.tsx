@@ -17,23 +17,24 @@ function getInitials(name?: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0]).join('').toUpperCase();
 }
 
-function HomeActions({onDiscover, onTrust, onRecord, community}: {
+function HomeActions({onDiscover,onTrust,onRecord,community,verificationStatus}: {
   onDiscover: () => void;
   onTrust: () => void;
   onRecord: () => void;
   community: boolean;
+  verificationStatus?:User['identityVerificationStatus'];
 }) {
   const previewRows = browseCache.peek<FeedPage>('feed')?.items;
   return (
     <>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Build Your Trust Score</Text>
       <View style={styles.trustRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add government ID" accessibilityHint="Check verification availability"
+        <Pressable accessibilityRole="button" accessibilityLabel="Add government ID" accessibilityHint="Open trust profile to verify identity"
           onPress={onTrust}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
           <Icon name="card-account-details-outline" size={21} color="#FFC77A"/>
           <Text style={styles.trustLabel}>Add government ID</Text>
-          <Text style={styles.trustDetail}>Coming soon</Text>
+          <Text style={styles.trustDetail}>{verificationStatus==='VERIFIED'?'Verified':verificationStatus==='PENDING'?'Pending':'Verify'}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Add commitment level" disabled={!community}
           accessibilityState={{disabled: !community}} onPress={onTrust}
@@ -131,7 +132,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
         <Image source={require('../assets/images/people-illustration.png')} style={styles.image} resizeMode="contain"/>
       </ImageBackground>
-      <HomeActions community={community} onDiscover={() => navigation.navigate('Discover')}
+      <HomeActions community={community} verificationStatus={user?.identityVerificationStatus} onDiscover={() => navigation.navigate('Discover')}
         onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile" onPress={() => navigation.navigate('EditProfileScreen')}
         style={({pressed}) => [styles.tip, pressed && styles.pressed]}>

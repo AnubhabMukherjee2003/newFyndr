@@ -89,15 +89,14 @@ async function main() {
     const email =
       name.toLowerCase().replaceAll(" ", ".") + "." + run + "@match.local.test";
     const password = randomUUID().replaceAll("-", "");
-    const { accessToken: token } = await request(
-      "/auth/register",
-      null,
-      "POST",
-      { name, email, password }
+    const { id } = await request(
+      "/admin/operations/members", admin, "POST",
+      { name, email, password, roleSchemaId: schema.id }, 201
     );
-    const { id } = await request("/users/me/role", token, "POST", {
-      roleSchemaId: schema.id,
-    });
+    const { accessToken: token } = await request(
+      "/auth/login", null, "POST", { email, password }, 200
+    );
+    await request("/catalog/membership/select", token, "POST", {planId:"premium"});
     await request("/users/me", token, "PATCH", {
       profileData: { city: "Kolkata", industry: "Technology" },
     });
@@ -108,7 +107,7 @@ async function main() {
   const incoming = await member("Riya Investor", investor),
     inactive = await member("Test Deactivation", investor);
   const photo = fs.readFileSync(
-    path.join(__dirname, "../../client/src/assets/images/logo-white.png")
+    path.join(__dirname, "../../client/src/assets/images/MATCH - LOGO.png")
   );
   await request("/users/me/profile-photo", incoming.token, "POST", {
     profilePhotoUrl: "data:image/png;base64," + photo.toString("base64"),

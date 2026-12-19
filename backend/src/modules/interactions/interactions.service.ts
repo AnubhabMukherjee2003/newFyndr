@@ -31,9 +31,9 @@ async function swipe(
       where: { senderId_receiverId: pair },
     });
     if (previous) {
-      if (previous.type === "MATCH") return { matched: true };
+      if (previous.type === "MATCH") return { matched: true, counted: false };
       if (previous.type === type && previous.superLike === superLike)
-        return { matched: false, passed: type === "PASS" };
+        return { matched: false, passed: type === "PASS", counted: false };
       throw new AppError(409, "Rewind your previous swipe first.");
     }
     const now = new Date();
@@ -43,12 +43,12 @@ async function swipe(
     if (plan.swipeLimit !== -1) {
       const count = await tx.swipeEvent.count({ where: { userId, createdAt: { gte: start } } });
       if (exceedsDailyLimit(plan.swipeLimit,count))
-        throw new AppError(429, "Daily swipe limit reached. Try again tomorrow.");
+        throw new AppError(429, "Daily swipe limit reached. Try again tomorrow.", "SWIPE_LIMIT");
     }
     if (type === "LIKE" && plan.interestLimit !== -1) {
       const count = await tx.swipeEvent.count({ where: { userId, isInterest: true, createdAt: { gte: start } } });
       if (exceedsDailyLimit(plan.interestLimit,count))
-        throw new AppError(429, "Daily interest limit reached. Try again tomorrow.");
+        throw new AppError(429, "Daily interest limit reached. Try again tomorrow.", "INTEREST_LIMIT");
     }
     await tx.swipeEvent.create({ data: { userId, targetId, isInterest: type === "LIKE" } });
     const reverse = await tx.interaction.findUnique({
@@ -80,7 +80,7 @@ async function swipe(
         },
       });
     }
-    return { matched, passed: type === "PASS" };
+    return { matched, passed: type === "PASS", counted: true };
   });
 }
 
@@ -95,7 +95,7 @@ export async function rewind(userId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     const plan = await resolveEffectivePlan(tx, userId, new Date());
-    if (!plan.canRewindSwipe) throw new AppError(403, "Swipe rewind is not included in your plan.");
+    if (!plan.canRewindSwipe) throw new AppError(403, "Swipe rewind is not included in your plan.", "REWIND_NOT_INCLUDED");
     const event = await tx.swipeEvent.findFirst({
       where: { userId, undone: false },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],

@@ -26,9 +26,9 @@ The local backend returns a versioned image link for uploaded JPEG, PNG and WebP
 The Android USB test build uses application ID `com.fyndr.localtest`. It connects to the local API on port 4092 and Metro on 8082 through `adb reverse`. The normal Match build uses the configured API origin. The community menus appear when the connected API advertises the feature in `GET /api/health`.
 
 - Discover uses the role assignments configured in admin. Assign two roles to each other, create one member in each role and fill their profiles. A percentage needs a weighted requirement and comparable answers on both profiles.
-- One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe.
+- One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe when allowed by the plan.
 - Under **Profile → Trust profile & documents**, add a LinkedIn profile, commitment, intro video or up to three additional PDFs. A viewer opens these through the person's profile details. Profile deactivation signs the member out and hides them from server results.
-- The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. `DAILY_SWIPE_LIMIT` is an optional server-wide UTC daily limit. Billing and plan-specific entitlements are deferred.
+- The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. Structured plan quotas supersede the legacy server-wide daily limit. Discover reads effective allowance once per focus and decrements its visible remaining counts only after a successful new swipe. The backend is authoritative. Cashfree identity requests use the backend and require the appropriate backend IP whitelist. Payment processing remains deferred.
 
 ## Chat refresh and USB verification
 

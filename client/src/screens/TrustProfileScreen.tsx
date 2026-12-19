@@ -14,7 +14,7 @@ import CommitmentDropdown from '../components/CommitmentDropdown';
 import Screen from '../components/Screen';
 import {Spinner, Action, Field, form} from '../components/MatchingForm';
 import { useAppDialog } from '../components/AppDialog';
-import api from '../services/api';
+import api,{User} from '../services/api';
 import { message } from '../services/matching';
 
 type Asset = { id: string; slot: string; filename: string; path: string };
@@ -37,6 +37,7 @@ export default function TrustProfileScreen({
   const [error, setError] = useState(''),
     [workStatus, setWorkStatus] = useState<'saving' | 'working' | null>(null),
     [revision, setRevision] = useState(0);
+  const [identity,setIdentity]=useState<User['identityVerificationStatus']>();
   const [editingLink, setEditingLink] = useState(false);
   const busy = workStatus !== null;
   const { showDialog, dialog } = useAppDialog();
@@ -126,6 +127,12 @@ export default function TrustProfileScreen({
         ...documents.filter(slot => assets.some(a => a.slot === slot)),
       ]
     : assets.map(a => a.slot);
+  useFocusEffect(useCallback(()=>{
+    if(!mine)return;
+    let live=true;
+    api.getIdentityVerificationStatus().then(result=>{if(live)setIdentity(result.status);}).catch(()=>{if(live)setIdentity(undefined);});
+    return()=>{live=false;};
+  },[mine]));
   const refreshRecording = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!refreshRecording.current) return;
@@ -185,8 +192,9 @@ export default function TrustProfileScreen({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Profile details</Text>
               <View style={styles.group}>
-                <BrowseRow icon="card-account-details-outline" accent="#D6A4FF" title="Identity verification" detail="Government ID"
-                  trailing={<Text style={styles.status}>Coming soon</Text>}/>
+                <BrowseRow icon="card-account-details-outline" accent="#D6A4FF" title="Identity verification" detail="Aadhaar · Cashfree DigiLocker"
+                  onPress={()=>navigation.navigate('IdentityVerificationScreen')}
+                  trailing={<Text style={styles.status}>{identity==='VERIFIED'?'Verified':identity==='PENDING'?'Pending':['FAILED','EXPIRED'].includes(identity??'')?'Retry':'Verify'}</Text>}/>
                 <CommitmentDropdown value={commitment} onChange={setCommitment} disabled={busy} menuRow/>
                 <BrowseRow icon="linkedin" accent="#85BFFF" title="LinkedIn profile" detail={linkedin || 'Add your profile link'}
                   expanded={editingLink} onPress={busy ? undefined : () => setEditingLink(!editingLink)}/>

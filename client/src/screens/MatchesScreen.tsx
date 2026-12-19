@@ -5,6 +5,7 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import api from '../services/api';
+import {isPlanRestriction} from '../services/planAccess';
 import {watchChat} from '../services/chatSocket';
 import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
@@ -27,13 +28,14 @@ export default function MatchesScreen() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [likesLocked,setLikesLocked]=useState(false);
   const [likes, setLikes] = useState<number>();
   const [unread, setUnread] = useState<number>();
   useFocusEffect(useCallback(() => {
     if (!community) return;
     let live = true;
     api.request<{count:number}>('/api/community/likes')
-      .then(data => {if (live) setLikes(data.count);}).catch(() => {if (live) setLikes(undefined);});
+      .then(data => {if(live){setLikes(data.count);setLikesLocked(false);}}).catch(e => {if(live){setLikes(undefined);setLikesLocked(isPlanRestriction(e));}});
     const stop = watchChat(async () => {
       try {
         const chats = await api.request<{unread:number}[]>('/api/community/conversations');
@@ -63,7 +65,7 @@ export default function MatchesScreen() {
       <ToolButton icon="refresh" label="Refresh matches" disabled={busy} onPress={refresh}/></MainHeader>
       <PeopleFilters options={options} value={filters} onApply={setFilters}/>
       {community && <View style={styles.shortcutRow}>
-        <MatchShortcut icon="heart" title="Likes" count={likes} onPress={()=>navigation.navigate('ChatListsScreen',{view:'likes'})}/>
+        <MatchShortcut icon={likesLocked?"lock":"heart"} title={likesLocked?"Unlock likes":"Likes"} count={likes} onPress={()=>likesLocked?navigation.navigate('PlansScreen'):navigation.navigate('ChatListsScreen',{view:'likes'})}/>
         <MatchShortcut icon="chat" title="Connect" count={unread} hint="unread messages" onPress={()=>navigation.navigate('ChatListsScreen')}/>
       </View>}
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={form.title}>Your matches</Text><Text style={[form.title,{color:'#DF89D7'}]}>{rows.length}</Text></View>

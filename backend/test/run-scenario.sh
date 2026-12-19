@@ -189,9 +189,11 @@ FOUNDER_TOKENS=(); EMPLOYEE_TOKENS=(); INVESTOR_TOKENS=();
 register_user() {
   local persona=$1 index=$2 email=$3 password=$4 name=$5
   local body
-  body=$(jq -cn --arg n "$name" --arg e "$email" --arg p "$password" '{name:$n,email:$e,password:$p}')
-  api_request "B.1" "Register $name" POST "$BASE_URL/auth/register" '' "$body"
-  check_status "Register $name" '201' "$LAST_STATUS"
+  body=$(jq -cn --arg n "$name" --arg e "$email" --arg p "$password" '{name:$n,email:$e,password:$p,roleSchemaId:null}')
+  api_request "B.1" "Create verified QA $name" POST "$BASE_URL/admin/operations/members" "$ADMIN_TOKEN" "$body"
+  check_status "Create verified QA $name" '201' "$LAST_STATUS"
+  api_request "B.1" "Login QA $name" POST "$BASE_URL/auth/login" '' "$(jq -cn --arg e "$email" --arg p "$password" '{email:$e,password:$p}')"
+  check_status "Login QA $name" '200' "$LAST_STATUS"
 }
 
 register_user 'founder' 1 'qa+founder-1@finder.local' "$FOUNDER_PASSWORD" 'QA Founder 1'

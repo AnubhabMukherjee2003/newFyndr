@@ -73,3 +73,19 @@ export async function resendEmailOtp(req: Request, res: Response, next: NextFunc
     res.status(202).json({ message: "If this address can receive a verification code, one has been sent." });
   } catch (error) { next(error); }
 }
+
+export async function requestLoginOtp(req:Request,res:Response,next:NextFunction){
+  try{
+    const {email}=emailSchema.parse(req.body);
+    await authService.requestEmailLoginOtp(email);
+    res.status(202).json({message:"If this address can receive a sign-in code, one has been sent."});
+  }catch(error){next(error);}
+}
+export async function verifyLoginOtp(req:Request,res:Response,next:NextFunction){
+  try{
+    const {email,otp}=verifyEmailOtpSchema.parse(req.body);
+    const tokens=await authService.verifyEmailLoginOtp(email,otp);
+    setRefreshCookie(res,tokens.refreshToken);
+    res.json({accessToken:tokens.accessToken});
+  }catch(error){next(error);}
+}

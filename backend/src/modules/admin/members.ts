@@ -18,7 +18,7 @@ members.get("/members", async (req,res) => {
   const now=new Date();
   const activeGrant={endedAt:null,OR:[{expiresAt:null},{expiresAt:{gt:now}}]};
   const where: Prisma.UserWhereInput = {role:"USER", roleSchemaId:q.roleId,
-    ...(q.planId && {membershipGrants:q.planId==="free"?{none:activeGrant}:{some:{...activeGrant,planId:q.planId}}}),
+    ...(q.planId && {membershipGrants:q.planId==="free"?{none:{...activeGrant,planId:{not:"free"}}}:{some:{...activeGrant,planId:q.planId}}}),
     ...(q.search && {OR:[{email:{contains:q.search,mode:"insensitive"}},{name:{contains:q.search,mode:"insensitive"}}]})};
   const [total,items,free] = await Promise.all([prisma.user.count({where}),
     prisma.user.findMany({where,select,take:50,skip:(q.page-1)*50,orderBy:[{createdAt:"desc"},{id:"asc"}]}),freePlan()]);

@@ -21,3 +21,15 @@ User Management includes active plan and expiry columns, plan filtering, transac
 ## Styling and sessions
 
 Tailwind is compiled locally by Angular from `src/styles.css` with `tailwind.config.cjs`. The admin refreshes expired or nearly expired access tokens using the backend’s HTTP-only refresh cookie and shares one refresh across concurrent API requests. If the refresh cookie is absent or invalid, the admin returns to sign-in. Hosted admin deployments also need a same-site API origin or proxy for cookie-based refresh.
+
+## Authentication, allowances and identity
+
+Configure daily swipe and interest limits in Discover & plans (-1 unlimited); the mobile app reflects effective allowances and plan access. Plan selection is enabled for testing without payment.
+
+### Deployment and plan-limit testing
+
+Use the deployed API URL ending in `/api` in `admin/.env`. Build the admin with `npm ci` and `npm run build` after the backend migration and redeployment. See the [backend deployment checklist](../backend/README.md#deployment-and-api-acceptance).
+
+In **Discover & plans**, edit Free, Premium and Pro to match your approved quota policy. `-1` means unlimited; `0` disables a quota. A positive value is the maximum number per UTC day. Keep Free published and priced at ₹0. Use **User Management** to find the effective plan, review expiration, and assign a published plan. The app refreshes its effective allowance when Discover is focused. A server rejection opens the membership catalogue.
+
+The member's government identity status comes from Cashfree in the mobile Trust Profile. The admin review flag is a separate manual review. Secure ID credentials and the outbound IP whitelist are managed on the backend/Cashfree account.

@@ -9,10 +9,10 @@ export type RootStackParamList = {
     Splash: undefined;
     Onboarding: undefined;
     LoginScreen: undefined;
-    SignupScreen: undefined;
+    SignupScreen: {resumeEmail?:string} | undefined;
     OnboardingReason: undefined;
     VerifyIdentityScreen: undefined;
-    IdentityVerificationScreen: undefined;
+    IdentityVerificationScreen: {returnedAt?:number} | undefined;
     RecordIntroVideoScreen: undefined;
     CreateProfileScreen: undefined;
     MainTabNavigator: { screen?: keyof MainTabParamList; params?: object } | undefined;
