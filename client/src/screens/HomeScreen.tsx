@@ -9,6 +9,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import PersonCard from '../components/PersonCard';
 import {Spinner, Action, form} from '../components/MatchingForm';
 import MainHeader from '../components/MainHeader';
+import VerifiedBadge, {verifiedColor} from '../components/VerifiedBadge';
 import apiService, { User } from '../services/api';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -17,38 +18,55 @@ function getInitials(name?: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0]).join('').toUpperCase();
 }
 
-function HomeActions({onDiscover,onTrust,onRecord,community,verificationStatus}: {
+type TrustDetails = {commitment: string | null; assets: {slot: string}[]};
+
+function HomeActions({onDiscover,onTrust,onRecord,community,user,trust}: {
   onDiscover: () => void;
   onTrust: () => void;
   onRecord: () => void;
   community: boolean;
-  verificationStatus?:User['identityVerificationStatus'];
+  user: User | null;
+  trust: TrustDetails | null;
 }) {
   const previewRows = browseCache.peek<FeedPage>('feed')?.items;
+  const verified = user?.isVerified === true || user?.identityVerificationStatus === 'VERIFIED';
+  const commitment = trust?.commitment?.trim();
+  const recorded = trust?.assets.some(asset => asset.slot === 'intro') === true;
+  const completed = [verified, !!commitment, recorded];
+  const score = Math.round(completed.filter(Boolean).length * 100 / completed.length);
+  const scoreReady = !!user && !!trust;
   return (
     <>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Build Your Trust Score</Text>
+      <View style={styles.trustHeading}>
+        <Text accessibilityRole="header" style={[styles.sectionTitle,styles.trustTitle]}>Build Your Trust Score</Text>
+        {scoreReady && <Text style={styles.scoreText}>{score}%</Text>}
+      </View>
+      <View accessibilityRole="progressbar" accessibilityLabel="Trust score"
+        accessibilityValue={scoreReady ? {min:0,max:100,now:score} : {text:'Checking trust score'}}
+        style={styles.scoreTrack}>
+        {completed.map((done,index) => <View key={index} style={[styles.scoreSegment,done && styles.scoreComplete]}/>)}
+      </View>
       <View style={styles.trustRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Add government ID" accessibilityHint="Open trust profile to verify identity"
           onPress={onTrust}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
-          <Icon name="card-account-details-outline" size={21} color="#FFC77A"/>
+          <View style={styles.trustIcon}>{verified ? <VerifiedBadge size={24}/> : <Icon name="card-account-details-outline" size={24} color="#FFC77A"/>}</View>
           <Text style={styles.trustLabel}>Add government ID</Text>
-          <Text style={styles.trustDetail}>{verificationStatus==='VERIFIED'?'Verified':verificationStatus==='PENDING'?'Pending':'Verify'}</Text>
+          <Text style={[styles.trustDetail,verified && styles.done]}>{verified?'Verified':user?.identityVerificationStatus==='PENDING'?'Pending':'Verify'}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Add commitment level" disabled={!community}
           accessibilityState={{disabled: !community}} onPress={onTrust}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
-          <Icon name="medal-outline" size={21} color="#E6ABE9"/>
+          <View style={styles.trustIcon}><Icon name={commitment?'check-circle':'medal-outline'} size={24} color={commitment?verifiedColor:'#E6ABE9'}/></View>
           <Text style={styles.trustLabel}>Add commitment level</Text>
-          <Text style={styles.trustDetail}>{community ? 'Set level' : 'Unavailable'}</Text>
+          <Text style={[styles.trustDetail,!!commitment && styles.done]}>{commitment || (community ? 'Set level' : 'Unavailable')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Record intro video" disabled={!community}
           accessibilityState={{disabled: !community}} onPress={onRecord}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
-          <Icon name="video-outline" size={21} color="#CCA8FB"/>
-          <Text style={styles.trustLabel}>Record yourself</Text>
-          <Text style={styles.trustDetail}>{community ? 'Record' : 'Unavailable'}</Text>
+          <View style={styles.trustIcon}><Icon name={recorded?'check-circle':'video-outline'} size={24} color={recorded?verifiedColor:'#CCA8FB'}/></View>
+          <Text style={styles.trustLabel}>Record Your Introduction</Text>
+          <Text style={[styles.trustDetail,recorded && styles.done]}>{recorded?'Recorded':community?'Record':'Unavailable'}</Text>
         </Pressable>
       </View>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Potential Matches Are Waiting</Text>
@@ -73,6 +91,14 @@ function HomeActions({onDiscover,onTrust,onRecord,community,verificationStatus}:
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const community = useCommunityAvailable();
   const [user, setUser] = useState<User | null>(null);
+  const [trust,setTrust]=useState<TrustDetails|null>(()=>browseCache.peek<TrustDetails>('trust/me')??null);
+  useFocusEffect(useCallback(()=>{
+    if(!community)return;
+    let live=true;
+    browseCache.read<TrustDetails>('trust/me',()=>apiService.request('/api/media/profile/me'))
+      .then(value=>{if(live)setTrust(value);}).catch(()=>{});
+    return()=>{live=false;};
+  },[community]));
 
   const [recent, setRecent] = useState<Match[] | null>(null);
   const [error, setError] = useState('');
@@ -115,7 +141,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
             <Text style={styles.name}>{initials}</Text>}
         </View>
         <View style={styles.greetingCopy}>
-          <Text style={styles.name}>Hi, {firstName}</Text>
+          <View style={styles.nameRow}><Text style={styles.name}>Hi, {firstName}</Text>{(user?.isVerified || user?.identityVerificationStatus==='VERIFIED') && <VerifiedBadge size={19}/>}</View>
           <Text style={styles.caption}>{user?.roleSchema?.roleName || "Let’s get you ready to make your first connection."}</Text>
         </View>
       </View>
@@ -132,7 +158,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
         <Image source={require('../assets/images/people-illustration.png')} style={styles.image} resizeMode="contain"/>
       </ImageBackground>
-      <HomeActions community={community} verificationStatus={user?.identityVerificationStatus} onDiscover={() => navigation.navigate('Discover')}
+      <HomeActions community={community} user={user} trust={trust} onDiscover={() => navigation.navigate('Discover')}
         onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile" onPress={() => navigation.navigate('EditProfileScreen')}
         style={({pressed}) => [styles.tip, pressed && styles.pressed]}>
@@ -161,7 +187,8 @@ const styles = StyleSheet.create({
   greeting: {flexDirection:'row', alignItems:'center', gap:10},
   avatar: {width:36,height:36,borderRadius:18,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#65377F'},
   greetingCopy: {flex:1},
-  name: {fontFamily:'Inter-Bold',fontSize:16,color:'#FFF'},
+  name: {fontFamily:'Inter-Bold',fontSize:16,color:'#FFF',flexShrink:1},
+  nameRow:{flexDirection:'row',alignItems:'center',gap:5},
   caption: {fontFamily:'Inter-Regular',fontSize:12,color:'#D1CADB'},
   search: {flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderRadius:24,backgroundColor:'#373344'},
   searchInput: {flex:1,minHeight:44,paddingVertical:6,color:'#FFF',fontFamily:'Inter-Regular',fontSize:13},
@@ -171,11 +198,19 @@ const styles = StyleSheet.create({
   subtitle: {color:'#F0DDF0',fontFamily:'Inter-Regular',fontSize:12,lineHeight:16},
   image: {width:'38%',height:'100%',position:'absolute',bottom:-3,right:0},
   sectionTitle: {marginTop:8,fontFamily:'ZenDots-Regular',fontSize:15,color:'#FFF'},
-  trustRow: {flexDirection:'row',gap:8},
-  trustCard: {flex:1,minWidth:0,minHeight:64,alignItems:'center',justifyContent:'center',gap:3,padding:7,
-    borderRadius:10,backgroundColor:'#221C33'},
-  trustLabel: {color:'#F0EBF3',fontFamily:'Inter-Medium',fontSize:12,textAlign:'center'},
-  trustDetail: {color:'#D9A8EF',fontFamily:'Inter-Medium',fontSize:11},
+  trustHeading:{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',gap:8,marginTop:8},
+  trustTitle:{flexShrink:1,marginTop:0},
+  scoreText:{fontFamily:'Inter-Bold',fontSize:15,color:verifiedColor},
+  scoreTrack:{flexDirection:'row',gap:4,marginTop:-3},
+  scoreSegment:{flex:1,height:5,borderRadius:4,backgroundColor:'#473754'},
+  scoreComplete:{backgroundColor:verifiedColor},
+  trustRow: {flexDirection:'row',gap:8,alignItems:'stretch'},
+  trustCard: {flex:1,minWidth:0,alignItems:'center',gap:5,paddingHorizontal:5,paddingVertical:10,
+    borderRadius:11,backgroundColor:'#221C33'},
+  trustIcon:{height:28,justifyContent:'center',alignItems:'center'},
+  trustLabel: {minHeight:34,color:'#F0EBF3',fontFamily:'Inter-Medium',fontSize:12,lineHeight:17,textAlign:'center',textAlignVertical:'center'},
+  trustDetail: {color:'#D9A8EF',fontFamily:'Inter-Medium',fontSize:11,lineHeight:15,textAlign:'center',marginTop:'auto'},
+  done:{color:verifiedColor},
   preview: {minHeight:86,overflow:'hidden',justifyContent:'center',alignItems:'center'},
   previewRail: {...StyleSheet.absoluteFillObject,flexDirection:'row',gap:10,opacity:0.6},
   previewCard: {width:'82%',flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:12,

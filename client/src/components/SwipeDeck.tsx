@@ -3,6 +3,7 @@ import { View, Text, ImageBackground, StyleSheet, Animated, PanResponder, useWin
 import type { ImageStyle } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import VerifiedBadge, {verifiedColor} from './VerifiedBadge';
 import { colors, gradients, typography } from '../styles/tokens';
 
 import {getInitials, roleAccent} from '../styles/discoverCard';
@@ -254,8 +255,8 @@ function CardOverlay({
       {/* Verified badge */}
       {item.verified && (
         <View style={styles.verifiedBadge}>
-          <Icon name="shield-check" size={14} color="#8CEAFF" />
-          <Text style={styles.verifiedText}>Verified</Text>
+          <VerifiedBadge size={16}/>
+          <Text style={[styles.verifiedText,{color:verifiedColor}]}>Verified</Text>
         </View>
       )}
 

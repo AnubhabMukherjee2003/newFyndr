@@ -1,6 +1,7 @@
 import {useCallback,useState} from 'react';
 import {useFocusEffect} from '@react-navigation/native';
 import api from './api';
+import {browseCache} from './browseCache';
 
 export interface Plan {
   id:string; name:string; description:string|null; pricePaise:number; interval:'month'|'year'|'once';
@@ -18,16 +19,17 @@ export interface Membership {
   history:Grant[];
   nextPage:number|null;
 }
-export function useMembership(){
-  const [data,setData]=useState<Membership|null>(null);
+export function useMembership(preferCache=false){
+  const [data,setData]=useState<Membership|null>(()=>preferCache ? browseCache.peek<Membership>('membership')??null : null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState(false);
-  const refresh=useCallback(async()=>{
+  const refresh=useCallback(async(force=true)=>{
     setLoading(true);setError(false);
-    try{const result=await api.request<Membership>('/api/catalog/membership');setData(result);return result;}
+    if(preferCache)setData(browseCache.peek<Membership>('membership')??null);
+    try{const result=await browseCache.read<Membership>('membership',()=>api.request('/api/catalog/membership'),force,30_000);setData(result);return result;}
     catch{setError(true);return null;}
     finally{setLoading(false);}
-  },[]);
-  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
+  },[preferCache]);
+  useFocusEffect(useCallback(()=>{void refresh(!preferCache);},[refresh,preferCache]));
   return {data,loading,error,refresh,setData};
 }

@@ -615,10 +615,14 @@ At completion, report:
 
 ## Discover and membership catalog
 
-The dashboard, member management, Discover minimum and plan catalog now use persisted backend data. Prices and benefits can be published to Match. Revenue and checkout remain pending. Structured plan entitlements and mobile Cashfree verification are implemented.
+The dashboard, member management, Discover minimum and plan catalog now use persisted backend data. Prices and benefits can be published to Match. Revenue reporting remains pending; Razorpay checkout is implemented and requires deployment acceptance. Structured plan entitlements and mobile Cashfree verification are implemented.
 
 ## Membership and discounts
 
-Implemented plan assignment and expiry, plan filtering and membership history for member management, plus scheduled discounts managed in Discover & plans. Razorpay integration and financial reporting remain pending. Plan limits, likes access and rewind are enforced by the backend and configured through Discover & plans.
+Implemented plan assignment and expiry, plan filtering and membership history for member management, plus scheduled discounts managed in Discover & plans. Razorpay-hosted checkout is implemented; financial reporting, refunds and invoices remain pending. Plan limits, likes access and rewind are enforced by the backend and configured through Discover & plans.
 
 See the [admin README](admin/README.md) and [backend deployment checklist](backend/README.md#deployment-and-api-acceptance) for current configuration, migration order and acceptance checks.
+
+## Membership UI and paid checkout follow-up
+
+The admin catalogue remains authoritative for mobile entitlements, price and active plan name. The Free header opens Explore plans and active paid memberships display their name with a crown. Member assignment remains an authorized manual grant and is independent of payment. The app's government verification badge derives from Cashfree, separate from manual admin review. The mobile trust score uses identity, saved commitment and uploaded intro video equally. The new backend payment migration, Razorpay credentials and webhook need deployment; see [checkout integration](backend/README.md#razorpay-membership-checkout).

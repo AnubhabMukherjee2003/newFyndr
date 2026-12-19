@@ -4,6 +4,7 @@ import {Text} from 'react-native';
 import UserDetailScreen from '../src/screens/UserDetailScreen';
 import {feedProfileParams, matching, type FeedItem} from '../src/services/matching';
 
+jest.mock('../src/components/MainHeader', () => 'MainHeader');
 jest.mock('../src/components/Screen', () => 'Screen');
 
 jest.mock('@react-navigation/native', () => ({...jest.requireActual('@react-navigation/native'), useNavigation: () => ({})}));

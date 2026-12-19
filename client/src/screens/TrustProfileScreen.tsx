@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { BrowseRow, ToolButton } from '../components/BrowseControls';
 import CommitmentDropdown from '../components/CommitmentDropdown';
+import VerifiedBadge, {verifiedColor} from '../components/VerifiedBadge';
 import Screen from '../components/Screen';
 import {Spinner, Action, Field, form} from '../components/MatchingForm';
 import { useAppDialog } from '../components/AppDialog';
@@ -21,6 +22,7 @@ type Asset = { id: string; slot: string; filename: string; path: string };
 type Trust = {
   linkedinUrl: string | null;
   commitment: string | null;
+  isVerified?: boolean;
   assets: Asset[];
 };
 type Upload = { uri: string; name: string; type: string; size?: number | null };
@@ -192,9 +194,9 @@ export default function TrustProfileScreen({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Profile details</Text>
               <View style={styles.group}>
-                <BrowseRow icon="card-account-details-outline" accent="#D6A4FF" title="Identity verification" detail="Aadhaar · Cashfree DigiLocker"
+                <BrowseRow icon={identity==='VERIFIED'?'check-decagram':'card-account-details-outline'} accent={identity==='VERIFIED'?verifiedColor:'#D6A4FF'} title="Identity verification" detail="Aadhaar · Cashfree DigiLocker"
                   onPress={()=>navigation.navigate('IdentityVerificationScreen')}
-                  trailing={<Text style={styles.status}>{identity==='VERIFIED'?'Verified':identity==='PENDING'?'Pending':['FAILED','EXPIRED'].includes(identity??'')?'Retry':'Verify'}</Text>}/>
+                  trailing={<Text style={[styles.status,identity==='VERIFIED'&&{color:verifiedColor}]}>{identity==='VERIFIED'?'Verified':identity==='PENDING'?'Pending':['FAILED','EXPIRED'].includes(identity??'')?'Retry':'Verify'}</Text>}/>
                 <CommitmentDropdown value={commitment} onChange={setCommitment} disabled={busy} menuRow/>
                 <BrowseRow icon="linkedin" accent="#85BFFF" title="LinkedIn profile" detail={linkedin || 'Add your profile link'}
                   expanded={editingLink} onPress={busy ? undefined : () => setEditingLink(!editingLink)}/>
@@ -231,6 +233,7 @@ export default function TrustProfileScreen({
             </View>
           ) : (
             <View style={form.card}>
+              {profile.isVerified && <View style={form.row}><VerifiedBadge/><Text style={[form.label,{color:verifiedColor}]}>Identity verified</Text></View>}
               {profile.commitment && (
                 <Text style={form.body}>{profile.commitment}</Text>
               )}
@@ -242,7 +245,7 @@ export default function TrustProfileScreen({
                   }
                 />
               )}
-              {!profile.commitment &&
+              {!profile.isVerified && !profile.commitment &&
                 !profile.linkedinUrl &&
                 !assets.length && (
                   <Text style={form.body}>No trust details shared yet.</Text>

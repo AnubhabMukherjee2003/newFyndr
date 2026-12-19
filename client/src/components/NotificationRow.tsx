@@ -5,6 +5,7 @@ import {getInitials} from '../styles/discoverCard';
 import {typography} from '../styles/tokens';
 import type {Person} from '../services/matching';
 import {ToolButton} from './BrowseControls';
+import VerifiedBadge from './VerifiedBadge';
 
 export const notificationPage = {paddingHorizontal:20, paddingTop:6, paddingBottom:24};
 
@@ -46,11 +47,11 @@ function Pill({title, tone, onPress}: {title:string; tone:'pink'|'light'|'mutedP
 }
 
 type Props = {
-  name:string; kind?:string; stamp?:string; unread:boolean; person?:Person; role?:string;
+  name:string; kind?:string; stamp?:string; unread:boolean; person?:Person; role?:string; verified?:boolean;
   onOpen?:()=>void; onChat?:()=>void; onProfile?:()=>void; onIgnore?:()=>void;
 };
 
-export function NotificationRow({name,kind,stamp,unread,person,role,onOpen,onChat,onProfile,onIgnore}:Props) {
+export function NotificationRow({name,kind,stamp,unread,person,role,verified,onOpen,onChat,onProfile,onIgnore}:Props) {
   const [failedPhoto,setFailedPhoto]=useState<string>();
   const fields = Object.entries(person?.profileData ?? {});
   function field(keys:string[]) {
@@ -77,8 +78,8 @@ export function NotificationRow({name,kind,stamp,unread,person,role,onOpen,onCha
     </View>
     <View style={s.body}>
       <Pressable disabled={!onOpen} accessibilityRole={onOpen ? 'button' : undefined} onPress={onOpen}
-        accessibilityLabel={(unread ? 'Unread. ' : '') + title} style={({pressed})=>pressed && s.pressed}>
-        <Text style={[s.headline,unread && s.unreadText]}>{title}</Text>
+        accessibilityLabel={(unread ? 'Unread. ' : '') + title + ((verified ?? person?.isVerified) ? ', identity verified' : '')} style={({pressed})=>pressed && s.pressed}>
+        <View style={s.titleRow}><Text style={[s.headline,unread && s.unreadText,{flexShrink:1}]}>{title}</Text>{(verified ?? person?.isVerified) && <VerifiedBadge size={16}/>}</View>
         {!!commitment && <Text style={s.detail}>Commitment: {commitment}</Text>}
         {!!stage && <Text style={s.detail}>Stage: {stage}</Text>}
       </Pressable>
@@ -102,6 +103,7 @@ const s=StyleSheet.create({
   avatarBlock:{width:52,height:55},avatar:{width:50,height:50,backgroundColor:'#3F2B4F',borderRadius:25,borderWidth:1.5,borderColor:'#886A97',overflow:'hidden',alignItems:'center',justifyContent:'center'},
   unreadRing:{borderColor:'#DF6BEC'},initials:{fontFamily:typography.fonts.bold,fontSize:17,color:'#F3DDF9'},
   eventIcon:{position:'absolute',right:0,bottom:2,width:19,height:19,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:'#7A3FA0',borderWidth:1.5,borderColor:'#21162E'},
+  titleRow:{flexDirection:'row',alignItems:'center',gap:4},
   body:{flex:1},headline:{color:'#DCCFE3',fontSize:15,lineHeight:20,fontFamily:typography.fonts.medium},unreadText:{color:'#FFF',fontFamily:typography.fonts.bold},
   detail:{color:'#C1B3CC',fontSize:12,lineHeight:16,marginTop:2},
   footer:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:7,marginTop:2},

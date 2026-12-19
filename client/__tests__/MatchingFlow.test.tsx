@@ -1,3 +1,4 @@
+jest.mock('../src/components/MainHeader', () => 'MainHeader');
 jest.mock('@react-navigation/native', () => ({...jest.requireActual('@react-navigation/native'), useNavigation: () => ({})}));
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';

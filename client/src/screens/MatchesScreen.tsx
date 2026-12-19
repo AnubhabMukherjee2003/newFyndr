@@ -71,7 +71,7 @@ export default function MatchesScreen() {
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={form.title}>Your matches</Text><Text style={[form.title,{color:'#DF89D7'}]}>{rows.length}</Text></View>
       {!!error && <Text style={form.error}>{error}</Text>}{busy && !rows.length && <Spinner label="Loading matches…"/>}</View>}
     ListEmptyComponent={!busy && !error ? <Text style={form.body}>{filtered?'No matches meet these filters.':'Your matches appear here when you both like each other.'}</Text> : null}
-    renderItem={({item}) => <DiscoverCard matched score={item.score} name={item.receiver.name} role={item.receiver.roleSchema?.roleName}
+    renderItem={({item}) => <DiscoverCard matched verified={item.receiver.isVerified} score={item.score} name={item.receiver.name} role={item.receiver.roleSchema?.roleName}
       photo={item.receiver.profilePhotoUrl} onOpen={()=>navigation.navigate('UserDetailScreen',matchedProfileParams(item))}
       onChat={community ? ()=>navigation.navigate('MessagesScreen',{peer:item.receiver.id,name:item.receiver.name}) : undefined}/>}/></Screen>;
 }

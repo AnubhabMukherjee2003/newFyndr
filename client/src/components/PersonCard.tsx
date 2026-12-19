@@ -4,6 +4,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {getInitials, roleAccent} from '../styles/discoverCard';
 import {form} from './MatchingForm';
 import {Person, Role} from '../services/matching';
+import VerifiedBadge from './VerifiedBadge';
 
 function display(value: unknown): string {
   if (value == null) return '';
@@ -28,14 +29,14 @@ export default function PersonCard({person, role, score, coverage, tier, details
       {!!photo && photo !== failedPhoto && <Image source={{uri:photo}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={()=>setFailedPhoto(photo)}/>}
       <LinearGradient colors={['transparent','#30163060','#481641']} locations={[0,0.5,1]} style={StyleSheet.absoluteFill}/>
       <View style={styles.heroCopy}>
-        <Text style={styles.heroName}>{person.name}</Text>
+        <View style={styles.nameRow}><Text style={styles.heroName}>{person.name}</Text>{person.isVerified && <VerifiedBadge size={25}/>}</View>
         {!!role && <Text style={styles.heroRole}>{role.roleName}</Text>}
         {typeof score === 'number' && <View accessible accessibilityLabel={Math.round(score * 100) + "% match"} style={styles.score}><Text style={styles.scoreNumber}>{Math.round(score * 100)}%</Text><Text style={form.label}>Match</Text></View>}
       </View>
     </View>
     <View style={styles.sheet}>
       <View style={styles.handle}/>
-      {person.isVerified && <Text style={[form.label,{color:"#90E2BD"}]}>✓ Identity verified</Text>}
+      {person.isVerified && <Text style={[form.label,{color:'#80E1B5'}]}>Identity verified</Text>}
       {children}
       <View style={styles.summary}>{summary.map(([label,value])=><View key={label} style={styles.fact}>
         <Text style={form.body}>{label}</Text><Text style={form.label}>{value || '—'}</Text>
@@ -51,7 +52,7 @@ export default function PersonCard({person, role, score, coverage, tier, details
     <View style={styles.identity}>
       {(!photo || failedPhoto === photo) && avatar}
       <View style={styles.identityText}>
-        <Text style={form.label}>{person.name}</Text>
+        <View style={styles.nameRow}><Text style={[form.label,{flexShrink:1}]}>{person.name}</Text>{person.isVerified && <VerifiedBadge/>}</View>
         {!!role && <Text style={form.body}>{role.roleName}</Text>}
       </View>
     </View>
@@ -66,7 +67,8 @@ const styles = StyleSheet.create({
   hero:{minHeight:350,aspectRatio:0.95,backgroundColor:'#34273F',borderRadius:20,alignItems:'center',justifyContent:'center',overflow:'hidden'},
   heroInitials:{fontFamily:'ZenDots-Regular',fontSize:54,color:'#D998D3',marginBottom:64},
   heroCopy:{position:'absolute',bottom:42,left:12,right:12,alignItems:'center',gap:6},
-  heroName:{fontFamily:'Inter-Bold',fontSize:28,color:'#fff',textAlign:'center'},
+  nameRow:{flexDirection:'row',alignItems:'center',gap:5},
+  heroName:{flexShrink:1,fontFamily:'Inter-Bold',fontSize:28,color:'#fff',textAlign:'center'},
   heroRole:{color:'#F2D3EB',fontSize:13,textTransform:'uppercase',letterSpacing:1},
   score:{flexDirection:'row',alignItems:'center',gap:8,padding:4,paddingRight:15,borderRadius:28,borderWidth:1,borderColor:'#DD94D0',marginTop:4},
   scoreNumber:{borderWidth:2,borderColor:'#DC95CF',borderRadius:28,minWidth:46,height:46,textAlign:'center',textAlignVertical:'center',lineHeight:42,color:'#fff',fontFamily:'Inter-Bold'},

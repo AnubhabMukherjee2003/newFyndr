@@ -3,6 +3,7 @@ import {Text, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import CommitmentDropdown from '../components/CommitmentDropdown';
 import ProfilePhotoPicker from '../components/ProfilePhotoPicker';
+import VerifiedBadge, {verifiedColor} from '../components/VerifiedBadge';
 import MainHeader from '../components/MainHeader';
 import Screen from '../components/Screen';
 import {Spinner, Action, form} from '../components/MatchingForm';
@@ -129,7 +130,10 @@ export default function CreateProfileScreen({navigation, route}: Props) {
     <Text style={[form.title,editing && {textAlign:'center'}]}>{editing ? 'Edit profile' : schema ? schema.roleName + ' profile' : 'Your profile'}</Text>
     {busy && !schema && <Spinner label="Loading profile"/>}
     {schema && <View style={{gap: 14}} pointerEvents={busy ? 'none' : 'auto'}>
-      {editing && <ProfilePhotoPicker portrait value={photo} onChange={setPhoto}/>}
+      {editing && <>
+        <ProfilePhotoPicker portrait value={photo} onChange={setPhoto}/>
+        {user?.isVerified && <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5}}><VerifiedBadge/><Text style={[form.label,{color:verifiedColor}]}>Identity verified</Text></View>}
+      </>}
       <ProfileField label="Name" type="TEXT" value={name} onChange={v => setName(String(v ?? ''))}/>
       {commitmentField}
       {editing && !!user?.email && <View style={{gap:6}}><Text style={form.label}>Email</Text>

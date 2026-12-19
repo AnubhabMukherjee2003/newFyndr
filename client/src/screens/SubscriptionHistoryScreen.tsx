@@ -1,4 +1,7 @@
-import React,{useState} from 'react';
+// @refresh reset
+import React,{useCallback,useState} from 'react';
+import {useFocusEffect} from '@react-navigation/native';
+import {payments,PaymentPage} from '../services/payments';
 import {useMembership,Membership,Grant} from '../services/membership';
 import api from '../services/api';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
@@ -11,6 +14,23 @@ import type {RootStackParamList} from '../navigation/types';
 
 export default function SubscriptionHistoryScreen({ navigation }:NativeStackScreenProps<RootStackParamList,'SubscriptionHistoryScreen'>) {
   const {data,loading,error,refresh}=useMembership();
+  const [paymentPage,setPaymentPage]=useState<PaymentPage|null>(null);
+  const [paymentError,setPaymentError]=useState(false);
+  const [paymentBusy,setPaymentBusy]=useState(false);
+  const [paymentRevision,setPaymentRevision]=useState(0);
+  useFocusEffect(useCallback(()=>{
+    let live=true;
+    setPaymentError(false);setPaymentBusy(true);
+    payments.list().then(result=>{if(live)setPaymentPage(result);})
+      .catch(()=>{if(live)setPaymentError(true);}).finally(()=>{if(live)setPaymentBusy(false);});
+    return()=>{live=false;};
+  },[paymentRevision]));
+  async function morePayments(){
+    if(!paymentPage?.nextPage||paymentBusy)return;
+    setPaymentBusy(true);setPaymentError(false);
+    try{const next=await payments.list(paymentPage.nextPage);setPaymentPage(current=>current?{...next,items:[...current.items,...next.items]}:next);}
+    catch{setPaymentError(true);}finally{setPaymentBusy(false);}
+  }
   const [extra,setExtra]=useState<{source:Membership;history:Grant[];nextPage:number|null}|null>(null);
   const [moreBusy,setMoreBusy]=useState(false);
   const [moreError,setMoreError]=useState(false);
@@ -45,7 +65,7 @@ export default function SubscriptionHistoryScreen({ navigation }:NativeStackScre
           <View style={styles.divider} />
 
           {loading ? <ActivityIndicator color="#C58AFE" accessibilityLabel="Loading membership"/> :
-            error ? <TouchableOpacity onPress={refresh} accessibilityRole="button"><Text style={styles.preview}>Couldn’t load membership. Tap to retry.</Text></TouchableOpacity> :
+            error ? <TouchableOpacity onPress={()=>void refresh()} accessibilityRole="button"><Text style={styles.preview}>Couldn’t load membership. Tap to retry.</Text></TouchableOpacity> :
             data && <>
               <View style={styles.card}>
                 <Text style={styles.planLabel}>CURRENT PLAN</Text>
@@ -63,9 +83,21 @@ export default function SubscriptionHistoryScreen({ navigation }:NativeStackScre
                 <Text style={styles.infoValue}>From {new Date(g.startsAt).toLocaleString()}</Text>
                 <Text style={styles.infoValue}>{g.status==='ended'&&g.endedAt?'Ended '+new Date(g.endedAt).toLocaleString():g.expiresAt?'Expires '+new Date(g.expiresAt).toLocaleString():'No expiry'}</Text>
               </View>)}
-              {data.history.length===0 && <View style={styles.card}><Text style={styles.infoValue}>Free membership since {new Date(data.memberSince).toLocaleDateString()}</Text></View>}
+              {data.history.length===0 && <View style={styles.card}><Text style={styles.infoValue}>{data.current.plan.name} membership since {new Date(data.current.startsAt??data.memberSince).toLocaleDateString()}</Text></View>}
               {next ? <TouchableOpacity disabled={moreBusy} onPress={loadMore} accessibilityRole="button"><Text style={styles.preview}>{moreBusy?'Loading…':moreError?'Couldn’t load more. Retry':'Load more'}</Text></TouchableOpacity> : null}
-              <Text style={styles.preview}>Payment history will be available when checkout is enabled.</Text>
+              <Text style={styles.sectionTitle}>Payment history</Text>
+              {paymentBusy&&!paymentPage && <ActivityIndicator color="#C58AFE"/>}
+              {!!paymentError&&!paymentPage && <TouchableOpacity accessibilityRole="button" onPress={()=>setPaymentRevision(n=>n+1)}><Text style={styles.preview}>Couldn’t load payments. Tap to retry.</Text></TouchableOpacity>}
+              {paymentPage?.items.map(payment=><View key={payment.id} style={styles.card}>
+                <Text style={styles.planLabel}>{payment.status.toUpperCase()}</Text>
+                <Text style={styles.planName}>{payment.planName}</Text>
+                <Text style={styles.infoValue}>₹{(payment.amountPaise/100).toLocaleString('en-IN')}</Text>
+                <Text style={styles.infoValue}>{new Date(payment.paidAt??payment.createdAt).toLocaleString()}</Text>
+                {payment.providerPaymentId && <Text style={styles.infoLabel}>Payment reference {payment.providerPaymentId}</Text>}
+                {payment.status==='pending' && <TouchableOpacity accessibilityRole="button" onPress={()=>navigation.navigate('PlansScreen')}><Text style={styles.manageText}>Check payment</Text></TouchableOpacity>}
+              </View>)}
+              {paymentPage?.items.length===0 && <View style={styles.card}><Text style={styles.infoValue}>No payment records yet.</Text></View>}
+              {!!paymentPage?.nextPage && <TouchableOpacity accessibilityRole="button" disabled={paymentBusy} onPress={morePayments}><Text style={styles.preview}>{paymentBusy?'Loading…':paymentError?'Couldn’t load more payments. Retry':'Load more payments'}</Text></TouchableOpacity>}
             </>}
         </View>
     </Screen>

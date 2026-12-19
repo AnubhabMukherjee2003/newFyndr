@@ -16,7 +16,7 @@ Deploy the backend and mobile chat changes using the [backend guide](../backend/
 
 ## Membership and discounts
 
-User Management includes active plan and expiry columns, plan filtering, transactional membership assignment and paginated membership history. Free is assigned during registration and to admin-created members; missing or expired memberships resolve to Free. Discover & plans includes scheduled percent and fixed INR discounts. Selecting Premium or Pro in the mobile app activates it immediately without payment in this initial phase; no payment is claimed or recorded.
+User Management includes active plan and expiry columns, plan filtering, transactional membership assignment and paginated membership history. Free is assigned during registration and to admin-created members; missing or expired memberships resolve to Free. Discover & plans includes scheduled percent and fixed INR discounts. For priced plans the mobile app now requires a server-verified Razorpay payment. Admin assignment remains available for authorized manual grants and testing.
 
 ## Styling and sessions
 
@@ -24,7 +24,7 @@ Tailwind is compiled locally by Angular from `src/styles.css` with `tailwind.con
 
 ## Authentication, allowances and identity
 
-Configure daily swipe and interest limits in Discover & plans (-1 unlimited); the mobile app reflects effective allowances and plan access. Plan selection is enabled for testing without payment.
+Configure daily swipe and interest limits in Discover & plans (-1 unlimited); the mobile app reflects effective allowances and plan access. Use the administrator assignment action for a complimentary test entitlement, or use configured Razorpay test-mode checkout to exercise the payment flow.
 
 ### Deployment and plan-limit testing
 
@@ -33,3 +33,9 @@ Use the deployed API URL ending in `/api` in `admin/.env`. Build the admin with 
 In **Discover & plans**, edit Free, Premium and Pro to match your approved quota policy. `-1` means unlimited; `0` disables a quota. A positive value is the maximum number per UTC day. Keep Free published and priced at ₹0. Use **User Management** to find the effective plan, review expiration, and assign a published plan. The app refreshes its effective allowance when Discover is focused. A server rejection opens the membership catalogue.
 
 The member's government identity status comes from Cashfree in the mobile Trust Profile. The admin review flag is a separate manual review. Secure ID credentials and the outbound IP whitelist are managed on the backend/Cashfree account.
+
+## Membership and trust display
+
+The mobile header reflects the effective plan managed here. Free uses Explore plans and active paid plans use their actual name with a crown. Members see expiry and history from the existing membership APIs. The Cashfree identity seal is distinct from the manual review flag, and the mobile trust score uses Cashfree identity, commitment and intro upload equally. Other-member verified badges require the updated backend response fields.
+
+Payment checkout uses a new backend migration and Razorpay environment configuration. Plan prices and scheduled discounts continue to be configured here; the server determines the final amount. Configure a test mode before checkout testing or explicitly authorize a live transaction. Admin assignment does not fabricate a payment record. Revenue reporting, invoices, refunds and automatic renewal remain pending. See the [backend deployment and checkout guide](../backend/README.md#razorpay-membership-checkout).

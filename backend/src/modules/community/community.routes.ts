@@ -45,15 +45,15 @@ router.get("/likes", async (req, res) => {
     select: {
       id: true,
       superLike: true,
-      sender: { select: { id: true, name: true } },
+      sender: { select: { id: true, name: true, identityVerificationStatus:true } },
     },
   });
-  res.json({ count: rows.length, items: rows });
+  res.json({count:rows.length,items:rows.map(({sender:{identityVerificationStatus,...sender},...row})=>({...row,sender:{...sender,isVerified:identityVerificationStatus==='VERIFIED'}}))});
 });
 router.get("/conversations", async (req, res) => {
   const id = req.user!.userId;
   const rows = await prisma.$queryRaw`
-    SELECT p.id, p.name, last.body AS "lastMessage", last."createdAt" AS "lastAt",
+    SELECT p.id, p.name, (p."identityVerificationStatus" = 'VERIFIED') AS "isVerified", last.body AS "lastMessage", last."createdAt" AS "lastAt",
       (SELECT count(*)::int FROM "ChatMessage" m WHERE m."recipientId"=${id} AND m."senderId"=p.id AND m."readAt" IS NULL) AS unread
     FROM "Interaction" i JOIN "User" p ON p.id=i."receiverId"
     LEFT JOIN LATERAL (SELECT body,"createdAt" FROM "ChatMessage" m
@@ -165,14 +165,15 @@ router.get("/notices", async (req, res) => {
   const items = rows.slice(0, 50);
   const people = await prisma.user.findMany({
     where: { id: { in: items.map((r) => r.actorId) }, isActive: true },
-    select: { id: true, name: true },
+    select: { id: true, name: true, identityVerificationStatus: true },
   });
-  const names = new Map(people.map((p) => [p.id, p.name]));
+  const actors = new Map(people.map(p => [p.id,p]));
   res.json({
     items: items.map(r=>{
       if(!plan.canSeeWhoLiked && (r.kind==="like" || r.kind==="super_like"))
         return {...r,actorId:"",name:"Someone",available:false};
-      return {...r,name:names.get(r.actorId)??"Former member",available:names.has(r.actorId)};
+      const actor=actors.get(r.actorId);
+      return {...r,name:actor?.name??"Former member",available:!!actor,isVerified:actor?.identityVerificationStatus==="VERIFIED"};
     }),
     next: rows.length > 50 ? items[49].id : null,
   });

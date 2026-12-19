@@ -1,3 +1,4 @@
+// @refresh reset
 import React, {useState} from 'react';
 import PremiumModal from './PremiumModal';
 import { Image, View, TouchableOpacity, StyleSheet, ViewStyle, Text } from 'react-native';
@@ -6,6 +7,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
+import {useMembership} from '../services/membership';
 
 interface MainHeaderProps {
   onBellPress?: () => void;
@@ -23,6 +25,12 @@ export default function MainHeader({
 }: MainHeaderProps) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [preview,setPreview] = useState(false);
+  const {data,error}=useMembership(true);
+  const current=data?.current;
+  const plan=current?.plan;
+  const activePaid=!!plan && plan.pricePaise>0 && !error &&
+    (!current.expiresAt || Date.parse(current.expiresAt)>Date.now());
+  const label=activePaid?plan.name:plan&&!error?'Explore plans':'Plans';
   return (
     <View style={[styles.container, style]}>
       <View style={styles.leftRow}>
@@ -38,9 +46,13 @@ export default function MainHeader({
         )}
         <Image accessible accessibilityRole="header" accessibilityLabel="Match"
           source={require('../assets/images/MATCH - LOGO.png')} style={styles.wordmark} resizeMode="contain"/>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Preview Pro plans"
-          style={styles.proTarget} onPress={() => setPreview(true)}>
-          <View style={styles.pro}><Icon name="crown" size={12} color="#FFCB75"/><Text style={styles.proText}>PRO</Text></View>
+        <TouchableOpacity accessibilityRole="button"
+          accessibilityLabel={activePaid?'Manage '+plan.name+' membership':'Explore membership plans'}
+          style={styles.planTarget} onPress={()=>activePaid?navigation.navigate('PlansScreen'):setPreview(true)}>
+          <View style={[styles.planBadge,activePaid?styles.paidBadge:styles.upgradeBadge]}>
+            <Icon name={activePaid?'crown':'creation'} size={13} color={activePaid?'#FFCB75':'#D6A9F2'}/>
+            <Text numberOfLines={1} style={[styles.planText,activePaid?styles.paidText:styles.upgradeText]}>{activePaid?label.toUpperCase():label}</Text>
+          </View>
         </TouchableOpacity>
       </View>
       <View style={styles.leftRow}>{children}
@@ -76,8 +88,12 @@ const styles = StyleSheet.create({
     minWidth: 44, minHeight: 44, justifyContent:'center',
   },
   wordmark:{width:112, height:30},
-  proTarget:{minHeight:44,justifyContent:'center',paddingHorizontal:5},
-  pro:{flexDirection:'row',alignItems:'center',gap:4,borderRadius:10,backgroundColor:'#622068',paddingVertical:3,paddingHorizontal:6},
-  proText:{fontSize:10,fontFamily:'Inter-Bold',color:'#F8DDF4'},
+  planTarget:{minHeight:44,justifyContent:'center',paddingHorizontal:5},
+  planBadge:{flexDirection:'row',alignItems:'center',gap:4,borderRadius:12,paddingVertical:4,paddingHorizontal:7,maxWidth:100},
+  paidBadge:{backgroundColor:'#622068'},
+  upgradeBadge:{backgroundColor:'#211B31',borderColor:'#644477',borderWidth:1},
+  planText:{fontSize:10,fontFamily:'Inter-Bold',flexShrink:1},
+  paidText:{color:'#F8DDF4'},
+  upgradeText:{color:'#E0BBF5'},
   bellContainer:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
 });

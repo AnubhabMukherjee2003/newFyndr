@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import MainHeader from '../components/MainHeader';
+import VerifiedBadge from '../components/VerifiedBadge';
 import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
@@ -75,7 +76,7 @@ export default function ProfileScreen() {
                 </View>
 
                 {/* Name */}
-                {user && <Text style={styles.name}>{user.fullName}</Text>}
+                {user && <View style={styles.nameRow}><Text style={styles.name}>{user.fullName}</Text>{user.isVerified && <VerifiedBadge size={25}/>}</View>}
 
                 <View style={styles.divider} />
 
@@ -202,12 +203,12 @@ const styles = StyleSheet.create({
         elevation: 3,
         zIndex: 5,
     },
+    nameRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,marginTop:8,marginBottom:16,paddingHorizontal:18},
     name: {
+        flexShrink:1,
         color: '#fff',
         fontFamily: 'ZenDots-Regular',
         fontSize: 26,
-        marginTop: 8,
-        marginBottom: 16,
         textAlign: 'center',
     },
     divider: {

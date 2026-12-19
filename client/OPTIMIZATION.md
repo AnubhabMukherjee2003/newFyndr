@@ -28,7 +28,7 @@ The Android USB test build uses application ID `com.fyndr.localtest`. It connect
 - Discover uses the role assignments configured in admin. Assign two roles to each other, create one member in each role and fill their profiles. A percentage needs a weighted requirement and comparable answers on both profiles.
 - One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe when allowed by the plan.
 - Under **Profile → Trust profile & documents**, add a LinkedIn profile, commitment, intro video or up to three additional PDFs. A viewer opens these through the person's profile details. Profile deactivation signs the member out and hides them from server results.
-- The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. Structured plan quotas supersede the legacy server-wide daily limit. Discover reads effective allowance once per focus and decrements its visible remaining counts only after a successful new swipe. The backend is authoritative. Cashfree identity requests use the backend and require the appropriate backend IP whitelist. Payment processing remains deferred.
+- The backend needs the community Prisma migration and generated client before serving these routes. Uploaded profile files use PostgreSQL. Structured plan quotas supersede the legacy server-wide daily limit. Discover reads effective allowance once per focus and decrements its visible remaining counts only after a successful new swipe. The backend is authoritative. Cashfree identity requests use the backend and require the appropriate backend IP whitelist. Payment checkout uses server-verified Razorpay Payment Links after deployment.
 
 ## Chat refresh and USB verification
 
@@ -42,3 +42,9 @@ On the Vivo V2111 USB test, a native member sent a message to a matched member u
 2. Refresh stale visible lists when connectivity returns. Share one reconnect request per list and use backoff after repeated failures.
 3. If users need to finish onboarding without a connection, persist a draft per account and role. Check schema version and changed answers before an explicit retry. Queued interaction writes would also need idempotency and conflict handling on the server.
 4. If larger datasets slow the first feed request, profile database reads and ranking before changing pagination. Verify identical ordering, scores and eligibility on a representative dataset.
+
+## Membership and trust reads
+
+The shared header reuses GET /api/catalog/membership for 30 seconds and shares pending fetches. Plans and Subscription History refresh membership on focus. Successful selection or payment verification invalidates the account-scoped membership cache. Home reuses GET /api/media/profile/me for one minute; successful commitment edits, media uploads or removals invalidate the trust entry. Both caches clear on sign-out. Verification flags arrive with the existing profile lists, avoiding a verification request for every displayed person. The Plans screen combines initial loading states and keeps the original full-size plan cards.
+
+The app checks server-owned pending payment state when returning from Razorpay. A repeated checkout for the same pending purchase reuses its reference. Payment and grant history are paginated separately. See the [read-only and checkout scenarios](../backend/test/README.md#verify-membership-header-trust-and-payment).

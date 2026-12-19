@@ -79,3 +79,47 @@ test('DigiLocker callback returns only to the fixed app link',()=>{
   assert.match(body,/href="match:\/\/identity-verification"/);
   assert.doesNotMatch(body,/evil\.invalid|verified=true/);
 });
+
+test('priced self-service membership cannot activate without payment', async t => {
+  const prismaModule=require('../dist/lib/prisma.js');
+  const {selectMembership}=require('../dist/modules/admin/membership.js');
+  const tx={
+    $queryRaw:async()=>[{id:'member'}],
+    membershipPlan:{findUnique:async()=>({id:'premium',published:true,pricePaise:49900,interval:'month'})},
+    membershipGrant:{findFirst:async()=>null,create:async()=>assert.fail('Unpaid grant created')},
+    planDiscount:{findMany:async()=>[]}
+  };
+  const original=prismaModule.prisma;
+  prismaModule.prisma={$transaction:async work=>work(tx)};
+  try{await assert.rejects(()=>selectMembership('member','premium'),error=>error.statusCode===402 && error.code==='PAYMENT_REQUIRED');}
+  finally{prismaModule.prisma=original;}
+});
+
+test('Razorpay capture must match the reference, link, amount and INR currency',()=>{
+  const {capturedPayment}=require('../dist/modules/payments/payment.rules.js');
+  const payment={payment_id:'pay_ABCD1234',plink_id:'plink_ABCD1234',amount:49900,status:'captured'};
+  const link={id:payment.plink_id,reference_id:'our-order',amount:49900,amount_paid:49900,currency:'INR',status:'paid',payments:[payment]};
+  assert.equal(capturedPayment(link,'our-order',49900),payment.payment_id);
+  for(const changed of [{status:'created'},{reference_id:'other'},{amount:1},{amount_paid:1},{currency:'USD'},{payments:null},{payments:[{...payment,status:'authorized'}]},{payments:[{...payment,plink_id:'plink_other'}]},{payments:[payment,payment]}])
+    assert.equal(capturedPayment({...link,...changed},'our-order',49900),null);
+});
+
+test('Razorpay webhook verifies original bytes and rejects bad signatures',()=>{
+  const crypto=require('node:crypto');
+  const {verifyWebhook}=require('../dist/modules/payments/payment.rules.js');
+  const body=Buffer.from('{"event":"payment_link.paid"}');
+  const secret='test-only-webhook-secret';
+  const signature=crypto.createHmac('sha256',secret).update(body).digest('hex');
+  assert.equal(verifyWebhook(body,signature,secret),true);
+  assert.equal(verifyWebhook(Buffer.concat([body,Buffer.from(' ')]),signature,secret),false);
+  assert.equal(verifyWebhook(body,signature,'other'),false);
+  assert.equal(verifyWebhook(body,'bad',secret),false);
+});
+
+test('Razorpay payment detail must be captured in full and not refunded',()=>{
+  const {confirmedCapture}=require('../dist/modules/payments/payment.rules.js');
+  const payment={id:'pay_example',amount:49900,currency:'INR',status:'captured',captured:true,amount_refunded:0};
+  assert.equal(confirmedCapture(payment,'pay_example',49900),true);
+  for(const changed of [{status:'authorized'},{captured:false},{amount:1},{currency:'USD'},{amount_refunded:1},{id:'pay_other'}])
+    assert.equal(confirmedCapture({...payment,...changed},'pay_example',49900),false);
+});

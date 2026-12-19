@@ -639,7 +639,7 @@ Every newly registered USER receives a Free `MembershipGrant` in the same transa
 | GET, POST, PUT | `/api/admin/catalog/plans` and `/api/admin/catalog/plans/:id` | ADMIN only; list/create/update plans and entitlements. Free is protected at ₹0 and published. |
 | GET, PUT | `/api/admin/operations/members/:id/membership` | ADMIN only; inspect history or assign a plan and optional expiry. |
 
-During this initial phase plan selection activates Premium and Pro immediately without payment. This does not represent a payment and creates no payment record. Revisit the self-service endpoint before connecting a payment gateway. Month and year selections expire one calendar month or year after activation; one-time and Free plans do not expire unless an administrator supplies a date.
+Priced self-service plan selections return HTTP 402 PAYMENT_REQUIRED. A server-calculated no-charge plan (including a valid zero-price discount) can be selected directly. A captured Razorpay payment activates a priced plan through the payment service. Admin assignments remain separate. Month and year selections expire one calendar month or year after activation; one-time and Free plans do not expire unless an administrator supplies a date.
 
 Daily swipe and outgoing-interest limits are enforced in the interaction transaction using a UTC day boundary. Like, Pass and Super Like consume swipe quota; Like and Super Like also consume interest quota. An idempotent retry does not consume quota again. `SwipeEvent.isInterest` preserves the outgoing-interest count when reciprocal likes become matches. User-row locks serialize requests for the same member. Rewind checks `canRewindSwipe` and retains mutual-match protection. Exhausted quotas return 429 with `SWIPE_LIMIT` or `INTEREST_LIMIT`; restricted rewind and incoming likes return 403 with `REWIND_NOT_INCLUDED` or `LIKES_NOT_INCLUDED`. Incoming-like notifications hide the actor when the plan restricts incoming likes.
 
@@ -1029,7 +1029,7 @@ Deploy migration `20261219000100_admin_catalog` before starting the updated serv
 | PUT /admin/catalog/plans/:id | Replace plan display fields or unpublish a plan. Prices are integer paise. |
 | GET /catalog/plans | Published membership plans ordered by position and ID. |
 
-The server combines the Discover policy with the requested minimum and experience bands before scoring and pagination. Plans supply prices, discounts and enforced entitlements. Checkout, payments and revenue reporting await a billing integration.
+The server combines the Discover policy with the requested minimum and experience bands before scoring and pagination. Plans supply prices, discounts and enforced entitlements. Checkout and payment records use Razorpay; revenue reporting remains pending.
 
 ## Membership assignments and discounts
 
@@ -1045,7 +1045,7 @@ Deploy migration `20261219000200_memberships`. New members receive a persisted F
 | PUT /admin/catalog/discounts/:id | Replace offer details or disable an offer. |
 | GET /catalog/plans | Includes the best active discount per published plan, if any. |
 
-Discount fields are planId, name, kind (percent or fixed), value (whole percentage or integer paise), startsAt, expiresAt (ISO date-time with timezone), and enabled. Offers do not stack; the lowest price wins. Publishing and price edits cannot remove the default Free plan. These endpoints record memberships and display prices. Structured plan access is enforced; checkout, Razorpay, payment records and invoices remain pending.
+Discount fields are planId, name, kind (percent or fixed), value (whole percentage or integer paise), startsAt, expiresAt (ISO date-time with timezone), and enabled. Offers do not stack; the lowest price wins. Publishing and price edits cannot remove the default Free plan. These endpoints record memberships and display prices. Structured plan access is enforced. Razorpay checkout and payment records are implemented; invoices, refunds and automatic renewal remain pending.
 
 ## Sign-in email OTP, entitlements and verification
 
@@ -1054,7 +1054,7 @@ Apply `20261219000500_email_login_otp` after the existing signup and subscriptio
 - `POST /api/auth/request-login-otp` accepts `{email}` and returns HTTP 202. Ineligible, unknown and throttled accounts get the same response.
 - `POST /api/auth/verify-login-otp` accepts `{email,otp}` and returns the usual access token and refresh cookie after one-time verification.
 - `GET /api/catalog/entitlements` returns the member’s effective plan, daily remaining swipe and interest counts, rewind/likes access and UTC reset time. Unlimited remaining is JSON null. Set limits from the admin catalog; -1 is unlimited.
-- `POST /api/catalog/membership/select` activates a published plan for testing. No money is collected.
+- `POST /api/catalog/membership/select` activates a published no-charge plan. A priced plan returns 402 PAYMENT_REQUIRED.
 - `POST /api/identity-verification/start`, `GET /api/identity-verification/status` and `POST /api/identity-verification/status` start DigiLocker, read current status, and refresh the status from Cashfree. Only verified Aadhaar consent sets the verified identity flag.
 
 Configure `RESEND_API_KEY`, `EMAIL_FROM`, `OTP_HMAC_SECRET`, `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` and `CASHFREE_REDIRECT_URL` on the backend. The app does not need provider credentials. Cashfree identity verification is separate from payments.
@@ -1106,4 +1106,40 @@ Post-deployment checks:
 3. From admin, configure positive finite Free swipe/interest quotas for testing. All three initial plans may still have `-1` (unlimited), so the upgrade prompt appears only when a configured allowance is exhausted. Validate both the API response and the mobile prompt.
 4. Test Cashfree from a disposable signed-in member: start the session, complete consent in DigiLocker, and refresh the authenticated status. Expect `VERIFIED` only after the provider confirms authentication and Aadhaar consent. The currently installed app can return manually; automatic deep-link return requires the native update.
 
-The latest local tests exercised signup, email OTP login, plan limits and mocked Cashfree status transitions. A live local Cashfree request returned `ip_validation_failed` before a verification session could be created. Hosted provider acceptance remains to be verified after deployment.
+The latest local tests exercised signup, email OTP login, plan limits and mocked Cashfree status transitions. A live local Cashfree request returned `ip_validation_failed` before a verification session could be created. Hosted production Cashfree verification succeeded for a test member, and the phone displayed the confirmed identity. Automatic browser return remains a separate device acceptance check.
+
+## Verification badges and trust score
+
+The Cashfree-confirmed government identity status is exposed as a boolean isVerified. An admin manual review flag remains separate.
+
+| Authenticated API | Verification flag |
+|---|---|
+| GET /api/users/me | isVerified and identityVerificationStatus |
+| GET /api/users/:id/public-profile | isVerified |
+| GET /api/feed | items[].candidate.isVerified |
+| GET /api/interactions/matches | receiver.isVerified in each match |
+| GET /api/community/likes | items[].sender.isVerified |
+| GET /api/community/conversations | isVerified for each conversation peer |
+| GET /api/community/notices | items[].isVerified for visible actors only |
+| GET /api/media/profile/:id | isVerified with commitment and assets (use me for self) |
+
+No Aadhaar or provider identifiers are included in the public lists. Hidden incoming-like actors do not reveal verification. The mobile trust score counts confirmed identity, saved nonempty commitment and an existing intro slot, each with equal weight. Rounded percentages are 0, 33, 67 and 100. These additional response fields require backend redeployment and no schema migration of their own.
+
+## Razorpay membership checkout
+
+The previous temporary direct paid activation has been closed. Direct selection is limited to server-calculated zero-price plans or an already active plan. Paid membership uses Razorpay-hosted Payment Links, one purchase per selected billing period, with no automatic renewal. The existing member and plan identifiers, paid amount, currency and captured link/payment IDs are checked on the server. Client prices are used only to detect stale quotes; the active admin catalogue and discounts determine the amount. The backend stores the purchase reference before issuing a payment link, reuses pending purchases, and fulfills the grant and payment record in one transaction. Replayed payment confirmations and webhooks are idempotent.
+
+| Method and endpoint | Contract |
+|---|---|
+| POST /api/catalog/membership/select | Select a no-charge plan. Priced activation returns 402 PAYMENT_REQUIRED. |
+| POST /api/catalog/payments | Authenticated body planId and expectedAmountPaise. Creates or resumes a pending Razorpay checkout, returns id, checkoutUrl, status, amountPaise and expiry. |
+| GET /api/catalog/payments?page=1 | Authenticated payment records, pending checkout and nextPage. |
+| POST /api/catalog/payments/:id/verify | Member-owned payment verification via server-side Razorpay link retrieval. Returns payment and current membership; only a fully captured exact-amount INR payment activates the plan. |
+| POST /api/catalog/payments/:id/cancel | Cancels a provider-confirmed pending link or reconciles the latest state. Returns payment and current membership. |
+| POST /api/catalog/payments/webhook | Provider-only raw JSON webhook, X-Razorpay-Signature HMAC verified with the webhook secret; re-fetches the matched link before fulfillment. |
+
+Deploy the additive migration 20261219000600_membership_payments, regenerate Prisma Client, build, restart and verify the API. Do not place any Razorpay secret in the mobile client or collection. Use backend environment RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET. The currently configured live credentials were checked using read-only Orders and Payment Links requests, both HTTP 200. No live checkout or charge was created during development.
+
+In Razorpay Dashboard configure the HTTPS webhook https://fyndr.mahakarshan.com/api/catalog/payments/webhook with a shared secret and payment_link.paid, payment_link.expired and payment_link.cancelled events, and enable payment capture as required by your account configuration. Store the same secret in RAZORPAY_WEBHOOK_SECRET and restart. The mobile check can reconcile a captured link when the member returns even before the webhook arrives. Test with Razorpay test keys first, then explicitly authorized live payments. Admin manual grants remain available and produce no payment transaction. Existing historical test grants are retained. A payment already refunded when verification occurs is recorded as refunded and cannot activate a plan. Refund or dispute reconciliation after a grant was activated, refunds/invoices UI, financial reporting and automatic renewal remain follow-up work. Account deletion requires resolving a pending checkout first; stored transaction references remain with the member association cleared.
+
+References: [Razorpay Payment Links](https://razorpay.com/docs/api/payments/payment-links/), [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate/). See the [Postman and device verification guide](test/README.md#verify-membership-header-trust-and-payment).

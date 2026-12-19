@@ -80,7 +80,7 @@ The feed is cursor-paginated. The client should preserve the returned cursor, re
 
 ## Pending implementation and release checks
 
-- Pending: real payment processing, invoices, mobile-number OTP, ad integration and hosted provider acceptance. Plan-specific entitlements and Cashfree identity API integration are implemented.
+- Pending: hosted Razorpay checkout acceptance, invoice/refund/automatic renewal handling, mobile-number OTP and ad integration. Plan-specific entitlements and Cashfree identity API integration are implemented.
 - Offline writes, reconnection refresh and release-build photo timing are tracked in the [performance plan](client/OPTIMIZATION.md#next-steps-in-priority-order).
 - On the target deployment, run the [HTTP and socket redeployment check](backend/test/README.md#verify-live-chat-after-deployment) through the public proxy. Then test the same flow on Android, including keyboard scrolling, icons and media selection in the release APK. Source coverage and device acceptance are tracked separately.
 
@@ -90,16 +90,22 @@ Implemented private chat file uploads/downloads, optional captions, duplicate-se
 
 ## Discover and membership catalog
 
-Implemented the admin-controlled Discover minimum and live published membership catalog. Payment collection remains pending. Membership history and structured plan enforcement are implemented.
+Implemented the admin-controlled Discover minimum and live published membership catalog. Razorpay-hosted checkout and captured-payment verification are implemented for redeployment. Membership history and structured plan enforcement are implemented.
 
 ## Membership and discounts
 
-Membership status, expiry, admin grants, history and catalog discounts are connected. Free is the default for all members and automatically resumes when a grant expires. Payment processing and invoices remain pending. The backend enforces daily quotas, likes access and rewind access.
+Membership status, expiry, admin grants, history and catalog discounts are connected. Free is the default for all members and automatically resumes when a grant expires. Payment processing is implemented with Razorpay; live checkout acceptance and invoices remain pending. The backend enforces daily quotas, likes access and rewind access.
 
 ## Authentication, allowances and identity
 
-Implemented optional email-OTP sign-in, mandatory signup email verification/resend, server-enforced daily swipe and interest allowances with a membership prompt, plan-restricted rewind/likes, and Cashfree DigiLocker identity entry from Home and Trust Profile. SMS login and real payments remain pending.
+Implemented optional email-OTP sign-in, mandatory signup email verification/resend, server-enforced daily swipe and interest allowances with a membership prompt, plan-restricted rewind/likes, and Cashfree DigiLocker identity entry from Home and Trust Profile. SMS login remains pending. Razorpay payment integration is implemented and needs deployment acceptance.
 
 Cashfree return-to-app callback is implemented with native scheme registration and status refresh. Automatic return requires the next installed native build; the existing app refreshes on manual return.
 
 Deployment checklist: [backend deployment and API acceptance](backend/README.md#deployment-and-api-acceptance). Local OTP and Cashfree state transitions passed with mocked providers. Live Cashfree testing requires the deployed backend IP to be whitelisted in Secure ID and the public HTTPS callback to return 200.
+
+## Membership and trust UI follow-up
+
+Implemented the spaced same-row header, expandable current-plan summary, original alternative gradient cards, one initial loader, custom confirmation and real grant/payment history. Free shows a sparkle Explore plans action; active paid plans display the actual plan name with a crown. Priced self-service activation now requires a captured Razorpay payment. The existing admin assignment path supports manual grants. Checkout is one purchase per billing period. No automatic renewal or invoice generation is implemented.
+
+Home uses the three equally weighted server-backed trust actions (identity, commitment, uploaded intro video). Verified people use a consistent green seal across profile, grid/swipe, matches, chats and visible notifications. See the [backend response contract](backend/README.md#verification-badges-and-trust-score), [payment integration](backend/README.md#razorpay-membership-checkout) and [acceptance guide](backend/test/README.md#verify-membership-header-trust-and-payment). The hosted API must be redeployed with the new payment migration and webhook settings. No APK was generated.

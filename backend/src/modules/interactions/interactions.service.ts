@@ -10,6 +10,7 @@ export const publicPerson = {
   name: true,
   profilePhotoUrl: true,
   profileData: true,
+  identityVerificationStatus: true,
   roleSchema: { select: { id: true, roleName: true, description: true } },
 } as const;
 
@@ -139,7 +140,7 @@ export async function getMatches(userId: string) {
   ]);
   const scoreCandidate = scoreForViewer(viewer);
   return interactions.map(({ id, createdAt, receiver }) => {
-    const { moduleAnswers, roleSchemaId, ...person } = receiver;
-    return { id, createdAt, receiver: person, ...scoreCandidate({ moduleAnswers, roleSchemaId }) };
+    const { moduleAnswers, roleSchemaId, identityVerificationStatus, ...person } = receiver;
+    return { id, createdAt, receiver: {...person,isVerified:identityVerificationStatus==='VERIFIED'}, ...scoreCandidate({ moduleAnswers, roleSchemaId }) };
   });
 }

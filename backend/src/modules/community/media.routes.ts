@@ -77,12 +77,15 @@ router.get("/profile/:id", async (req, res) => {
     select: {
       linkedinUrl: true,
       commitment: true,
+      identityVerificationStatus: true,
       assets: { select: fields, orderBy: { slot: "asc" } },
     },
   });
   if (!person) throw new AppError(404, "Profile unavailable.");
+  const {identityVerificationStatus,...trust}=person;
   res.json({
-    ...person,
+    ...trust,
+    isVerified:identityVerificationStatus==='VERIFIED',
     assets: person.assets.map((a) => ({
       ...a,
       path:

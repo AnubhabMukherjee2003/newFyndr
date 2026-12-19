@@ -24,7 +24,7 @@ export async function getFeed(userId: string, cursor?: string, limit = 20, exper
       roleSchemaId: { in: eligibleRoleIds },
     },
     select: {
-      id: true, name: true, createdAt: true, profilePhotoUrl: true, profileData: true,
+      id: true, name: true, createdAt: true, profilePhotoUrl: true, profileData: true, identityVerificationStatus: true,
       roleSchema: { select: { id: true, roleName: true, description: true } },
       ...candidateScoreSelect,
     },
@@ -38,6 +38,7 @@ export async function getFeed(userId: string, cursor?: string, limit = 20, exper
       candidate: {
         id: candidate.id,
         name: candidate.name,
+        isVerified: candidate.identityVerificationStatus === 'VERIFIED',
         createdAt: candidate.createdAt,
         profilePhotoUrl: candidate.profilePhotoUrl,
         profileData: candidate.profileData,

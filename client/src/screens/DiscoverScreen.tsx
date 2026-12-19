@@ -107,6 +107,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     id: candidate.id, name: candidate.name, role: candidate.role?.roleName ?? '',
     image: candidate.profilePhotoUrl ? {uri: candidate.profilePhotoUrl} : null,
     matchPercent: score == null ? undefined : score * 100,
+    verified: candidate.isVerified,
   }));
   return <Screen><FlatList keyboardShouldPersistTaps="handled" key={cards ? 'swipe' : 'grid'} numColumns={cards ? 1 : 2} initialNumToRender={cards ? 1 : 4} maxToRenderPerBatch={4} windowSize={5}
     columnWrapperStyle={cards ? undefined : styles.gridRow} contentContainerStyle={styles.page} data={cards ? visible.slice(0, 1) : visible}
@@ -152,7 +153,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
               ? 'No match score yet' : Math.round(row.coverage * 100) + '% of matching criteria compared'}</Text>;
           }}/>
       </View>
-    ) : <DiscoverCard createdAt={item.candidate.createdAt} name={item.candidate.name} photo={item.candidate.profilePhotoUrl}
+    ) : <DiscoverCard verified={item.candidate.isVerified} createdAt={item.candidate.createdAt} name={item.candidate.name} photo={item.candidate.profilePhotoUrl}
       role={item.candidate.role?.roleName} score={item.score}
       onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}/>}
     ListFooterComponent={cursor && (!cards || !visible.length) ? <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/> : null}/>

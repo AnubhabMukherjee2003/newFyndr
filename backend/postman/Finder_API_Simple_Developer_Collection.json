@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "finder-api-simple-developer-collection",
     "name": "Finder API - Simple Developer Reference",
-    "description": "A clean, modular API reference for developers. Uses generic dynamic role/module/user variables and avoids sample personas such as Founder, Investor, or Employee. Set collection variables before sending requests. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events. For the latest release, manually run the email OTP, membership limits and Cashfree identity folder. The public callback must return HTTP 200 after deployment.",
+    "description": "A clean, modular API reference for developers. Uses generic dynamic role/module/user variables and avoids sample personas such as Founder, Investor, or Employee. Set collection variables before sending requests. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events. For the latest release, manually run the email OTP, membership limits and Cashfree identity folder. The public callback must return HTTP 200 after deployment. The read-only membership/trust folder checks profile response flags; manually execute the separate Razorpay checkout folder only in the intended payment environment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -255,7 +255,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me",
-            "description": "Get the currently authenticated user's profile.",
+            "description": "Get the currently authenticated user's profile.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -266,7 +266,18 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1038,7 +1049,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/users/{{targetUserId}}/public-profile",
-            "description": "Read the display fields of an active member by user ID.",
+            "description": "Read the display fields of an active member by user ID.\n\nReturns boolean isVerified.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -1057,7 +1068,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.expect(pm.response.json().isVerified).to.be.a('boolean');});}"
                 ]
               }
             }
@@ -1155,7 +1167,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/feed?limit={{pageLimit}}",
-            "description": "Fetch a feed for the authenticated user. Device-uploaded photos can appear as signed relative paths in items[].candidate.profilePhotoUrl. This request saves one for Download Discover photo.",
+            "description": "Fetch a feed for the authenticated user. Device-uploaded photos can appear as signed relative paths in items[].candidate.profilePhotoUrl. This request saves one for Download Discover photo.\n\nEach items[].candidate includes boolean isVerified.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1176,7 +1188,8 @@
                   "if (pm.response.code === 200) {",
                   "  const row = pm.response.json().items.find(x => x.candidate && String(x.candidate.profilePhotoUrl).startsWith('/api/media/photo/'));",
                   "  pm.collectionVariables.set('signedPhotoPath', row ? row.candidate.profilePhotoUrl : '');",
-                  "}"
+                  "}",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>pm.expect(r.candidate.isVerified).to.be.a('boolean'));});}"
                 ]
               }
             }
@@ -1330,7 +1343,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/community/likes",
-            "description": "Returns count and items with sender and superLike. Sign in as the recipient of a one-way Like.",
+            "description": "Returns count and items with sender and superLike. Sign in as the recipient of a one-way Like.\n\nEach visible sender includes boolean isVerified. Restricted plans return 403 LIKES_NOT_INCLUDED.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1348,7 +1361,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>pm.expect(r.sender.isVerified).to.be.a('boolean'));});}"
                 ]
               }
             }
@@ -1366,7 +1380,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/community/conversations",
-            "description": "Returns active mutual matches with id, lastMessage, lastAt and unread. Copy the desired peer id into chatPeerId.",
+            "description": "Returns active mutual matches with id, lastMessage, lastAt and unread. Copy the desired peer id into chatPeerId.\n\nEach peer row includes boolean isVerified.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1384,7 +1398,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });"
+                  "pm.test('Expected HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().forEach(r=>pm.expect(r.isVerified).to.be.a('boolean'));});}"
                 ]
               }
             }
@@ -1542,7 +1557,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/community/notices",
-            "description": "Returns up to 50 notifications, newest first. Add before in Params with the previous response’s next value to fetch an older page.",
+            "description": "Returns up to 50 notifications, newest first. Add before in Params with the previous response’s next value to fetch an older page.\n\nVisible actors carry boolean isVerified; hidden actors do not expose identity verification.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1564,7 +1579,8 @@
                   "if (pm.response.code === 200) {",
                   "  const unread = pm.response.json().items.find(n => !n.readAt);",
                   "  pm.collectionVariables.set('noticeId', unread ? unread.id : '');",
-                  "}"
+                  "}",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>{if(r.available)pm.expect(r.isVerified).to.be.a('boolean');else pm.expect(r.isVerified).not.to.eql(true);});});}"
                 ]
               }
             }
@@ -1885,7 +1901,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/media/profile/{{mediaOwnerId}}",
-            "description": "Returns linkedinUrl, commitment and assets. Set mediaOwnerId to me or an active member ID. Each asset path includes a 10-minute ticket.",
+            "description": "Returns linkedinUrl, commitment and assets. Set mediaOwnerId to me or an active member ID. Each asset path includes a 10-minute ticket.\n\nIncludes isVerified, commitment and assets. A saved intro asset counts toward the trust score.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1907,7 +1923,8 @@
                   "if (pm.response.code === 200) {",
                   "  const asset = pm.response.json().assets[0];",
                   "  pm.collectionVariables.set('signedAssetPath', asset ? asset.path : '');",
-                  "}"
+                  "}",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.assets).to.be.an('array');});}"
                 ]
               }
             }
@@ -2006,7 +2023,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/users/me",
-            "description": "Captures the signed-in member ID for this run.",
+            "description": "Captures the signed-in member ID for this run.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2031,7 +2048,8 @@
                   "  pm.expect(data.role).to.eql('USER');",
                   "  pm.expect(data.id).to.be.a('string').and.not.empty;",
                   "  pm.variables.set('flowMemberA', data.id);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
                 ]
               }
             }
@@ -2042,7 +2060,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/users/me",
-            "description": "Captures the signed-in member ID for this run.",
+            "description": "Captures the signed-in member ID for this run.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2068,7 +2086,8 @@
                   "  pm.expect(data.id).to.be.a('string').and.not.empty;",
                   "  pm.expect(data.id).not.to.eql(pm.variables.get('flowMemberA'));",
                   "  pm.variables.set('flowMemberB', data.id);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
                 ]
               }
             }
@@ -2113,7 +2132,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/community/likes",
-            "description": "Checks the incoming sender before reciprocating.",
+            "description": "Checks the incoming sender before reciprocating.\n\nEach visible sender includes boolean isVerified. Restricted plans return 403 LIKES_NOT_INCLUDED.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2136,7 +2155,8 @@
                   "pm.test(\"B sees the incoming Like\", function () {",
                   "  const data = pm.response.json();",
                   "  pm.expect(data.items.some(row => row.sender.id === pm.variables.get('flowMemberA'))).to.eql(true);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>pm.expect(r.sender.isVerified).to.be.a('boolean'));});}"
                 ]
               }
             }
@@ -2181,7 +2201,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/interactions/matches",
-            "description": "Matches identify the other member under receiver.id.",
+            "description": "Matches identify the other member under receiver.id.\n\nEach receiver includes boolean isVerified.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2204,7 +2224,8 @@
                   "pm.test(\"A sees B in matches\", function () {",
                   "  const data = pm.response.json();",
                   "  pm.expect(data.some(row => row.receiver.id === pm.variables.get('flowMemberB'))).to.eql(true);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().forEach(r=>pm.expect(r.receiver.isVerified).to.be.a('boolean'));});}"
                 ]
               }
             }
@@ -2381,7 +2402,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/users/me",
-            "description": "Captures the signed-in member ID for this run.",
+            "description": "Captures the signed-in member ID for this run.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2406,7 +2427,8 @@
                   "  pm.expect(data.role).to.eql('USER');",
                   "  pm.expect(data.id).to.be.a('string').and.not.empty;",
                   "  pm.variables.set('flowMemberA', data.id);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
                 ]
               }
             }
@@ -2417,7 +2439,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/users/me",
-            "description": "Captures the signed-in member ID for this run.",
+            "description": "Captures the signed-in member ID for this run.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2443,7 +2465,8 @@
                   "  pm.expect(data.id).to.be.a('string').and.not.empty;",
                   "  pm.expect(data.id).not.to.eql(pm.variables.get('flowMemberA'));",
                   "  pm.variables.set('flowMemberB', data.id);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
                 ]
               }
             }
@@ -2454,7 +2477,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/interactions/matches",
-            "description": "Matches identify the other member under receiver.id.",
+            "description": "Matches identify the other member under receiver.id.\n\nEach receiver includes boolean isVerified.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2477,7 +2500,8 @@
                   "pm.test(\"A sees B in matches\", function () {",
                   "  const data = pm.response.json();",
                   "  pm.expect(data.some(row => row.receiver.id === pm.variables.get('flowMemberB'))).to.eql(true);",
-                  "});"
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().forEach(r=>pm.expect(r.receiver.isVerified).to.be.a('boolean'));});}"
                 ]
               }
             }
@@ -2872,8 +2896,20 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/catalog/plans"
-          }
+            "url": "{{baseUrl}}/api/catalog/plans",
+            "description": "Published plan price in paise and structured entitlements determine the mobile plan cards."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d).to.be.an('array');d.forEach(p=>pm.expect(p.pricePaise).to.be.a('number'));});}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2891,8 +2927,20 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/catalog/membership?page=1"
-          }
+            "url": "{{baseUrl}}/api/catalog/membership?page=1",
+            "description": "Current effective plan, expiry and paginated grants drive the header, current plan card and subscription history."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.current.plan.id).to.be.a('string');pm.expect(d.current.plan.name).to.be.a('string');pm.expect(d.current).to.have.property('expiresAt');pm.expect(d.history).to.be.an('array');pm.expect(d).to.have.property('nextPage');});}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Filter members on Free",
@@ -3027,8 +3075,20 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/catalog/plans"
-          }
+            "url": "{{baseUrl}}/api/catalog/plans",
+            "description": "Published plan price in paise and structured entitlements determine the mobile plan cards."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d).to.be.an('array');d.forEach(p=>pm.expect(p.pricePaise).to.be.a('number'));});}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -3147,7 +3207,8 @@
                 "value": "Bearer {{otpMemberToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/users/me"
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "The identity status and boolean isVerified come from confirmed government identity."
           },
           "event": [
             {
@@ -3156,7 +3217,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
-                  "if(pm.response.code===200) pm.collectionVariables.set('otpMemberId',pm.response.json().id);"
+                  "if(pm.response.code===200) pm.collectionVariables.set('otpMemberId',pm.response.json().id);",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
                 ]
               }
             }
@@ -3274,7 +3336,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me",
-            "description": "Run Member after signup first."
+            "description": "Run Member after signup first.\n\nThe identity status and boolean isVerified come from confirmed government identity."
           },
           "event": [
             {
@@ -3283,7 +3345,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Same user ID as signup',()=>pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('otpMemberId')));"
+                  "pm.test('Same user ID as signup',()=>pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('otpMemberId')));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
                 ]
               }
             }
@@ -3349,7 +3412,7 @@
           ]
         },
         {
-          "name": "Activate plan for testing",
+          "name": "Reject direct paid activation",
           "request": {
             "method": "POST",
             "header": [
@@ -3371,7 +3434,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Set membershipPlanId to a priced plan that is not currently active. A direct attempt must return 402 PAYMENT_REQUIRED. Use admin assignment for complimentary testing or the Razorpay checkout folder for payment."
           },
           "event": [
             {
@@ -3379,7 +3443,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Payment required',()=>{pm.response.to.have.status(402);pm.expect(pm.response.json().code).to.eql('PAYMENT_REQUIRED');});"
                 ]
               }
             }
@@ -3587,7 +3651,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/api/community/likes",
-                "description": "Requires a member whose plan disables incoming likes."
+                "description": "Requires a member whose plan disables incoming likes.\n\nEach visible sender includes boolean isVerified. Restricted plans return 403 LIKES_NOT_INCLUDED."
               },
               "event": [
                 {
@@ -3596,11 +3660,579 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
-                      "pm.test('Incoming likes access code',()=>pm.expect(pm.response.json().code).to.eql('LIKES_NOT_INCLUDED'));"
+                      "pm.test('Incoming likes access code',()=>pm.expect(pm.response.json().code).to.eql('LIKES_NOT_INCLUDED'));",
+                      "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>pm.expect(r.sender.isVerified).to.be.a('boolean'));});}"
                     ]
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Membership header and trust score (read-only)",
+      "description": "Set trustMemberToken and trustPeerId locally, then run in order. No mutations or provider session creation. Empty lists do not exercise a visible member.",
+      "item": [
+        {
+          "name": "Published plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/plans",
+            "description": "Published plan price in paise and structured entitlements determine the mobile plan cards."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d).to.be.an('array');d.forEach(p=>pm.expect(p.pricePaise).to.be.a('number'));});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current membership and history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/membership?page=1",
+            "description": "Current effective plan, expiry and paginated grants drive the header, current plan card and subscription history."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.current.plan.id).to.be.a('string');pm.expect(d.current.plan.name).to.be.a('string');pm.expect(d.current).to.have.property('expiresAt');pm.expect(d.history).to.be.an('array');pm.expect(d).to.have.property('nextPage');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current user identity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "The identity status and boolean isVerified come from confirmed government identity."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('trustVerified',String(pm.response.json().isVerified));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Home trust and rounded score",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/media/profile/me",
+            "description": "Includes isVerified, commitment and assets. A saved intro asset counts toward the trust score."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json();const s=Math.round([d.isVerified===true,typeof d.commitment==='string'&&!!d.commitment.trim(),d.assets.some(a=>a.slot==='intro')].filter(Boolean).length*100/3);pm.test('Trust score '+s+'%',()=>{pm.expect([0,33,67,100]).to.include(s);pm.expect(String(d.isVerified)).to.eql(pm.collectionVariables.get('trustVerified'));});}",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.assets).to.be.an('array');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peer public profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{trustPeerId}}/public-profile",
+            "description": "Returns boolean isVerified."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.expect(pm.response.json().isVerified).to.be.a('boolean');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Discover grid and swipe flags",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/feed?limit=20",
+            "description": "Each items[].candidate includes boolean isVerified."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>pm.expect(r.candidate.isVerified).to.be.a('boolean'));});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Matched verified members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "Each receiver includes boolean isVerified."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().forEach(r=>pm.expect(r.receiver.isVerified).to.be.a('boolean'));});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conversation peer verification",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/conversations",
+            "description": "Each peer row includes boolean isVerified."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().forEach(r=>pm.expect(r.isVerified).to.be.a('boolean'));});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Incoming likes, if plan permits",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/likes",
+            "description": "Each visible sender includes boolean isVerified. Restricted plans return 403 LIKES_NOT_INCLUDED."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 or restricted 403',()=>pm.expect([200,403]).to.include(pm.response.code));",
+                  "if(pm.response.code===403)pm.test('Expected plan restriction',()=>pm.expect(pm.response.json().code).to.eql('LIKES_NOT_INCLUDED'));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>pm.expect(r.sender.isVerified).to.be.a('boolean'));});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Visible notification actors",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Visible actors carry boolean isVerified; hidden actors do not expose identity verification."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().items.forEach(r=>{if(r.available)pm.expect(r.isVerified).to.be.a('boolean');else pm.expect(r.isVerified).not.to.eql(true);});});}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Razorpay membership checkout (manual)",
+      "description": "Manual only: test-mode keys are recommended. In live mode completing payment charges money. Set trustMemberToken, checkoutPlanId and checkoutAmountPaise. Run rejection, create and verify after checkout; use cancel only for the alternative cancellation scenario. Configure webhook at /api/catalog/payments/webhook in Razorpay Dashboard.",
+      "item": [
+        {
+          "name": "Reject unpaid selection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/membership/select",
+            "description": "Use a priced plan which is not already active.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{checkoutPlanId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Payment required',()=>{pm.response.to.have.status(402);pm.expect(pm.response.json().code).to.eql('PAYMENT_REQUIRED');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create or resume Razorpay checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/payments",
+            "description": "Manual only. Use the actual offered amount in paise. Creating the payment link does not collect money. Complete payment in the intended account mode only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{checkoutPlanId}}\",\n  \"expectedAmountPaise\": {{checkoutAmountPaise}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Checkout created',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){const p=pm.response.json();pm.test('Server-priced pending checkout',()=>{pm.expect(p.amountPaise).to.eql(Number(pm.variables.get('checkoutAmountPaise')));pm.expect(p.status).to.eql('pending');});pm.collectionVariables.set('checkoutPaymentId',p.id);pm.collectionVariables.set('checkoutUrl',p.checkoutUrl); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify checkout payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/payments/{{checkoutPaymentId}}/verify",
+            "description": "Run after returning from Razorpay. Only captured matching payments activate a membership. Repeat to verify idempotency."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.test('Payment and membership',()=>{const d=pm.response.json();pm.expect(['paid','pending','expired','cancelled','refunded']).to.include(d.payment.status);if(d.payment.status==='paid')pm.expect(d.payment.providerPaymentId).to.be.a('string');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payment history and pending checkout",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/payments?page=1",
+            "description": "Lists only the signed-in member’s stored amounts and payment states."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Payment history response',()=>{const d=pm.response.json();pm.expect(d.items).to.be.an('array');pm.expect(d).to.have.property('pending');pm.expect(d).to.have.property('nextPage');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel pending checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/payments/{{checkoutPaymentId}}/cancel",
+            "description": "Manual cancellation; execute instead of completing payment. If a payment is already captured, the server reconciles it without cancelling."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Membership after confirmation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{trustMemberToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/membership?page=1",
+            "description": "Current effective plan, expiry and paginated grants drive the header, current plan card and subscription history."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.current.plan.id).to.be.a('string');pm.expect(d.current.plan.name).to.be.a('string');pm.expect(d.current).to.have.property('expiresAt');pm.expect(d.history).to.be.an('array');pm.expect(d).to.have.property('nextPage');});}"
+                ]
+              }
             }
           ]
         }
@@ -3883,6 +4515,36 @@
     },
     {
       "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "trustMemberToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "trustPeerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "checkoutPlanId",
+      "value": "premium",
+      "type": "string"
+    },
+    {
+      "key": "checkoutAmountPaise",
+      "value": "49900",
+      "type": "string"
+    },
+    {
+      "key": "checkoutPaymentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "checkoutUrl",
       "value": "",
       "type": "string"
     }

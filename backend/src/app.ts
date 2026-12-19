@@ -1,4 +1,5 @@
 import {catalog,catalogAdmin} from "./modules/admin/catalog";
+import {payments,paymentWebhook} from "./modules/payments/payments.routes";
 import {members} from "./modules/admin/members";
 import community from "./modules/community/community.routes";
 import media from "./modules/community/media.routes";
@@ -29,12 +30,14 @@ app.use(cors({
   },
   credentials: true,
 }));
+app.post("/api/catalog/payments/webhook",express.raw({type:"application/json",limit:"256kb"}),paymentWebhook);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 app.use("/api/admin/operations", members);
 app.use("/api/admin/catalog", catalogAdmin);
+app.use("/api/catalog/payments",payments);
 app.use("/api/catalog", catalog);
 app.use("/api/community",community);
 app.use("/api/media",media);

@@ -1,5 +1,7 @@
 # FYNDR — Subscription Plan Management Implementation
 
+> Historical implementation brief. The current paid-checkout requirements and status are described in the final follow-up section and the backend README. The old temporary no-payment rule has been superseded.
+
 ## 1. Project Objective
 
 Implement a unified subscription plan management system across all three FYNDR codebases:
@@ -1134,3 +1136,9 @@ Report:
 Never claim a migration, test, API or build succeeded unless it was actually executed and verified.
 
 **The final goal is a working subscription plan management foundation where every new user starts on Free, administrators manage plans through the dashboard, and users can select and activate published plans from the mobile app without payment during this initial phase.**
+
+## Current implementation and superseding requirements
+
+This initial planning brief describes the temporary no-payment membership behavior. The updated implementation supersedes that temporary rule: a new priced membership requires a fully captured Razorpay payment, and the direct selection API returns 402 PAYMENT_REQUIRED for a priced plan. A server-calculated no-charge plan remains selectable; admin manual assignment remains supported. The payment link is tied to a persisted purchase and the server validates its reference, currency and amount before granting membership. Each purchase covers one catalogue interval; automatic renewal, invoices and refunds remain separate work.
+
+The mobile UI has one initial loader, a compact expandable current-plan card, original full-size alternative plan cards and custom payment confirmation. The shared header is membership-aware (Explore plans for Free, crown and active paid plan name for paid). Subscription history displays real grants and payment records. Three equal trust actions use saved government identity, commitment and uploaded intro video. Verified identity appears across the app using the boolean supplied by the backend. The [current backend guide](backend/README.md#razorpay-membership-checkout) and [Postman/device acceptance](backend/test/README.md#verify-membership-header-trust-and-payment) supersede earlier payment-related testing instructions.

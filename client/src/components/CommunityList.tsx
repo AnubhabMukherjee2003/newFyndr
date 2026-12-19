@@ -24,6 +24,7 @@ type Row = {
   available: boolean;
   chat: boolean;
   kind?: string;
+  isVerified?: boolean;
 };
 type Chat = {
   id: string;
@@ -31,10 +32,11 @@ type Chat = {
   lastMessage: string | null;
   lastAt?: string | null;
   unread: number;
+  isVerified?: boolean;
 };
 type Like = {
   id: string;
-  sender: Pick<PublicProfile, 'id' | 'name'>;
+  sender: Pick<PublicProfile, 'id' | 'name' | 'isVerified'>;
   superLike: boolean;
 };
 type Notice = {
@@ -44,6 +46,7 @@ type Notice = {
   kind: string;
   readAt: string | null;
   available: boolean;
+  isVerified?: boolean;
   createdAt: string;
 };
 export default function CommunityList({navigation, view}: {
@@ -76,6 +79,7 @@ export default function CommunityList({navigation, view}: {
             id: r.id,
             peer: r.id,
             name: r.name,
+            isVerified:r.isVerified,
             stamp: r.lastAt ? new Date(r.lastAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : undefined,
             detail: r.unread
               ? r.unread + ' unread · ' + (r.lastMessage || '')
@@ -96,6 +100,7 @@ export default function CommunityList({navigation, view}: {
             id: r.id,
             peer: r.sender.id,
             name: r.sender.name,
+            isVerified:r.sender.isVerified,
             detail: r.superLike ? 'Sent a Super Like' : 'Liked your profile',
             unread: false,
             available: true,
@@ -113,6 +118,7 @@ export default function CommunityList({navigation, view}: {
           id: r.id,
           peer: r.actorId,
           name: r.name,
+          isVerified:r.isVerified,
           detail: '',
           stamp: r.createdAt,
           unread: !r.readAt,
@@ -261,7 +267,7 @@ export default function CommunityList({navigation, view}: {
             const candidate = feedPeers.get(item.peer);
             const person = item.available ? match?.receiver ?? candidate : undefined;
             return <NotificationRow name={item.name} kind={item.kind} stamp={item.stamp} unread={item.unread}
-              person={person} role={person ? match?.receiver.roleSchema?.roleName ?? candidate?.role?.roleName : undefined}
+              person={person} verified={item.available ? item.isVerified ?? person?.isVerified : false} role={person ? match?.receiver.roleSchema?.roleName ?? candidate?.role?.roleName : undefined}
               onOpen={item.available || item.unread ? ()=>open(item) : undefined}
               onChat={item.available && (item.chat || item.kind === 'match') && match ? ()=>open(item,'chat') : undefined}
               onProfile={item.available ? ()=>open(item,'profile') : undefined}
@@ -272,6 +278,7 @@ export default function CommunityList({navigation, view}: {
           <BrowseRow
             photo={byPeer.get(item.peer)?.receiver.profilePhotoUrl}
             title={item.name}
+            verified={item.available ? item.isVerified ?? match?.receiver.isVerified : false}
             detail={item.detail}
             unread={item.unread}
             stamp={item.stamp}

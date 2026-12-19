@@ -2,6 +2,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "../../lib/prisma";
 import {AppError} from "../../middleware/errorHandler";
 import {alreadyOnPlan,grantIsActive,planExpiry} from "./membership.rules";
+import {bestDiscount} from "./discounts";
 
 export const freeId = "free";
 const includePlan = {plan:true} as const;
@@ -62,6 +63,11 @@ async function assignWithinTransaction(tx:Prisma.TransactionClient,userId:string
   if (!plan?.published) throw new AppError(400,"Choose a published plan.");
   if (planId===freeId && (plan.pricePaise!==0 || expiresAt)) throw new AppError(400,"Free must remain free and has no expiry.");
   if (planId!==freeId && ((plan.interval!=="once" && !expiresAt) || (expiresAt && expiresAt<=now))) throw new AppError(400,"Choose a future expiry date.");
+  await replaceMembershipGrant(tx,userId,planId,expiresAt,now);
+}
+
+// The caller holds the member row lock. Paid fulfillment uses the validated purchase snapshot.
+export async function replaceMembershipGrant(tx:Prisma.TransactionClient,userId:string,planId:string,expiresAt:Date|null,now=new Date()) {
   const open=await tx.membershipGrant.findFirst({where:{userId,endedAt:null}});
   if (open && open.planId===planId && (open.expiresAt?.getTime() ?? null)===(expiresAt?.getTime() ?? null)) return;
   if (open) await tx.membershipGrant.update({where:{id:open.id},data:{endedAt:now}});
@@ -85,6 +91,8 @@ export async function selectMembership(userId:string,planId:string) {
     const now=new Date();
     const current=await tx.membershipGrant.findFirst({where:{userId,endedAt:null,OR:[{expiresAt:null},{expiresAt:{gt:now}}]}});
     if(alreadyOnPlan(current,planId,now))return;
+    const offers=await tx.planDiscount.findMany({where:{planId,enabled:true,startsAt:{lte:now},expiresAt:{gt:now}},orderBy:{id:"asc"}});
+    if((bestDiscount(plan,offers)?.pricePaise??plan.pricePaise)>0) throw new AppError(402,"Complete payment to activate this plan.","PAYMENT_REQUIRED");
     const expiresAt=planExpiry(plan.id,plan.interval,new Date());
     await assignWithinTransaction(tx,userId,planId,expiresAt);
   },{maxWait:15000,timeout:20000});

@@ -116,11 +116,11 @@ In a matched chat, tap the paperclip, choose one PDF, JPEG or PNG (up to 8 MiB),
 
 ## Discover and membership catalog
 
-Discover applies the administrator’s minimum years of experience alongside the selected ranges. Open the membership page to fetch published plan prices and benefits. Checkout and billing history require a future payment integration.
+Discover applies the administrator’s minimum years of experience alongside the selected ranges. Open the membership page to fetch published plan prices and benefits. Paid checkout and payment history use the Razorpay-backed payment APIs after deployment.
 
 ## Membership and discounts
 
-Plans loads the published backend catalogue and structured entitlements. Users can confirm Free, Premium or Pro selection; the backend activates the selected published plan immediately without payment in this initial phase. The app updates only after the backend confirms the change and then refreshes current membership. Prices and limits are never hardcoded in the app. Subscription history shows the current plan, grant history, expiry/no-expiry and paginated older grants. No payment, invoice or transaction is created. Open Settings to view plans or subscription history; the PRO header action also opens the plan catalogue.
+Plans loads the published backend catalogue and structured entitlements. Users can select a no-charge plan directly. A priced plan opens Razorpay hosted checkout and activates only after the backend verifies a captured payment. The app uses the confirmed membership response and invalidates the membership cache. Prices and limits come from the backend. Subscription History shows actual membership grants plus paginated payment records. Invoices and automatic renewal remain pending. The header displays Explore plans with a sparkle for Free and a crown with the active paid plan name.
 
 ## Authentication, allowances and identity
 
@@ -139,6 +139,14 @@ npm start -- --port 8082
 
 Connect the existing development app using `adb reverse tcp:8082 tcp:8082` and reload it. Setting `MATCH_USB_TEST=1` instead routes requests to the local backend via port 4092. The normal Match API origin is the hosted HTTPS server. When testing Cashfree, the IP whitelist applies to whichever backend actually sends the verification request.
 
-Sign in with password or request a one-time email code. Set a finite limit in admin, exhaust it on a disposable member in Discover, and verify the membership prompt. Activate a published test plan and check the remaining allowances. In Home or Profile, open Trust Profile → Identity verification. Follow Cashfree, consent to Aadhaar verification, and return to Match. A green verified badge appears when the confirmed status is VERIFIED.
+Sign in with password or request a one-time email code. Set a finite limit in admin, exhaust it on a disposable member in Discover, and verify the membership prompt. Assign a published test plan through admin or complete a verified test-mode Razorpay payment, then check the remaining allowances. In Home or Profile, open Trust Profile → Identity verification. Follow Cashfree, consent to Aadhaar verification, and return to Match. A green verified badge appears when the confirmed status is VERIFIED.
 
 For backend deployment, provider setup and API smoke checks, see the [backend redeployment guide](../backend/README.md#deployment-and-api-acceptance).
+
+## Membership and trust UI
+
+The Plans screen has a spaced header, an expandable Current Plan card (expiry, benefits and history link), the original full-size alternative plan cards and a single initial loader. A custom confirmation shows the price and opens Razorpay for a priced plan. The pending checkout can be reopened, checked or cancelled; the app checks payment when returning to the foreground. A successful provider-backed confirmation updates the header, current plan and Subscription History. Free and expired plans display Explore plans; active paid plans show their catalogue name with a crown.
+
+Home calculates trust score from confirmed government identity, saved commitment and uploaded intro video (equal thirds, rounded to 0%, 33%, 67%, 100%). The aligned cards display real completion states. The green identity seal appears in Home, Profile, Edit Profile, Discover grid/swipe, Matches, peer details, chat and visible notifications. Other-member list badges require the updated backend. The hosted test member's 33% score and Free header were visually checked on the Android development app.
+
+See the [payment deployment guide](../backend/README.md#razorpay-membership-checkout) and the [Postman and phone test guide](../backend/test/README.md#verify-membership-header-trust-and-payment). Checkout uses the existing browser, so the development app can test it through Metro once the new backend is deployed. No release APK was generated.

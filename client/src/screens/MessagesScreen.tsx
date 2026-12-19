@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { ToolButton } from '../components/BrowseControls';
+import VerifiedBadge from '../components/VerifiedBadge';
 import {getInitials} from '../styles/discoverCard';
 import Screen from '../components/Screen';
 import { Action, Field, form } from '../components/MatchingForm';
@@ -36,7 +37,7 @@ export default function MessagesScreen({
     let live = true;
     const cached = browseCache.peek<Match[]>('matches')?.find(row=>row.receiver.id === peer)?.receiver;
     setPerson(cached);
-    if (!cached) matching.publicProfile(peer).then(profile=>{if (live) setPerson(profile);}).catch(()=>{});
+    if (!cached || cached.isVerified===undefined) matching.publicProfile(peer).then(profile=>{if (live) setPerson(profile);}).catch(()=>{});
     return () => {live = false;};
   }, [peer]);
   const path =
@@ -185,7 +186,7 @@ export default function MessagesScreen({
             {!!person?.profilePhotoUrl && person.profilePhotoUrl !== failedPhoto && <Image source={{uri:person.profilePhotoUrl}}
               style={StyleSheet.absoluteFill} onError={()=>setFailedPhoto(person.profilePhotoUrl!)}/>}
           </View>
-          <View style={{flex:1}}><Text style={form.label}>{route.params.name}</Text>
+          <View style={{flex:1}}><View style={[form.row,{gap:5}]}><Text style={[form.label,{flexShrink:1}]}>{route.params.name}</Text>{person?.isVerified && <VerifiedBadge/>}</View>
             {!!person?.roleSchema && <Text style={form.body}>{person.roleSchema.roleName}</Text>}
           </View>
         </View>

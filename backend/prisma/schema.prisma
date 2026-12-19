@@ -73,6 +73,7 @@ model User {
   isActive             Boolean            @default(true)
   linkedinUrl          String?
   membershipGrants     MembershipGrant[]
+  membershipPayments   MembershipPayment[]
   adminVerified        Boolean            @default(false)
   commitment           String?
   messagesSent         ChatMessage[]      @relation("MessageSender")
@@ -289,6 +290,7 @@ model MembershipPlan {
   popular Boolean @default(false)
   position Int @default(0)
   grants MembershipGrant[]
+  payments MembershipPayment[]
   discounts PlanDiscount[]
 }
 
@@ -315,4 +317,23 @@ model PlanDiscount {
   expiresAt DateTime
   enabled Boolean @default(false)
   @@index([planId])
+}
+
+model MembershipPayment {
+  id String @id @default(uuid())
+  userId String?
+  user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+  planId String
+  plan MembershipPlan @relation(fields:[planId],references:[id],onDelete:Restrict)
+  planName String
+  interval String
+  amountPaise Int
+  status String @default("pending")
+  providerLinkId String? @unique
+  providerPaymentId String? @unique
+  checkoutUrl String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  paidAt DateTime?
+  @@index([userId,createdAt])
 }

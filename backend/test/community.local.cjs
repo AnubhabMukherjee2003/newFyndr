@@ -96,7 +96,7 @@ async function main() {
     const { accessToken: token } = await request(
       "/auth/login", null, "POST", { email, password }, 200
     );
-    await request("/catalog/membership/select", token, "POST", {planId:"premium"});
+    await request("/admin/operations/members/"+id+"/membership", admin, "PUT", {planId:"premium",expiresAt:new Date(Date.now()+86400000).toISOString()});
     await request("/users/me", token, "PATCH", {
       profileData: { city: "Kolkata", industry: "Technology" },
     });

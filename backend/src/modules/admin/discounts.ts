@@ -29,11 +29,15 @@ export async function publishedPlans() {
   const plans=await prisma.membershipPlan.findMany({where:{published:true},orderBy:[{position:"asc"},{id:"asc"}],
     include:{discounts:{where:{enabled:true,startsAt:{lte:now},expiresAt:{gt:now}},orderBy:{id:"asc"}}}});
   return plans.map(({discounts:offers,...plan})=>{
-    const best=offers.reduce<{id:string;name:string;pricePaise:number;expiresAt:Date}|null>((result,offer)=>{
+    const best=bestDiscount(plan,offers);
+    return {...plan,discount:best};
+  });
+}
+
+export function bestDiscount(plan:{pricePaise:number},offers:{id:string;name:string;kind:string;value:number;expiresAt:Date}[]) {
+  return offers.reduce<{id:string;name:string;pricePaise:number;expiresAt:Date}|null>((result,offer)=>{
       const saved=offer.kind==="percent"?Math.floor(plan.pricePaise*offer.value/100):offer.value;
       const pricePaise=Math.max(0,plan.pricePaise-saved);
       return pricePaise<(result?.pricePaise??plan.pricePaise)?{id:offer.id,name:offer.name,pricePaise,expiresAt:offer.expiresAt}:result;
     },null);
-    return {...plan,discount:best};
-  });
 }

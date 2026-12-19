@@ -10,6 +10,7 @@ import {
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { getInitials } from '../styles/discoverCard';
 import { colors, typography } from '../styles/tokens';
+import VerifiedBadge from './VerifiedBadge';
 
 type ButtonProps = {
   icon: string;
@@ -101,6 +102,7 @@ export function BrowseRow({
   trailing,
   accent,
   expanded,
+  verified,
 }: {
   title: string;
   detail?: string;
@@ -113,6 +115,7 @@ export function BrowseRow({
   trailing?: React.ReactNode;
   accent?: string;
   expanded?: boolean;
+  verified?: boolean;
 }) {
   const [failed, setFailed] = useState<string>();
   return (
@@ -120,7 +123,7 @@ export function BrowseRow({
       <Pressable
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityLabel={label}
+        accessibilityLabel={label ? label+(verified?', identity verified':'') : undefined}
         accessibilityState={{disabled: !onPress, expanded}}
         onPress={onPress}
         style={({ pressed }) => [s.rowBody, accent ? s.menuBody : undefined, pressed && s.pressed]}
@@ -141,7 +144,7 @@ export function BrowseRow({
           )}
         </View>
         <View style={s.copy}>
-          <Text style={s.name}>{title}</Text>
+          <View style={s.titleRow}><Text style={[s.name,{flexShrink:1}]}>{title}</Text>{verified && <VerifiedBadge size={16}/>}</View>
           {!!detail && (
             <Text numberOfLines={2} style={s.detail}>
               {detail}
@@ -194,6 +197,7 @@ const s = StyleSheet.create({
   active: { backgroundColor: '#513361' },
   pressed: { opacity: 0.65 },
   disabled: { opacity: 0.42 },
+  titleRow:{flexDirection:'row',alignItems:'center',gap:5},
   row: {
     flexDirection: 'row',
     alignItems: 'center',
