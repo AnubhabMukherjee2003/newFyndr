@@ -13,16 +13,21 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+const emailSchema = z.object({ email: z.string().email().transform((email) => email.trim().toLowerCase()) });
+const verifyEmailOtpSchema = z.object({
+  email: z.string().email().transform((email) => email.trim().toLowerCase()),
+  otp: z.string().regex(/^\d{6}$/),
+});
+
+function setRefreshCookie(res: Response, refreshToken: string) {
+  res.cookie("refreshToken", refreshToken, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" });
+}
+
 export async function register(req: Request, res: Response, next: NextFunction) {
   try {
     const { name, email, password } = registerSchema.parse(req.body);
-    const tokens = await authService.register(name, email, password);
-    res.cookie("refreshToken", tokens.refreshToken, { 
-      httpOnly: true, 
-      sameSite: "strict", 
-      secure: process.env.NODE_ENV === "production" 
-    });
-    res.status(201).json({ accessToken: tokens.accessToken });
+    const result = await authService.register(name, email, password);
+    res.status(202).json(result);
   } catch (e) { next(e); }
 }
 
@@ -30,11 +35,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const tokens = await authService.login(email, password);
-    res.cookie("refreshToken", tokens.refreshToken, { 
-      httpOnly: true, 
-      sameSite: "strict", 
-      secure: process.env.NODE_ENV === "production" 
-    });
+    setRefreshCookie(res, tokens.refreshToken);
     res.json({ accessToken: tokens.accessToken });
   } catch (e) { next(e); }
 }
@@ -51,11 +52,24 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
       return;
     }
     const tokens = await authService.refresh(token);
-    res.cookie("refreshToken", tokens.refreshToken, { 
-      httpOnly: true, 
-      sameSite: "strict", 
-      secure: process.env.NODE_ENV === "production" 
-    });
+    setRefreshCookie(res, tokens.refreshToken);
     res.json({ accessToken: tokens.accessToken });
   } catch (e) { next(e); }
+}
+
+export async function verifyEmailOtp(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { email, otp } = verifyEmailOtpSchema.parse(req.body);
+    const tokens = await authService.verifySignupOtp(email, otp);
+    setRefreshCookie(res, tokens.refreshToken);
+    res.json({ accessToken: tokens.accessToken });
+  } catch (error) { next(error); }
+}
+
+export async function resendEmailOtp(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { email } = emailSchema.parse(req.body);
+    await authService.resendSignupOtp(email);
+    res.status(202).json({ message: "If this address can receive a verification code, one has been sent." });
+  } catch (error) { next(error); }
 }

@@ -4,18 +4,27 @@ import { prisma } from "../../lib/prisma";
 import { env }    from "../../config/env";
 import { AppError } from "../../middleware/errorHandler";
 import { JwtPayload } from "../../middleware/auth";
+import { Prisma } from "@prisma/client";
+import { issueSignupOtp, resendSignupOtp as resendEmailOtp, verifySignupOtp as verifyEmailOtp } from "./emailOtp.service";
 
 export async function register(name: string, email: string, password: string) {
   const emailLower = email.toLowerCase().trim();
-  const exists = await prisma.user.findUnique({ where: { email: emailLower } });
-  if (exists) throw new AppError(409, "Email already registered");
-
   const passwordHash = await bcrypt.hash(password, 12);
-  const user = await prisma.user.create({
-    data: { name, email: emailLower, passwordHash },
-  });
-
-  return signTokens(user.id, user.role as "USER" | "ADMIN");
+  try {
+    const user = await prisma.user.create({
+      data: { name, email: emailLower, passwordHash, emailVerified: false },
+    });
+    try {
+      await issueSignupOtp(user.id, emailLower);
+    } catch (error) {
+      await prisma.user.deleteMany({ where: { id: user.id, emailVerified: false } });
+      throw error;
+    }
+    return { emailVerificationRequired: true as const, email: emailLower };
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new AppError(409, "Email already registered");
+    throw error;
+  }
 }
 
 export async function login(email: string, password: string) {
@@ -25,6 +34,7 @@ export async function login(email: string, password: string) {
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) throw new AppError(401, "Invalid credentials");
+  if (!user.emailVerified) throw new AppError(403, "Verify your email before signing in");
 
   return signTokens(user.id, user.role as "USER" | "ADMIN");
 }
@@ -35,11 +45,21 @@ export async function refresh(refreshToken: string) {
     // Verify user still exists
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
     if (!user || !user.isActive) throw new AppError(401, "User not found");
+    if (!user.emailVerified) throw new AppError(401, "Email verification required");
     
     return signTokens(user.id, user.role as "USER" | "ADMIN");
   } catch (e) {
     throw new AppError(401, "Invalid or expired refresh token");
   }
+}
+
+export async function resendSignupOtp(email: string) {
+  await resendEmailOtp(email);
+}
+
+export async function verifySignupOtp(email: string, otp: string) {
+  const { userId, role } = await verifyEmailOtp(email, otp);
+  return signTokens(userId, role);
 }
 
 function signTokens(userId: string, role: "USER" | "ADMIN") {

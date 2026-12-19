@@ -83,6 +83,12 @@ export default function ProfileScreen() {
                 <View style={styles.menuSection}>
                     <ProfileMenuItem icon="account-edit" color="#BC3AFF" label="Edit profile" onPress={() => nav.navigate("EditProfileScreen")} />
                     <ProfileMenuItem
+                        icon={user?.isVerified ? "check-decagram" : "shield-check-outline"}
+                        color={user?.isVerified ? "#54D890" : "#BC3AFF"}
+                        label={user?.isVerified ? "Identity verified ✓" : "Verify identity"}
+                        onPress={() => nav.navigate("IdentityVerificationScreen")}
+                    />
+                    <ProfileMenuItem
                         icon="pencil"
                         color="#BC3AFF"
                         label={user?.roleSchema ? "Change role · " + user.roleSchema.roleName : "Choose your role"}

@@ -6,6 +6,18 @@
 
 ---
 
+## Cashfree identity and signup email verification
+
+The backend supports Cashfree DigiLocker identity verification and email OTP verification during signup. Configure the backend-only variables in `.env.example`; never expose Cashfree or Resend credentials to the mobile app. Signup mail uses Resend, and the sender `onboarding@resend.dev` is for limited testing only.
+
+Identity endpoints (authenticated): `POST /api/identity-verification/start`, `POST /api/identity-verification/status` to refresh from Cashfree, and `GET /api/identity-verification/status` for the stored state. The application requests only Aadhaar consent; it does not retrieve the document.
+
+Signup email endpoints: `POST /api/auth/register` sends the initial code and returns HTTP 202 without an access token; `POST /api/auth/verify-email-otp` accepts `{ "email": "...", "otp": "123456" }` and returns the access token after successful verification; `POST /api/auth/resend-email-otp` accepts `{ "email": "..." }` and returns a generic response. Existing database users default to email verified in the migration so they do not need to repeat signup verification.
+
+Apply the new schema with `npm run deploy:migration`, then restart the API. The Cashfree redirect URL must be configured in the Cashfree dashboard to the app's callback/return URL. For production email delivery, configure a verified Resend domain and use its sender address.
+
+---
+
 # 1. Dynamic Role Matching Plan
 
 ## 1.1 What is Finder?

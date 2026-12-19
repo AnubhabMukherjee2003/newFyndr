@@ -12,6 +12,7 @@ export type RootStackParamList = {
     SignupScreen: undefined;
     OnboardingReason: undefined;
     VerifyIdentityScreen: undefined;
+    IdentityVerificationScreen: undefined;
     RecordIntroVideoScreen: undefined;
     CreateProfileScreen: undefined;
     MainTabNavigator: { screen?: keyof MainTabParamList; params?: object } | undefined;

@@ -17,6 +17,18 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default("http://localhost:5173,http://localhost:5174"),
   SEED_ADMIN_USERNAME: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
+  CASHFREE_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  CASHFREE_CLIENT_ID: z.string().optional(),
+  CASHFREE_CLIENT_SECRET: z.string().optional(),
+  CASHFREE_REDIRECT_URL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().url().optional(),
+  ),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  OTP_HMAC_SECRET: z.string().min(32).optional(),
+  SIGNUP_OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),
+  SIGNUP_OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
 });
 
 export const env = envSchema.parse(process.env);

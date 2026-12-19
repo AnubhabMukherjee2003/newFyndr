@@ -13,6 +13,7 @@ import interactionsRoutes from "./modules/interactions/interactions.routes";
 import moduleRoutes, { adminModuleRoutes } from "./modules/modules/modules.routes";
 import rolesRoutes, { publicRoleRoutes } from "./modules/roles/roles.routes";
 import usersRoutes from "./modules/users/users.routes";
+import identityVerificationRoutes from "./modules/identity-verification/identityVerification.routes";
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/community",community);
 app.use("/api/media",media);
 app.use("/api/auth",         authRoutes);
 app.use("/api/users",        usersRoutes);
+app.use("/api/identity-verification", identityVerificationRoutes);
 app.use("/api/roles",        publicRoleRoutes);
 app.use("/api/admin/roles",  rolesRoutes);
 app.use("/api/modules",      moduleRoutes);

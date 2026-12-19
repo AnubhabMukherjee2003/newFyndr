@@ -32,6 +32,10 @@ export interface User {
   role?: string;
   bio?: string;
   isActive?: boolean;
+  emailVerified?: boolean;
+  identityVerificationStatus?: 'NOT_STARTED' | 'PENDING' | 'VERIFIED' | 'FAILED' | 'EXPIRED';
+  identityVerifiedAt?: string | null;
+  isVerified?: boolean;
   profilePhotoKey?: string;
   profilePhotoName?: string;
   profilePhotoUrl?: string;
@@ -332,12 +336,32 @@ class ApiService {
     }
   }
 
-  async signup(name: string, email: string, password: string): Promise<boolean> {
-    const response = await this.request<HostedAuthResponse>('/api/auth/register', {
+  async signup(name: string, email: string, password: string): Promise<boolean | 'verification-required'> {
+    const response = await this.request<HostedAuthResponse & {emailVerificationRequired?: boolean}>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({name, email, password}),
     });
+    if (response.emailVerificationRequired) return 'verification-required';
     return this.storeHostedSession(response);
+  }
+
+  async verifySignupEmailOtp(email: string, otp: string): Promise<boolean> {
+    const response = await this.request<HostedAuthResponse>('/api/auth/verify-email-otp', {method: 'POST', body: JSON.stringify({email, otp})});
+    return this.storeHostedSession(response);
+  }
+
+  async resendSignupEmailOtp(email: string): Promise<void> {
+    await this.request('/api/auth/resend-email-otp', {method: 'POST', body: JSON.stringify({email})});
+  }
+
+  async startIdentityVerification(): Promise<{status: 'PENDING'; redirectUrl: string}> {
+    return this.request('/api/identity-verification/start', {method: 'POST', body: JSON.stringify({})});
+  }
+
+  async getIdentityVerificationStatus(refreshProvider = false): Promise<{status: NonNullable<User['identityVerificationStatus']>; isVerified: boolean; verifiedAt: string | null}> {
+    return this.request('/api/identity-verification/status', {
+      method: refreshProvider ? 'POST' : 'GET',
+    });
   }
 
   private async storeHostedSession(response: HostedAuthResponse): Promise<boolean> {

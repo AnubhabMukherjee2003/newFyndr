@@ -17,6 +17,7 @@ import MainTabNavigator from './MainTabNavigator';
 import EditProfileScreen from '../screens/EditProfileScreen';
 import UserDetailScreen from '../screens/UserDetailScreen';
 import { RootStackParamList } from './types';
+import IdentityVerificationScreen from '../screens/IdentityVerificationScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -35,6 +36,7 @@ export default function AppNavigator() {
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="LoginScreen" component={LoginScreen} /> 
       <Stack.Screen name="SignupScreen" component={SignupScreen} />
+      <Stack.Screen name="IdentityVerificationScreen" component={IdentityVerificationScreen} />
       <Stack.Screen name="OnboardingReason" component={OnboardingReason} />
       <Stack.Screen name="CreateProfileScreen" component={CreateProfileScreen} />
       <Stack.Screen name="MainTabNavigator" component={MainTabNavigator} />

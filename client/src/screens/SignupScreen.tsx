@@ -21,6 +21,8 @@ export default function SignupScreen() {
     const [fullName, setFullName] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [awaitingOtp, setAwaitingOtp] = useState(false);
+    const [signupOtp, setSignupOtp] = useState('');
     const { width } = useWindowDimensions();
     const isSmall = width < 360;
     const passwordField = useRef<TextInput>(null);
@@ -46,7 +48,9 @@ export default function SignupScreen() {
         setLoading(true);
         try {
             const signedIn = await apiService.signup(fullName.trim(), email.trim().toLowerCase(), password);
-            if (signedIn) {
+            if (signedIn === 'verification-required') {
+                setAwaitingOtp(true);
+            } else if (signedIn) {
                 navigation.reset({ index: 0, routes: [{ name: 'OnboardingReason' }] });
             } else {
                 showDialog('Account created', 'Log in with your email and password.', [
@@ -71,6 +75,28 @@ export default function SignupScreen() {
         }
     };
 
+    const handleVerifyOtp = async () => {
+        if (!/^\d{6}$/.test(signupOtp)) { showDialog('Invalid code', 'Enter the six-digit code from your email.'); return; }
+        setLoading(true);
+        try {
+            const signedIn = await apiService.verifySignupEmailOtp(email.trim().toLowerCase(), signupOtp);
+            if (!signedIn) throw new Error('Could not complete sign in. Please try logging in.');
+            navigation.reset({ index: 0, routes: [{ name: 'OnboardingReason' }] });
+        } catch (error: any) {
+            showDialog('Could not verify email', error.message || 'Check the code and try again.');
+        } finally { setLoading(false); }
+    };
+
+    const handleResendOtp = async () => {
+        setLoading(true);
+        try {
+            await apiService.resendSignupEmailOtp(email.trim().toLowerCase());
+            showDialog('Code sent', 'If this address can receive a verification code, one has been sent.');
+        } catch (error: any) {
+            showDialog('Could not resend code', error.message || 'Please wait a moment and try again.');
+        } finally { setLoading(false); }
+    };
+
     return (
         <Screen scroll>
             <AuthHeader showBack />
@@ -92,6 +118,18 @@ export default function SignupScreen() {
                     Sign Up
                 </Text>
 
+                {awaitingOtp ? (
+                  <View style={tw`w-full`}>
+                    <Text style={[tw`text-white text-base mb-4 text-center`, {fontFamily: 'Inter-Regular'}]}>Enter the six-digit verification code sent to {email.trim().toLowerCase()}.</Text>
+                    <Field value={signupOtp} onChangeText={value => setSignupOtp(value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit email code" keyboardType="number-pad" maxLength={6} editable={!loading} style={[tw`w-full rounded-xl border px-4 py-4 text-white mb-5`, {borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.05)', fontFamily: 'Inter-Regular'}]} placeholderTextColor="#CCCCCC" />
+                    <TouchableOpacity style={tw`rounded-2xl overflow-hidden mb-4`} onPress={handleVerifyOtp} disabled={loading}>
+                      <LinearGradient colors={['#680083', '#D542FF']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} style={tw`py-4 items-center`}>
+                        {loading ? <Spinner label="Verifying…" color="white"/> : <Text style={[tw`text-white text-lg font-bold`, {fontFamily: 'Inter-Bold'}]}>Verify email</Text>}
+                      </LinearGradient>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleResendOtp} disabled={loading} style={tw`py-3 items-center`}><Text style={[tw`text-white underline`, {fontFamily: 'Inter-Medium'}]}>Resend code</Text></TouchableOpacity>
+                  </View>
+                ) : <>
                 {/* Full Name input */}
                 <View style={tw`w-full mb-4`}>
                     <Text style={[
@@ -199,6 +237,7 @@ export default function SignupScreen() {
                         )}
                     </LinearGradient>
                 </TouchableOpacity>
+                </>}
 
                 {/* Login link */}
                 <Text style={[

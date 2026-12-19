@@ -12,6 +12,18 @@ enum UserRole {
   ADMIN
 }
 
+enum IdentityVerificationStatus {
+  NOT_STARTED
+  PENDING
+  VERIFIED
+  FAILED
+  EXPIRED
+}
+
+enum EmailOtpPurpose {
+  SIGNUP_EMAIL_VERIFY
+}
+
 enum ModuleDirection {
   REQUIRE
   PROVIDE
@@ -54,6 +66,7 @@ model User {
   id                   String             @id @default(cuid())
   name                 String
   email                String             @unique
+  emailVerified        Boolean            @default(true)
   passwordHash         String
   role                 UserRole           @default(USER)
   isActive             Boolean            @default(true)
@@ -71,10 +84,32 @@ model User {
   roleSchema           RoleSchema?        @relation(fields: [roleSchemaId], references: [id], onDelete: SetNull)
   profileData          Json               @default("{}")
   moduleAnswers        UserModuleAnswer[]
+  emailOtps            EmailOtp[]
+  identityVerificationStatus IdentityVerificationStatus @default(NOT_STARTED)
+  identityVerifiedAt   DateTime?
+  cashfreeVerificationId String? @unique
+  cashfreeReferenceId  Int?
   sentInteractions     Interaction[]      @relation("InteractionSender")
   receivedInteractions Interaction[]      @relation("InteractionReceiver")
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
+}
+
+model EmailOtp {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email      String
+  purpose    EmailOtpPurpose
+  otpHash    String
+  expiresAt  DateTime
+  attempts   Int            @default(0)
+  lastSentAt DateTime       @default(now())
+  consumedAt DateTime?
+  createdAt  DateTime       @default(now())
+
+  @@index([email, purpose, createdAt])
+  @@index([userId, purpose, createdAt])
 }
 
 model RoleSchema {
