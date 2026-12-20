@@ -23,7 +23,7 @@ The local backend returns a versioned image link for uploaded JPEG, PNG and WebP
 
 ## Testing the community features locally
 
-The Android USB test build uses application ID `com.fyndr.localtest`. It connects to the local API on port 4092 and Metro on 8082 through `adb reverse`. The normal Match build uses the configured API origin. The community menus appear when the connected API advertises the feature in `GET /api/health`.
+The Android USB test build uses application ID `com.fyndr.localtest` and Metro on 8082 through `adb reverse`. Set MATCH_USB_TEST=1 when intentionally testing a local API on port 4092. The usual hosted development configuration and the normal Match release use the origin in mobileConfig.ts. The community menus appear when the connected API advertises the feature in `GET /api/health`.
 
 - Discover uses the role assignments configured in admin. Assign two roles to each other, create one member in each role and fill their profiles. A percentage needs a weighted requirement and comparable answers on both profiles.
 - One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe when allowed by the plan.
@@ -48,3 +48,26 @@ On the Vivo V2111 USB test, a native member sent a message to a matched member u
 The shared header reuses GET /api/catalog/membership for 30 seconds and shares pending fetches. Plans and Subscription History refresh membership on focus. Successful selection or payment verification invalidates the account-scoped membership cache. Home reuses GET /api/media/profile/me for one minute; successful commitment edits, media uploads or removals invalidate the trust entry. Both caches clear on sign-out. Verification flags arrive with the existing profile lists, avoiding a verification request for every displayed person. The Plans screen combines initial loading states and keeps the original full-size plan cards.
 
 The app checks server-owned pending payment state when returning from Razorpay. A repeated checkout for the same pending purchase reuses its reference. Payment and grant history are paginated separately. See the [read-only and checkout scenarios](../backend/test/README.md#verify-membership-header-trust-and-payment).
+
+## Startup measurements
+
+The splash no longer waits for Discover/Matches disk hydration. Returning members wait up to 1.5 seconds for a fresh profile and can proceed with the saved profile while the actual session check finishes. The profile and shared token refresh HTTP requests have separate eight-second abort timers. A late invalid refresh/session still navigates to login. Background hydration cannot restore a list invalidated during the disk read.
+
+Measured on the Vivo V2111 with the hosted API and the existing USB debug app (three traced cold launches, warm Metro):
+
+| Stage | Observed |
+| --- | --- |
+| Launch to Metro bundle request | 2.3–2.6 s |
+| Metro bundle request to HTTP delivery completion | 0.27–0.43 s for approximately 7.4 MB |
+| Bundle delivered to first app JavaScript timing mark | 3.2–3.7 s |
+| JavaScript timing mark to splash restore | 4.6–4.8 s |
+| Splash restore to Home navigation | about 1.7 s |
+| Navigation to Home layout | 1.2–1.6 s |
+
+Home layout was ready at 13.8–14.3 s in debug. USB screenshot readback added time to earlier visual samples. Disk cache hydration took about 0.2 s and ran off the critical path. The live profile took about four seconds; every traced launch used the 1.5-second fallback. The installed 1.0.2 release, built before this change, displayed Home within 5.7–6.1 s in three visual checks. These are observed debug and prior-release measurements; current release startup and jank still require acceptance on a newly built release. Temporary timing instrumentation was removed.
+
+## Optimistic message delivery and notification synchronization
+
+The chat composer releases on tap and a session-scoped queue keeps text and attachments pending while HTTP writes execute in order per conversation. Socket/history rows reconcile by sender clientKey and preserve confirmed read timestamps, including when the socket wins the race with POST. Sends time out after 30 seconds for text and 90 seconds for attachments. Retry reuses the original clientKey and file. Failed drafts survive screen navigation; persistence after the process is killed and background OS push notifications are pending.
+
+A shared foreground notification listener counts unread inbox notices and uses the 9+ cap. It reacts to chat:changed and notice:changed, reconciles on reconnect/resume, polls every 15 seconds while connected for older deployments and every six seconds when disconnected. The server count avoids paginating older notices; the legacy fallback pages until 10 unread or the end. Once reading a chat is confirmed the client collects that peer's unread message notice IDs, checks that their conversation has no unread messages, then marks only those IDs in batches of up to 100. This runs without blocking the chat refresh. A hosted two-account test confirmed 7 → 8 on receipt and 8 → 6 after opening the conversation with two unread messages.

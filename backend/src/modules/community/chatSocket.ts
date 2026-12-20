@@ -35,11 +35,14 @@ export function createChatServer(app: Express) {
     io.to(room(a)).emit("chat:changed", {peerId: b});
     io.to(room(b)).emit("chat:changed", {peerId: a});
   };
+  const noticeChanged = (id: string) => io.to(room(id)).emit("notice:changed");
   const deactivate = (id: string) => io.in(room(id)).disconnectSockets(true);
   app.addListener("chat:changed", changed);
+  app.addListener("notice:changed", noticeChanged);
   app.addListener("chat:deactivated", deactivate);
   server.once("close", () => {
     app.off("chat:changed", changed);
+    app.off("notice:changed", noticeChanged);
     app.off("chat:deactivated", deactivate);
   });
   return server;

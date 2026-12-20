@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { BrowseRow, SearchBox, ToolButton } from './BrowseControls';
 import MainHeader from './MainHeader';
 import {NotificationHeader, NotificationRow, notificationPage} from './NotificationRow';
+import {useNotifications} from './NotificationCenter';
 import {browseCache} from '../services/browseCache';
 import Screen from './Screen';
 import { Action, form } from './MatchingForm';
@@ -53,6 +54,8 @@ export default function CommunityList({navigation, view}: {
   navigation: NativeStackScreenProps<RootStackParamList>['navigation'];
   view: 'chats' | 'likes' | 'notices';
 }) {
+  const notifications = useNotifications();
+  const noticeVersion = view === "notices" ? notifications.version : 0;
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [matches, setMatches] = useState<Match[]>(() => browseCache.peek<Match[]>('matches') ?? []);
   useFocusEffect(useCallback(() => {
@@ -149,7 +152,7 @@ export default function CommunityList({navigation, view}: {
       const stop = view === 'chats' ? watchChat(refresh) : undefined;
       if (!stop) void refresh();
       return () => { live = false; stop?.(); };
-    }, [load, revision, view]),
+    }, [load, revision, view, noticeVersion]),
   );
   async function more() {
     if (!next || busy) return;
@@ -175,6 +178,7 @@ export default function CommunityList({navigation, view}: {
     setRows(old =>
       old.map(r => (ids.includes(r.id) ? { ...r, unread: false } : r)),
     );
+    notifications.refresh();
   }
   async function open(r: Row, destination: 'chat' | 'profile' = r.chat ? 'chat' : 'profile') {
     try {

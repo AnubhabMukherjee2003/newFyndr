@@ -4,7 +4,7 @@ import api from './api';
 
 // Each focused chat view reconciles from the API on connect, change and resume.
 // A change arriving during a read schedules one more read after it finishes.
-export function watchChat(refresh: () => Promise<void>, peerId?: string) {
+export function watchChat(refresh: () => Promise<void>, peerId?: string, noticeUpdates = false) {
   let live = true;
   let foreground = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
   let reading = false;
@@ -41,6 +41,8 @@ export function watchChat(refresh: () => Promise<void>, peerId?: string) {
   socket.on('chat:changed', (event: {peerId: string}) => {
     if (!peerId || event.peerId === peerId) void reconcile();
   });
+  if (noticeUpdates) socket.on('notice:changed', () => {void reconcile();});
+  const noticeTimer = noticeUpdates ? setInterval(() => {if (socket.connected) void reconcile();}, 15000) : undefined;
   // Keep older deployments usable and recover an expired session through the
   // regular HTTP refresh flow before attempting a new socket handshake.
   const timer = setInterval(async () => {
@@ -54,11 +56,12 @@ export function watchChat(refresh: () => Promise<void>, peerId?: string) {
     else socket.disconnect();
   });
   if (foreground) start();
-  return () => {
+  return Object.assign(() => {
     live = false;
     clearInterval(timer);
+    clearInterval(noticeTimer);
     subscription.remove();
     socket.removeAllListeners();
     socket.disconnect();
-  };
+  }, {refresh: reconcile});
 }

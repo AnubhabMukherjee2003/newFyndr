@@ -13,21 +13,26 @@ export class BrowseCache {
   private entries = new Map<string, Entry>();
   private pending = new Map<string, Promise<unknown>>();
 
+  private restoring?: Set<string>;
+
   async restore(owner: string) {
+    const keys = new Set(Object.keys(diskKeys));
+    this.restoring = keys;
     this.owner = owner;
     const entries = this.entries;
     const stored = await AsyncStorage.multiGet(Object.values(diskKeys)).catch(() => []);
     for (const [key, value] of stored) {
-      if (!value || this.entries !== entries || this.owner !== owner) continue;
+      if (!value || this.restoring !== keys || this.entries !== entries || this.owner !== owner) continue;
       try {
         const record = JSON.parse(value);
         const name = key === diskKeys.feed ? 'feed' : 'matches';
         const valid = name === 'matches' ? Array.isArray(record.value) : Array.isArray(record.value?.items);
-        if (record.owner === owner && valid && Date.now() - record.time < maxAge && !entries.has(name)) {
+        if (keys.has(name) && record.owner === owner && valid && Date.now() - record.time < maxAge && !entries.has(name)) {
           entries.set(name, {value: record.value, time: record.time, tag: typeof record.tag === 'string' ? record.tag : undefined});
         }
       } catch { /* Ignore incomplete snapshots. */ }
     }
+    if (this.restoring === keys) this.restoring = undefined;
   }
 
   start(owner: string) { this.owner = owner; }
@@ -73,6 +78,7 @@ export class BrowseCache {
 
   invalidate(...keys: string[]) {
     for (const key of keys) {
+      this.restoring?.delete(key);
       this.entries.delete(key);
       this.pending.delete(key);
       if (listKey(key)) void AsyncStorage.removeItem(diskKeys[key]).catch(() => {});

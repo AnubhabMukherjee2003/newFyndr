@@ -162,6 +162,7 @@ router.get("/notices", async (req, res) => {
     take: 51,
     ...(before && { cursor: { id: before }, skip: 1 }),
   });
+  const unreadCount = await prisma.notice.count({where:{userId,readAt:null}});
   const items = rows.slice(0, 50);
   const people = await prisma.user.findMany({
     where: { id: { in: items.map((r) => r.actorId) }, isActive: true },
@@ -176,16 +177,18 @@ router.get("/notices", async (req, res) => {
       return {...r,name:actor?.name??"Former member",available:!!actor,isVerified:actor?.identityVerificationStatus==="VERIFIED"};
     }),
     next: rows.length > 50 ? items[49].id : null,
+    unreadCount,
   });
 });
 router.post("/notices/read", async (req, res) => {
   const { ids: list } = ids.parse(req.body);
-  res.json(
-    await prisma.notice.updateMany({
-      where: { userId: req.user!.userId, id: { in: list }, readAt: null },
-      data: { readAt: new Date() },
-    })
-  );
+  const userId = req.user!.userId;
+  const result = await prisma.notice.updateMany({
+    where: { userId, id: { in: list }, readAt: null },
+    data: { readAt: new Date() },
+  });
+  if (result.count) req.app.emit("notice:changed", userId);
+  res.json(result);
 });
 router.delete("/me", async (req, res) => {
   if (req.user!.role !== "USER") throw new AppError(403, "Only member accounts can be deleted here.");

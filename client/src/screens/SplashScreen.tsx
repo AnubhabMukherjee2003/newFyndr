@@ -6,9 +6,29 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {Action, form} from '../components/MatchingForm';
 import Screen from '../components/Screen';
 import { RootStackParamList } from '../navigation/types';
-import apiService from '../services/api';
+import apiService, {HttpError, type User} from '../services/api';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
+
+// A returning member can open their saved profile while the live check completes.
+const cachedProfileWaitMs = 1500;
+
+async function startupProfile(saved: User | null) {
+  const fresh = apiService.refreshUser(true);
+  if (!saved) return fresh;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([fresh, new Promise<User>(resolve => {
+      timer = setTimeout(() => resolve(saved), cachedProfileWaitMs);
+    })]);
+  } catch (error) {
+    if (error instanceof TypeError && /network|fetch|internet/i.test(error.message)) return saved;
+    if (error instanceof HttpError && error.status === 408) return saved;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export default function SplashScreen(props: Props) {
   const { navigation } = props;
@@ -20,16 +40,21 @@ export default function SplashScreen(props: Props) {
     setError('');
     async function restore() {
       const signedIn = await apiService.isAuthenticated();
-      const saved = signedIn ? await apiService.getUser() : null;
       if (!live) return;
-      if (saved) await browseCache.restore(saved.id);
+      if (!signedIn) {
+        navigation.replace('LoginScreen');
+        return;
+      }
+      const saved = await apiService.getUser();
       if (!live) return;
-      const current = signedIn ? await apiService.refreshUser(true).catch(e => {
-        if (saved && e instanceof TypeError && /network|fetch|internet/i.test(e.message)) return saved;
-        throw e;
-      }) : null;
-      const screen = signedIn ? await entryScreen(current) : 'LoginScreen';
-      if (live) navigation.replace(screen);
+      if (saved) void browseCache.restore(saved.id);
+      const current = await startupProfile(saved);
+      if (!live) return;
+      if (!saved) void browseCache.restore(current.id);
+      const screen = await entryScreen(current);
+      // Expiry can also arrive while reading the local onboarding marker.
+      const authenticated = await apiService.isAuthenticated();
+      if (live) navigation.replace(authenticated ? screen : 'LoginScreen');
     }
     restore().catch(e => { if (live) setError(e.message || 'Could not load your profile.'); });
     return () => {live = false;};

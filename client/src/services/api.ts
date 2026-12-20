@@ -1,4 +1,5 @@
 import {browseCache, type Validator} from './browseCache';
+import {ChatOutbox, type ChatMessage} from './chatOutbox';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {API_BASE_URL} from './mobileConfig';
@@ -190,6 +191,9 @@ class ApiService {
   private refreshing?: {epoch: number; promise: Promise<string>};
   onSessionExpired?: () => void;
   private token: string | null = null;
+  readonly chatOutbox = new ChatOutbox((peer, body, signal) =>
+    this.request<ChatMessage>('/api/community/conversations/' + encodeURIComponent(peer) + '/messages',
+      {method: 'POST', body, signal}));
 
   get baseUrl(): string {
     return API_BASE_URL;
@@ -230,6 +234,7 @@ class ApiService {
   async clearAuth(): Promise<void> {
     this.sessionEpoch++;
     this.token = null;
+    this.chatOutbox.reset();
     await Promise.all([browseCache.reset(), AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, TRUST_BOARD_KEY])]);
   }
 
@@ -245,9 +250,26 @@ class ApiService {
     this.onSessionExpired?.();
   }
 
+  // Bound the profile read and the shared refresh it may need independently.
+  // A timeout is temporary. Only a definitive auth rejection expires the session.
+  private async sessionJson<T>(endpoint: string, options: RequestInit): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      return await this.request<T>(endpoint, {...options, signal: controller.signal});
+    } catch (error) {
+      if (controller.signal.aborted && error instanceof Error && error.name === 'AbortError') {
+        throw new HttpError(408, 'The connection timed out. Please try again.');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async renewAccessToken(epoch: number): Promise<string> {
     try {
-      const result = await this.request<{accessToken: string}>('/api/auth/refresh', {method: 'POST'});
+      const result = await this.sessionJson<{accessToken: string}>('/api/auth/refresh', {method: 'POST'});
       if (!result.accessToken) throw new HttpError(401, 'Please sign in again.');
       if (this.sessionEpoch !== epoch) throw Error('Session changed.');
       await this.saveToken(result.accessToken);
@@ -270,6 +292,7 @@ class ApiService {
 
   private async sessionRequest<R extends {status: number}>(useSession: boolean, epoch: number, send: (token: string | null) => Promise<R>) {
     const token = useSession ? await this.getToken() : null;
+    if (useSession && epoch !== this.sessionEpoch) throw Error('Session changed.');
     let response = await send(token);
     if (token && response.status === 401 && epoch === this.sessionEpoch) {
       const latest = await this.getToken();
@@ -429,7 +452,7 @@ class ApiService {
   }
 
   async getCurrentUser(token?: string): Promise<User> {
-    const response = await this.request<any>('/api/users/me', {
+    const response = await this.sessionJson<any>('/api/users/me', {
       method: 'GET',
       headers: token ? {Authorization: `Bearer ${token}`} : {},
     });

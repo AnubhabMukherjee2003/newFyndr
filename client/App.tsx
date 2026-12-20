@@ -1,4 +1,7 @@
-import React, {useCallback,useEffect,useRef} from 'react';
+// @refresh reset
+import React, {useCallback,useEffect,useRef,useState} from 'react';
+import NotificationCenter from './src/components/NotificationCenter';
+import type {Notice} from './src/services/notices';
 import api from './src/services/api';
 import {Linking} from 'react-native';
 import {isIdentityReturn} from './src/navigation/identityReturn';
@@ -8,6 +11,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
 
 export default function App() {
+  const [screen,setScreen] = useState<{name:string;peer?:string}>({name:'Splash'});
   const pendingIdentityReturn=useRef(false);
   const openingIdentity=useRef(false);
   const openPendingIdentity=useCallback(async()=>{
@@ -43,11 +47,28 @@ export default function App() {
     return () => { api.onSessionExpired = undefined; };
   }, []);
 
+  const updateRoute = useCallback(()=>{
+    const route = navigationRef.getCurrentRoute();
+    if (route) {
+      const peer = route.name === 'MessagesScreen' ? (route.params as {peer?:string}|undefined)?.peer : undefined;
+      setScreen(old=>old.name === route.name && old.peer === peer ? old : {name:route.name,peer});
+    }
+    void openPendingIdentity();
+  },[openPendingIdentity]);
+  const openNotice = useCallback((notice:Notice)=>{
+    if (!navigationRef.isReady()) return;
+    if (notice.kind === 'message' && notice.available && notice.actorId) {
+      navigationRef.navigate('MessagesScreen',{peer:notice.actorId,name:notice.name});
+    } else navigationRef.navigate('NotificationsScreen');
+  },[]);
+  const active = !['Splash','Onboarding','LoginScreen','SignupScreen','OnboardingReason','CreateProfileScreen'].includes(screen.name);
   return (
     <SafeAreaProvider>
-      <NavigationContainer ref={navigationRef} onReady={openPendingIdentity} onStateChange={openPendingIdentity}>
-        <AppNavigator />
-      </NavigationContainer>
+      <NotificationCenter active={active} peer={screen.peer} viewingInbox={screen.name==='NotificationsScreen'} onOpen={openNotice}>
+        <NavigationContainer ref={navigationRef} onReady={updateRoute} onStateChange={updateRoute}>
+          <AppNavigator />
+        </NavigationContainer>
+      </NotificationCenter>
     </SafeAreaProvider>
   );
 }

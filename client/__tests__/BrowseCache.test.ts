@@ -103,3 +103,17 @@ test('a late read cannot repopulate the cache after a swipe or account switch', 
   await expect(pending).rejects.toThrow();
   expect(browseCache.peek('feed')).toBeUndefined();
 });
+
+test('background hydration never restores a list invalidated during the disk read', async () => {
+  const cache = new BrowseCache();
+  const snapshot = JSON.stringify({owner: 'member', time: Date.now(), value: page});
+  let finish!: () => void;
+  jest.spyOn(AsyncStorage, 'multiGet').mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve([['@match/browse/v1/feed', snapshot]]);
+  }));
+  const reading = cache.restore('member');
+  cache.invalidate('feed');
+  finish();
+  await reading;
+  expect(cache.peek('feed')).toBeUndefined();
+});

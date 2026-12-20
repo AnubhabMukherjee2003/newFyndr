@@ -626,3 +626,7 @@ See the [admin README](admin/README.md) and [backend deployment checklist](backe
 ## Membership UI and paid checkout follow-up
 
 The admin catalogue remains authoritative for mobile entitlements, price and active plan name. The Free header opens Explore plans and active paid memberships display their name with a crown. Member assignment remains an authorized manual grant and is independent of payment. The app's government verification badge derives from Cashfree, separate from manual admin review. The mobile trust score uses identity, saved commitment and uploaded intro video equally. The new backend payment migration, Razorpay credentials and webhook need deployment; see [checkout integration](backend/README.md#razorpay-membership-checkout).
+
+## Mobile startup and notification release handoff
+
+The current community release uses the existing role assignments, member records and plan capabilities managed in admin. The mobile startup timeout, optimistic chat queue, unread bell and foreground notification banners are implemented in the mobile app. The backend adds authenticated unreadCount and notice:changed without adding any admin controls or database migrations. The notification response continues to mask liker identity according to the plan. See the [current client plan](implementation_plan_client.md#startup-chat-queue-and-notifications-follow-up) and [two-member test](backend/test/README.md#verify-optimistic-chat-and-notifications); the older mock-page checklist above remains historical.

@@ -622,7 +622,7 @@ Interactions record actions between users.
 | GET | `/media/asset/:id?ticket=…` | Download with the returned 10-minute ticket. Byte ranges are supported. |
 | GET | `/media/photo/:id/:version/:expires/:signature` | Download the signed photo path returned in Discover for a stored JPEG, PNG or WebP. |
 
-Messages and notices return up to 50 items with a `next` cursor for the optional `before` parameter. Read requests accept 1–100 IDs. Plan-based quotas supersede the legacy optional `DAILY_SWIPE_LIMIT` setting.
+Messages and notices return up to 50 items with a `next` cursor for the optional `before` parameter. GET /api/community/notices also returns unreadCount for all unread notices belonging to the authenticated member, regardless of the page. Read requests accept 1–100 IDs. Plan-based quotas supersede the legacy optional `DAILY_SWIPE_LIMIT` setting.
 
 ## Membership plans and entitlements
 
@@ -1143,3 +1143,15 @@ Deploy the additive migration 20261219000600_membership_payments, regenerate Pri
 In Razorpay Dashboard configure the HTTPS webhook https://fyndr.mahakarshan.com/api/catalog/payments/webhook with a shared secret and payment_link.paid, payment_link.expired and payment_link.cancelled events, and enable payment capture as required by your account configuration. Store the same secret in RAZORPAY_WEBHOOK_SECRET and restart. The mobile check can reconcile a captured link when the member returns even before the webhook arrives. Test with Razorpay test keys first, then explicitly authorized live payments. Admin manual grants remain available and produce no payment transaction. Existing historical test grants are retained. A payment already refunded when verification occurs is recorded as refunded and cannot activate a plan. Refund or dispute reconciliation after a grant was activated, refunds/invoices UI, financial reporting and automatic renewal remain follow-up work. Account deletion requires resolving a pending checkout first; stored transaction references remain with the member association cleared.
 
 References: [Razorpay Payment Links](https://razorpay.com/docs/api/payments/payment-links/), [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate/). See the [Postman and device verification guide](test/README.md#verify-membership-header-trust-and-payment).
+
+## Foreground notices and optimistic chat delivery
+
+Existing chat message creation requires the sender's clientKey. Both POST /api/community/conversations/:peer/messages and GET history return the saved clientKey and message ID. The unique sender/clientKey constraint ensures that a retry of identical text or attachment data returns the existing message and creates only one notice; a different payload for the same key returns 409. The mobile app now uses that contract for immediate pending bubbles, ordered background delivery and retry.
+
+GET /api/community/notices adds the authenticated member's total unreadCount to its existing items and next fields. Each chat message creates one inbox notice, so the mobile bell uses the inbox unread count directly. Keep the existing plan-aware actor masking for likes and Super Likes.
+
+The existing authenticated member Socket.IO room still receives chat:changed on successful message creation and read receipts. The new notice:changed event signals successful likes, Super Likes, mutual matches and notice read writes. Only authorized rooms receive the signals; clients fetch the actual notices through authenticated HTTP. There is no added environment variable or Prisma migration for this update.
+
+The mobile app reconciles message and notice read state using the existing HTTP endpoints. POST /api/community/conversations/:peer/read marks specified incoming messages. Once the conversation is caught up, the client obtains unread message notices from that peer, verifies the conversation unread count is zero, and calls POST /api/community/notices/read with the captured IDs. Other notice kinds and peers remain untouched. The current hosted server supports those requests before redeployment; the updated server additionally provides unreadCount and notice:changed.
+
+Deploy the current backend build and restart the existing service to enable the additive count and notification event. Existing WebSocket proxy settings apply. Foreground clients on older deployments still refresh notifications every 15 seconds while connected and every six seconds when disconnected. Background/terminated-app OS push delivery is pending. Run the [optimistic chat and notification acceptance scenario](test/README.md#verify-optimistic-chat-and-notifications).

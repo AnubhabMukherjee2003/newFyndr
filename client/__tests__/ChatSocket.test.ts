@@ -57,3 +57,20 @@ it('reads missed updates while disconnected and catches up on reconnect', async 
   expect(refresh).toHaveBeenCalledTimes(3);
   stop();
 });
+
+it('reconciles notification events and checks older servers while the socket is connected', async () => {
+  jest.useFakeTimers();
+  const {socket,emit} = mockConnection();
+  const refresh = jest.fn().mockResolvedValue(undefined);
+  const stop = watchChat(refresh,undefined,true);
+  socket.connected = true;
+  await jest.advanceTimersByTimeAsync(0);
+  emit('notice:changed');
+  await jest.advanceTimersByTimeAsync(0);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await jest.advanceTimersByTimeAsync(15000);
+  expect(refresh).toHaveBeenCalledTimes(3);
+  stop();
+  await jest.advanceTimersByTimeAsync(15000);
+  expect(refresh).toHaveBeenCalledTimes(3);
+});

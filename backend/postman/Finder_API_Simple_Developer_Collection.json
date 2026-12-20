@@ -1422,7 +1422,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/community/conversations/{{chatPeerId}}/messages",
-            "description": "Send to a mutual match. Body length is 1–4000 characters and clientKey is 8–100 characters. Reuse the same key only to retry the same message to the same peer.",
+            "description": "Send to a mutual match. Body length is 1–4000 characters and clientKey is 8–100 characters. Reuse the same key only to retry the same message to the same peer.\n\nRetry the same body and clientKey to get the same message id without another notice. The app displays a pending bubble immediately.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1557,7 +1557,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/community/notices",
-            "description": "Returns up to 50 notifications, newest first. Add before in Params with the previous response’s next value to fetch an older page.\n\nVisible actors carry boolean isVerified; hidden actors do not expose identity verification.",
+            "description": "Returns up to 50 notifications, newest first. Add before in Params with the previous response’s next value to fetch an older page.\n\nVisible actors carry boolean isVerified; hidden actors do not expose identity verification.\n\nThe updated backend returns unreadCount for the entire authenticated inbox in addition to items and next. The mobile bell displays 1-9 then 9+.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1603,7 +1603,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/community/notices/read",
-            "description": "Provide 1–100 notice IDs belonging to the signed-in member. Returns the number updated.",
+            "description": "Provide 1–100 notice IDs belonging to the signed-in member. Returns the number updated.\n\nOn success the updated backend sends notice:changed to this member. To clear chat notices first confirm the peer conversation has no unread messages, then mark its captured unread message notice IDs.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2367,7 +2367,7 @@
     },
     {
       "name": "10 - Verify chat after redeploy",
-      "description": "Run this folder once in the listed order using two existing, mutually matched test members. Set baseUrl to the origin without /api, flowTokenA to member A’s access token, and flowTokenB to member B’s. Close the test members’ open chat screens to keep automatic read receipts from racing the test. Each run writes one new message.\n\nBefore running, open two Postman New → WebSocket tabs. Use wss://<your-host>/api/chat/socket.io/?EIO=4&transport=websocket (ws:// for local HTTP). After the opening 0 frame, send the text 40{\"token\":\"<access token>\"} using A in one tab and B in the other. Wait for a 40 acknowledgement in each. Reply to server text 2 with 3 if it pings. During the HTTP run, look for 42[\"chat:changed\",{\"peerId\":\"...\"}] in both tabs after the message and the read receipt. Each peerId identifies the other member. The runner verifies HTTP persistence; the two tabs verify socket delivery.",
+      "description": "Run this folder once in the listed order using two existing, mutually matched test members. Set baseUrl to the origin without /api, flowTokenA to member A’s access token, and flowTokenB to member B’s. Close the test members’ open chat screens to keep automatic read receipts from racing the test. Each run writes one new message.\n\nBefore running, open two Postman New → WebSocket tabs. Use wss://<your-host>/api/chat/socket.io/?EIO=4&transport=websocket (ws:// for local HTTP). After the opening 0 frame, send the text 40{\"token\":\"<access token>\"} using A in one tab and B in the other. Wait for a 40 acknowledgement in each. Reply to server text 2 with 3 if it pings. During the HTTP run, look for 42[\"chat:changed\",{\"peerId\":\"...\"}] in both tabs after the message and the read receipt. Each peerId identifies the other member. The runner verifies HTTP persistence; the two tabs verify socket delivery.\nFor duplicate-send and unread-count verification use the separate Verify optimistic chat and notifications (two members) folder.",
       "item": [
         {
           "name": "Check community health",
@@ -4231,6 +4231,531 @@
                 "exec": [
                   "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                   "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.current.plan.id).to.be.a('string');pm.expect(d.current.plan.name).to.be.a('string');pm.expect(d.current).to.have.property('expiresAt');pm.expect(d.history).to.be.an('array');pm.expect(d).to.have.property('nextPage');});}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Verify optimistic chat and notifications (two members)",
+      "description": "Run in order with two already-matched active disposable members, flowTokenA and flowTokenB, and the updated backend. Before starting, ensure B has no unread messages from A and close any receiving chat screens. No competing notifications should arrive during the count assertion. The run creates one message, retries the same key, confirms one notice, reads the message and marks only its new notice read. Existing notices are preserved. Observe chat:changed and notice:changed in authenticated raw WebSocket tabs as described in folder 10. Use Metro on the connected phone for foreground banner/optimistic UI acceptance.",
+      "item": [
+        {
+          "name": "Identify member A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Captures the signed-in member ID for this run.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Identify member A\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql('USER');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('flowMemberA', data.id);",
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify member B",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Captures the signed-in member ID for this run.\n\nThe identity status and boolean isVerified come from confirmed government identity.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Identify member B\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql('USER');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.id).not.to.eql(pm.variables.get('flowMemberA'));",
+                  "  pm.variables.set('flowMemberB', data.id);",
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.isVerified).to.eql(d.identityVerificationStatus==='VERIFIED');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sees B in matches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "Matches identify the other member under receiver.id.\n\nEach receiver includes boolean isVerified.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"A sees B in matches\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.some(row => row.receiver.id === pm.variables.get('flowMemberB'))).to.eql(true);",
+                  "});",
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{pm.response.json().forEach(r=>pm.expect(r.receiver.isVerified).to.be.a('boolean'));});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B captures baseline unread count",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Requires updated unreadCount field. Record latest IDs to isolate the notice created by this run.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Baseline and count contract',()=>{pm.response.to.have.status(200); const d=pm.response.json(); pm.expect(d.unreadCount).to.be.a('number').at.least(0); pm.expect(d.items).to.be.an('array'); pm.variables.set('notifyBaseline',d.unreadCount); pm.variables.set('notifyBaselineIds',JSON.stringify(d.items.map(n=>n.id)));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A sends one queued message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberB}}/messages",
+            "description": "Create a fresh key once and retain the saved ID for the retry.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Test optimistic delivery and notifications\",\n  \"clientKey\": \"{{notifyClientKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('notifyClientKey',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created message exposes stable key',()=>{pm.response.to.have.status(201); const d=pm.response.json(); pm.expect(d.mine).to.eql(true); pm.expect(d.clientKey).to.eql(pm.variables.get('notifyClientKey')); pm.expect(d.id).to.be.a('string').and.not.empty; pm.variables.set('flowMessage',d.id);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B sees exactly one new unread notice",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Locate the new message notice from A, capture only its ID.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('One notice and one extra unread',()=>{pm.response.to.have.status(200); const d=pm.response.json(); const baseline=Number(pm.variables.get('notifyBaseline')); const known=JSON.parse(pm.variables.get('notifyBaselineIds')); const rows=d.items.filter(n=>n.kind==='message' && n.actorId===pm.variables.get('flowMemberA') && !n.readAt && !known.includes(n.id)); pm.expect(rows.length).to.eql(1); pm.expect(d.unreadCount).to.eql(baseline+1); pm.variables.set('notifyNoticeId',rows[0].id);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A retries the same queued message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberB}}/messages",
+            "description": "Reuse the identical body and clientKey, as the mobile Retry button does.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Test optimistic delivery and notifications\",\n  \"clientKey\": \"{{notifyClientKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No duplicate server message',()=>{pm.response.to.have.status(201);const d=pm.response.json();pm.expect(d.id).to.eql(pm.variables.get('flowMessage'));pm.expect(d.clientKey).to.eql(pm.variables.get('notifyClientKey'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B verifies no duplicate notice",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Retry must not add another notice or unread count.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unread count remains unchanged after retry',()=>{pm.response.to.have.status(200); const d=pm.response.json(); pm.expect(d.unreadCount).to.eql(Number(pm.variables.get('notifyBaseline'))+1); pm.expect(d.items.filter(n=>n.id===pm.variables.get('notifyNoticeId')&&!n.readAt)).to.have.lengthOf(1);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B opens messages from A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberA}}/messages",
+            "description": "Checks the exact message that A just sent.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B opens messages from A\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.items.some(m => m.id === pm.variables.get('flowMessage') && m.mine === false)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B marks the message read",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberA}}/read",
+            "description": "Marks only the message created in this run.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{flowMessage}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"B marks the message read\", function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.count).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B verifies the conversation is read",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations",
+            "description": "The mobile client checks unread=0 before marking the captured message notices.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conversation has no unread messages',()=>{pm.response.to.have.status(200);const peer=pm.response.json().find(r=>r.id===pm.variables.get('flowMemberA'));pm.expect(peer).to.exist;pm.expect(peer.unread).to.eql(0);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B marks only the test notice read",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/notices/read",
+            "description": "Clears only the notice captured by this test. Observe notice:changed on the updated server.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{notifyNoticeId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Only one notice marked read',()=>{pm.response.to.have.status(200); const d=pm.response.json(); pm.expect(d.count).to.eql(1);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B verifies the bell count returned to baseline",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Check the same persisted notice now has readAt and the total returned to baseline.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unread count restored',()=>{pm.response.to.have.status(200); const d=pm.response.json(); pm.expect(d.unreadCount).to.eql(Number(pm.variables.get('notifyBaseline')));const n=d.items.find(r=>r.id===pm.variables.get('notifyNoticeId'));pm.expect(n).to.exist;pm.expect(n.readAt).to.be.a('string').and.not.empty;});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A confirms the read receipt",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations/{{flowMemberB}}/messages",
+            "description": "Read the exact message created in this run as its sender and check its read timestamp.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{flowTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sender sees the persisted receipt', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const row = pm.response.json().items.find(m => m.id === pm.variables.get('flowMessage'));",
+                  "  pm.expect(row).to.exist;",
+                  "  pm.expect(row.mine).to.eql(true);",
+                  "  pm.expect(row.readAt).to.be.a('string').and.not.empty;",
+                  "});"
                 ]
               }
             }

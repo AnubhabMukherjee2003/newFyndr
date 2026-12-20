@@ -1,6 +1,8 @@
 // @refresh reset
 import React, {useState} from 'react';
 import PremiumModal from './PremiumModal';
+import {useNotifications} from './NotificationCenter';
+import {noticeBadge} from '../services/notices';
 import { Image, View, TouchableOpacity, StyleSheet, ViewStyle, Text } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
@@ -23,6 +25,8 @@ export default function MainHeader({
   showBack = false,
   style, children,
 }: MainHeaderProps) {
+  const {count} = useNotifications();
+  const badge = noticeBadge(count);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [preview,setPreview] = useState(false);
   const {data,error}=useMembership(true);
@@ -56,8 +60,9 @@ export default function MainHeader({
       </View>
       <View style={styles.leftRow}>{children}
       {onBellPress && (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Notifications" onPress={onBellPress} style={styles.bellContainer}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={badge ? "Notifications, " + badge + " unread" : "Notifications"} onPress={onBellPress} style={styles.bellContainer}>
           <Icon name="bell-outline" size={30} color="#fff" />
+          {!!badge && <View style={styles.bellBadge}><Text style={styles.bellBadgeText}>{badge}</Text></View>}
 
         </TouchableOpacity>
       )}</View>
@@ -95,4 +100,7 @@ const styles = StyleSheet.create({
   paidText:{color:'#F8DDF4'},
   upgradeText:{color:'#E0BBF5'},
   bellContainer:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  bellBadge:{position:'absolute',top:0,right:0,minWidth:18,height:18,paddingHorizontal:4,borderRadius:10,backgroundColor:'#EE4871',
+    borderColor:'#171226',borderWidth:1,alignItems:'center',justifyContent:'center'},
+  bellBadgeText:{color:'#fff',fontSize:10,fontFamily:'Inter-Bold'},
 });
