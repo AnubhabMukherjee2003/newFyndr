@@ -55,7 +55,7 @@ export default function NotificationCenter({active, peer, viewingInbox, onOpen, 
       } catch { /* Keep the last count until we can reconcile with the server. */ }
     }
     const stop = watchChat(load, undefined, true, peerId=>{
-      browseCache.invalidate('feed','matches','person/'+peerId);
+      browseCache.invalidate('feed','matches','entitlements','person/'+peerId);
       if (live) setMatchingVersion(version=>version+1);
     });
     trigger.current = () => {void stop.refresh();};

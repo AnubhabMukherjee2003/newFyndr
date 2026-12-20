@@ -8,6 +8,7 @@ import { authenticate } from "../../middleware/auth";
 import { AppError } from "../../middleware/errorHandler";
 
 import { servePhoto } from "./photo";
+import {profileAssetRange} from "./profileAssetRange";
 
 const router = Router();
 router.get("/photo/:id/:version/:expires/:signature", servePhoto);
@@ -52,12 +53,8 @@ router.get("/asset/:id", async (req, res) => {
     res.send(bytes);
     return;
   }
-  const match = /^bytes=(\d+)-(\d*)$/.exec(range);
-  const start = Number(match?.[1]),
-    end = match?.[2]
-      ? Math.min(Number(match[2]), bytes.length - 1)
-      : bytes.length - 1;
-  if (!match || start > end || start >= bytes.length) {
+  const requested = profileAssetRange(range, bytes.length);
+  if (!requested) {
     res
       .status(416)
       .set("Content-Range", "bytes */" + bytes.length)
@@ -66,8 +63,8 @@ router.get("/asset/:id", async (req, res) => {
   }
   res
     .status(206)
-    .set("Content-Range", `bytes ${start}-${end}/${bytes.length}`)
-    .send(bytes.subarray(start, end + 1));
+    .set("Content-Range", `bytes ${requested.start}-${requested.end}/${bytes.length}`)
+    .send(bytes.subarray(requested.start, requested.end + 1));
 });
 router.use(authenticate);
 router.get("/profile/:id", async (req, res) => {

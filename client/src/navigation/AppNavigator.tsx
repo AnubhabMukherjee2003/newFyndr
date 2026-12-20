@@ -7,6 +7,7 @@ import SubscriptionHistoryScreen from '../screens/SubscriptionHistoryScreen';
 import ChatListsScreen from '../screens/ChatListsScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import RecordIntroVideoScreen from '../screens/RecordIntroVideoScreen';
+import SavedIntroVideoScreen from '../screens/SavedIntroVideoScreen';
 import MessagesScreen from '../screens/MessagesScreen';
 import TrustProfileScreen from '../screens/TrustProfileScreen';
 import SplashScreen from '../screens/SplashScreen';
@@ -33,6 +34,7 @@ export default function AppNavigator() {
       <Stack.Screen name="ChatListsScreen" component={ChatListsScreen}/>
       <Stack.Screen name="NotificationsScreen" component={NotificationsScreen}/>
       <Stack.Screen name="RecordIntroVideoScreen" component={RecordIntroVideoScreen}/>
+      <Stack.Screen name="SavedIntroVideoScreen" component={SavedIntroVideoScreen}/>
       <Stack.Screen name="MessagesScreen" component={MessagesScreen}/>
       <Stack.Screen name="TrustProfile" component={TrustProfileScreen}/>
       <Stack.Screen name="Splash" component={SplashScreen} />

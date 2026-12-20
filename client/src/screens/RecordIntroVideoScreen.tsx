@@ -1,321 +1,139 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Image, Dimensions, Alert } from 'react-native';
+// @refresh reset
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {Alert,Image,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import LinearGradient from 'react-native-linear-gradient';
 import type {Asset} from 'react-native-image-picker';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
-import {pickIntroVideo, saveIntroVideo} from '../services/introVideo';
+import {pickIntroVideo,saveIntroVideo} from '../services/introVideo';
+import IntroVideoPlayer,{videoTime} from '../components/IntroVideoPlayer';
 import {Spinner} from '../components/MatchingForm';
 import AuthHeader from '../components/AuthHeader';
 import Screen from '../components/Screen';
-import LinearGradient from 'react-native-linear-gradient';
 
-const STATIC_IMAGE = require('../assets/images/static-face.png');
+const STATIC_IMAGE=require('../assets/images/static-face.png');
 
-const { width } = Dimensions.get('window');
-const IMAGE_WIDTH = Math.round(width * 0.8);
-const IMAGE_HEIGHT = Math.round(IMAGE_WIDTH * 1.4);
+export default function RecordIntroVideoScreen({navigation,route}:NativeStackScreenProps<RootStackParamList,'RecordIntroVideoScreen'>) {
+  const {width}=useWindowDimensions();
+  const frameWidth=Math.round(width*.8);
+  const frameHeight=Math.round(frameWidth*1.4);
+  const [recordedVideo,setRecordedVideo]=useState<Asset|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const locked=useRef(false);
+  const openedLibrary=useRef(false);
 
-export default function RecordIntroVideoScreen({ navigation }: NativeStackScreenProps<RootStackParamList,'RecordIntroVideoScreen'>) {
-  const [recordedVideo, setRecordedVideo] = useState<Asset | null>(null);
+  const videoAction=useCallback(async(work:()=>Promise<void>)=>{
+    if(locked.current)return;
+    locked.current=true;setBusy(true);
+    try{await work();}
+    catch(e){Alert.alert('Intro video',e instanceof Error?e.message:'Please try again.');}
+    finally{locked.current=false;setBusy(false);}
+  },[]);
 
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  const pickVideo=useCallback((record:boolean)=>videoAction(async()=>{
+    const video=await pickIntroVideo(record);
+    if(video)setRecordedVideo(video);
+  }),[videoAction]);
 
-  const locked = useRef(false);
-  const [busy, setBusy] = useState(false);
-  async function videoAction(work: () => Promise<void>) {
-    if (locked.current) return;
-    locked.current = true;
-    setBusy(true);
-    try { await work(); }
-    catch (e) { Alert.alert('Intro video', e instanceof Error ? e.message : 'Please try again.'); }
-    finally { locked.current = false; setBusy(false); }
+  useEffect(()=>{
+    if(!route.params?.pickFromLibrary||openedLibrary.current)return;
+    const frame=requestAnimationFrame(()=>{
+      if(openedLibrary.current)return;
+      openedLibrary.current=true;
+      void pickVideo(false);
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[route.params?.pickFromLibrary,pickVideo]);
+
+  function discard(){
+    Alert.alert('Delete Video','Are you sure you want to delete this video and record again?',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Delete',style:'destructive',onPress:()=>setRecordedVideo(null)},
+    ]);
   }
-  const recordVideo = () => videoAction(async () => {
-    const video = await pickIntroVideo(true);
-    if (video) setRecordedVideo(video);
-  });
 
-  const deleteVideo = () => {
-    Alert.alert(
-      'Delete Video',
-      'Are you sure you want to delete this video and record again?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => setRecordedVideo(null),
-        },
-      ]
-    );
-  };
+  function save(){
+    void videoAction(async()=>{
+      if(!recordedVideo)return;
+      setSaving(true);
+      try{
+        await saveIntroVideo(recordedVideo);
+        if(navigation.isFocused())navigation.replace('SavedIntroVideoScreen',{personId:'me'});
+      }finally{setSaving(false);}
+    });
+  }
 
-  const saveAndGoBack = () => videoAction(async () => {
-    if (!recordedVideo) return;
-    await saveIntroVideo(recordedVideo);
-    if (navigation.isFocused()) navigation.goBack();
-  });
+  return <Screen scroll contentContainerStyle={s.page}>
+    <AuthHeader showBack/>
+    <Text accessibilityRole="header" style={s.title}>Record Your Introduction</Text>
+    <Text style={s.description}>Briefly explain what you're building or the role you're looking for, your background, and your level of commitment.</Text>
 
-  return (
-    <Screen scroll>
-      <AuthHeader showBack />
-
-      <Text style={{
-        color: '#fff',
-        fontSize: 24,
-        fontFamily: 'ZenDots-Regular',
-        textAlign: 'center',
-        paddingHorizontal: 4,
-        marginBottom: 3
-      }}>
-        Record Your Introduction
-      </Text>
-      <Text style={{
-        color: '#fff',
-        opacity: 0.72,
-        fontSize: 14,
-        fontFamily: 'Inter-Regular',
-        textAlign: 'center',
-        marginBottom: 14,
-        paddingHorizontal: 16
-      }}>
-        Briefly explain what you're building or the role you're looking for, your background, and your level of commitment.
-      </Text>
-
-      <View style={{
-        alignSelf: 'center',
-        width: IMAGE_WIDTH,
-        height: IMAGE_HEIGHT,
-        borderRadius: 18,
-        borderWidth: 3,
-        borderColor: recordedVideo ? '#4CAF50' : '#3AB6FF',
-        marginTop: 5,
-        marginBottom: 12,
-        overflow: 'hidden',
-        position: 'relative',
-        backgroundColor: '#242449'
-      }}>
-        {recordedVideo ? (
-          // Show thumbnail or success state
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1a1a2e' }}>
-            {recordedVideo.uri && (
-              <Image
-                source={{ uri: recordedVideo.uri }}
-                style={{ width: '100%', height: '100%', position: 'absolute' }}
-                resizeMode="cover"
-              />
-            )}
-            <View style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(0,0,0,0.3)',
-              justifyContent: 'center',
-              alignItems: 'center'
-            }}>
-              <View style={{
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-                backgroundColor: 'rgba(76, 175, 80, 0.9)',
-                justifyContent: 'center',
-                alignItems: 'center',
-                marginBottom: 12
-              }}>
-                <Icon name="check" size={48} color="#fff" />
-              </View>
-              <Text style={{
-                color: '#fff',
-                fontFamily: 'Inter-Bold',
-                fontSize: 18,
-                textAlign: 'center'
-              }}>
-                Video Recorded!
-              </Text>
-              {recordedVideo.duration && (
-                <Text style={{
-                  color: 'rgba(255,255,255,0.8)',
-                  fontFamily: 'Inter-Regular',
-                  fontSize: 14,
-                  marginTop: 4
-                }}>
-                  Duration: {formatDuration(recordedVideo.duration)}
-                </Text>
-              )}
-            </View>
-          </View>
-        ) : (
-          <>
-            <Image
-              source={STATIC_IMAGE}
-              style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
-            />
-            <View style={{
-              position: 'absolute', left: IMAGE_WIDTH / 2 - 1,
-              top: 8, bottom: 8, width: 2, borderStyle: 'dotted', borderColor: '#50CFFF',
-              borderLeftWidth: 2, opacity: 0.6
-            }} />
-            <View style={{
-              position: 'absolute', top: IMAGE_HEIGHT / 2 - 1,
-              left: 8, right: 8, height: 2, borderStyle: 'dotted', borderColor: '#50CFFF',
-              borderTopWidth: 2, opacity: 0.6
-            }} />
-            {[
-              { left: 0, top: 0 },
-              { right: 0, top: 0 },
-              { left: 0, bottom: 0 },
-              { right: 0, bottom: 0 }
-            ].map((pos, i) => (
-              <View key={i} style={{
-                position: 'absolute',
-                ...pos,
-                width: 18,
-                height: 18,
-                borderColor: '#3AB6FF',
-                borderWidth: 3,
-                borderRadius: 6,
-                borderStyle: 'solid',
-                backgroundColor: 'transparent'
-              }} />
-            ))}
-          </>
-        )}
-
-        {/* Note overlay */}
-        <View style={{
-          position: 'absolute',
-          left: 0, right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(39, 33, 54, 0.88)',
-          padding: 10,
-          flexDirection: 'row',
-          alignItems: 'center',
-          borderBottomLeftRadius: 15,
-          borderBottomRightRadius: 15,
-        }}>
-          <Icon name="microphone-outline" size={20} color="#FFD477" style={{ marginRight: 7 }} />
-          <Text style={{
-            color: '#fff',
-            fontFamily: 'Inter-Regular',
-            fontSize: 12,
-            flex: 1,
-          }}>
-            <Text style={{ fontWeight: 'bold', color: '#FFD477' }}>Note: </Text>
-            Look at the camera, speak naturally, and keep it under 30 seconds.
-          </Text>
+    {recordedVideo?.uri ?
+      <View style={[s.previewWrap,{width:frameWidth}]}>
+        <IntroVideoPlayer key={recordedVideo.uri} uri={recordedVideo.uri} videoHeight={frameHeight}/>
+      </View> :
+      <View style={[s.guide,{width:frameWidth,height:frameHeight}]}>
+        <Image source={STATIC_IMAGE} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>
+        <View pointerEvents="none" style={[s.vertical,{left:frameWidth/2-1}]}/>
+        <View pointerEvents="none" style={[s.horizontal,{top:frameHeight/2-1}]}/>
+        {[{left:0,top:0},{right:0,top:0},{left:0,bottom:0},{right:0,bottom:0}].map((corner,index)=>
+          <View pointerEvents="none" style={[s.corner,corner]} key={index}/>)}
+        <View style={s.note}>
+          <Icon name="microphone-outline" size={20} color="#FFD477"/>
+          <Text style={s.noteText}><Text style={{fontWeight:'bold',color:'#FFD477'}}>Note: </Text>Look at the camera, speak naturally, and keep it under 30 seconds.</Text>
         </View>
-      </View>
+      </View>}
 
-      {/* Timer/Status */}
-      <View style={{ alignItems: 'center', marginBottom: 10 }}>
-        <Text style={{
-          color: '#fff',
-          fontFamily: 'Inter-Bold',
-          fontSize: 20,
-          letterSpacing: 1
-        }}>
-          {recordedVideo
-            ? `${formatDuration(recordedVideo.duration || 0)} recorded`
-            : '00:00 / 00:30'
-          }
-        </Text>
-      </View>
+    <Text style={s.timer}>{recordedVideo
+      ? (recordedVideo.duration?videoTime(recordedVideo.duration)+' · Preview ready':'Preview ready')
+      : '00:00 / 00:30'}</Text>
 
-      {/* Controls */}
-      <View style={{
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginHorizontal: 54,
-        marginTop: 2,
-        gap: 40
-      }}>
-        {/* Record / Re-record */}
-        <TouchableOpacity
-          activeOpacity={0.78}
-          style={{
-            width: 68, height: 68, borderRadius: 34,
-            backgroundColor: recordedVideo ? '#212855' : '#D542FF',
-            justifyContent: 'center', alignItems: 'center',
-            borderWidth: 4,
-            borderColor: recordedVideo ? '#3AB6FF' : '#fff'
-          }}
-          disabled={busy} accessibilityRole="button" accessibilityLabel="Record intro video" onPress={recordVideo}
-        >
-          <Icon name={recordedVideo ? "refresh" : "video"} size={32} color="#fff" />
-        </TouchableOpacity>
+    <View style={s.actions}>
+      <Pressable accessibilityRole="button" accessibilityLabel={recordedVideo?'Record again':'Record intro video'}
+        disabled={busy} onPress={()=>{void pickVideo(true);}} style={({pressed})=>[s.record,recordedVideo&&s.recordAgain,(pressed||busy)&&s.dim]}>
+        <Icon name={recordedVideo?'refresh':'video'} size={32} color="#FFF"/>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Choose saved video" disabled={busy}
+        onPress={()=>{void pickVideo(false);}} style={({pressed})=>[s.secondary,(pressed||busy)&&s.dim]}>
+        <Icon name="folder-image" size={26} color="#F0D9FC"/>
+      </Pressable>
+      {!!recordedVideo&&<Pressable accessibilityRole="button" accessibilityLabel="Discard recording" disabled={busy}
+        onPress={discard} style={({pressed})=>[s.secondary,(pressed||busy)&&s.dim]}>
+        <Icon name="delete-outline" size={26} color="#FF7080"/>
+      </Pressable>}
+    </View>
+    {!recordedVideo&&<Text style={s.description}>Tap the camera to record, or select a video from your library.</Text>}
 
-        {/* Delete */}
-        {recordedVideo && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={{
-              width: 52, height: 52, borderRadius: 26,
-              backgroundColor: '#212855',
-              justifyContent: 'center', alignItems: 'center'
-            }}
-            disabled={busy} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={deleteVideo}
-          >
-            <Icon name="delete" size={28} color="#ff4d4d" />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Save Button */}
-      {recordedVideo && (
-        <TouchableOpacity
-          style={{
-            width: '80%',
-            alignSelf: 'center',
-            borderRadius: 16,
-            overflow: 'hidden',
-            marginTop: 24,
-            marginBottom: 20
-          }}
-          activeOpacity={0.93}
-          disabled={busy} accessibilityRole="button" accessibilityLabel="Save intro video" onPress={saveAndGoBack}
-        >
-          <LinearGradient
-            colors={['#4CAF50', '#45a049']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{
-              paddingVertical: 16,
-              alignItems: 'center',
-              flexDirection: 'row',
-              justifyContent: 'center'
-            }}
-          >
-            {busy && <Spinner label="Saving intro video"/>}
-            <Icon name="check" size={20} color="#fff" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#fff', fontSize: 18, fontFamily: 'Inter-Bold' }}>
-              Use This Video
-            </Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      )}
-
-      {!recordedVideo && (
-        <View style={{ alignItems: 'center', marginTop: 20, paddingHorizontal: 20 }}>
-          <Text style={{
-            color: '#fff',
-            opacity: 0.6,
-            fontFamily: 'Inter-Regular',
-            fontSize: 13,
-            textAlign: 'center'
-          }}>
-            Tap the record button to start recording your 30-second introduction video.
-          </Text>
-        </View>
-      )}
-    </Screen>
-  );
+    {!!recordedVideo&&<Pressable accessibilityRole="button" accessibilityLabel="Save intro video" disabled={busy}
+        onPress={save} style={({pressed})=>[s.save,(pressed||busy)&&s.dim]}>
+      <LinearGradient colors={['#8635B9','#B943D8']} start={{x:0,y:0}} end={{x:1,y:0}} style={s.saveInner}>
+        {saving?<Spinner label="Saving intro video"/>:<Icon name="check" size={21} color="#FFF"/>}
+        <Text style={s.saveText}>{saving?'Uploading video…':'Use This Video'}</Text>
+      </LinearGradient>
+    </Pressable>}
+  </Screen>;
 }
+
+const s=StyleSheet.create({
+  page:{paddingBottom:24,gap:8},
+  title:{color:'#FFF',fontSize:24,fontFamily:'ZenDots-Regular',textAlign:'center',paddingHorizontal:14},
+  description:{color:'#D3CBDC',fontSize:13,lineHeight:19,fontFamily:'Inter-Regular',textAlign:'center',paddingHorizontal:24,marginBottom:6},
+  previewWrap:{alignSelf:'center',marginVertical:5},
+  guide:{alignSelf:'center',borderRadius:18,borderWidth:3,borderColor:'#3AB6FF',marginVertical:5,overflow:'hidden',backgroundColor:'#242449'},
+  vertical:{position:'absolute',top:8,bottom:8,borderLeftWidth:2,borderStyle:'dotted',borderColor:'#50CFFF',opacity:.6},
+  horizontal:{position:'absolute',left:8,right:8,borderTopWidth:2,borderStyle:'dotted',borderColor:'#50CFFF',opacity:.6},
+  corner:{position:'absolute',width:18,height:18,borderWidth:3,borderRadius:6,borderColor:'#3AB6FF'},
+  note:{position:'absolute',left:0,right:0,bottom:0,backgroundColor:'rgba(39,33,54,0.88)',padding:10,flexDirection:'row',alignItems:'center',gap:7},
+  noteText:{flex:1,color:'#FFF',fontFamily:'Inter-Regular',fontSize:12,lineHeight:16},
+  timer:{fontFamily:'Inter-Bold',color:'#FFF',fontSize:18,textAlign:'center',marginVertical:5},
+  actions:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:24,marginVertical:8},
+  record:{width:68,height:68,borderRadius:34,backgroundColor:'#D542FF',alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:'#FFF'},
+  recordAgain:{backgroundColor:'#35264B',borderColor:'#C495F1'},
+  secondary:{width:52,height:52,borderRadius:26,backgroundColor:'#322447',alignItems:'center',justifyContent:'center'},
+  dim:{opacity:.65},
+  save:{width:'80%',alignSelf:'center',borderRadius:16,overflow:'hidden',marginTop:12},
+  saveInner:{minHeight:52,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},
+  saveText:{color:'#FFF',fontSize:16,fontFamily:'Inter-Bold'},
+});

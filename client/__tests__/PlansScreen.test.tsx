@@ -19,7 +19,7 @@ const premium:Plan={...free,id:'premium',name:'Premium',description:'More connec
 const current=(plan:Plan):Membership=>({current:{plan,expiresAt:null,startsAt:null,lastGrant:null},
   memberSince:'2026-01-01T00:00:00Z',history:[],nextPage:null});
 
-it('uses one loader and keeps the current plan separate from selectable plans',async()=>{
+it('uses a skeleton and keeps the current plan separate from selectable plans',async()=>{
   let resolvePlans!:(value:Plan[])=>void;
   let resolveMember!:(value:Membership)=>void;
   const plans=new Promise<Plan[]>(resolve=>{resolvePlans=resolve;});
@@ -28,9 +28,11 @@ it('uses one loader and keeps the current plan separate from selectable plans',a
   let tree!:renderer.ReactTestRenderer;
   try{
     await act(async()=>{tree=renderer.create(<PlansScreen/>);});
-    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+    expect(tree.root.findAll(node=>node.props.accessibilityLabel==='Loading membership plans').length).toBeGreaterThan(0);
     await act(async()=>{resolveMember(current(free));});
-    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+    expect(tree.root.findAll(node=>node.props.accessibilityLabel==='Loading membership plans').length).toBeGreaterThan(0);
     await act(async()=>{resolvePlans([premium,free]);});
     expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
     const press=(label:string)=>tree.root.findAll(n=>n.props.accessibilityLabel===label&&typeof n.props.onPress==='function')[0];

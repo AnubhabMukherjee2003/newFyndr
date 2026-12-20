@@ -8,7 +8,7 @@ The admin uses `API_URL` from `admin/.env`. Sign in with a backend administrator
 
 - **Dashboard** shows dated member registrations by role, directed interests and unique mutual matches. Revenue reporting awaits billing.
 - **User Management** searches real members, creates accounts, updates their active or manual review status, and permanently deletes a selected member after confirmation. Manual review is separate from government ID verification.
-- **Discover & plans** sets the minimum experience and manages membership plan names, INR prices, intervals, legacy display benefits, daily swipe and interest quotas, who-liked visibility, ad visibility, rewind access, ordering, popularity and publication. The Free plan stays published at ₹0. Quotas use `-1` for unlimited, `0` for disabled and positive values for per-day limits.
+- **Discover & plans** sets the minimum experience and manages membership plan names, INR prices, intervals, legacy display benefits, daily swipe, interest and mutual-match quotas, who-liked visibility, ad visibility, rewind access, ordering, popularity and publication. The Free plan stays published at ₹0. Quotas use `-1` for unlimited, `0` for disabled and positive values for per-day limits.
 
 ## Chat release handoff
 
@@ -24,7 +24,7 @@ Tailwind is compiled locally by Angular from `src/styles.css` with `tailwind.con
 
 ## Authentication, allowances and identity
 
-Configure daily swipe and interest limits in Discover & plans (-1 unlimited); the mobile app reflects effective allowances and plan access. Use the administrator assignment action for a complimentary test entitlement, or use configured Razorpay test-mode checkout to exercise the payment flow.
+Configure daily swipe, interest and mutual-match limits in Discover & plans (-1 unlimited); the mobile app reflects effective allowances and plan access. Use the administrator assignment action for a complimentary test entitlement, or use configured Razorpay test-mode checkout to exercise the payment flow.
 
 ### Deployment and plan-limit testing
 
@@ -36,7 +36,7 @@ The member's government identity status comes from Cashfree in the mobile Trust 
 
 ## Membership and trust display
 
-The mobile header reflects the effective plan managed here. Free uses Explore plans and active paid plans use their actual name with a crown. Members see expiry and history from the existing membership APIs. The Cashfree identity seal is distinct from the manual review flag, and the mobile trust score uses Cashfree identity, commitment and intro upload equally. Other-member verified badges require the updated backend response fields.
+The mobile header reflects the effective plan managed here. Free displays a crown and Go followed by the preferred published paid plan name; active paid plans display their actual name with a crown. Members see expiry and history from the existing membership APIs. The Cashfree identity seal is distinct from the manual review flag, and the mobile trust score uses Cashfree identity, commitment and intro upload equally. Other-member verified badges require the updated backend response fields.
 
 Payment checkout uses a new backend migration and Razorpay environment configuration. Plan prices and scheduled discounts continue to be configured here; the server determines the final amount. Configure a test mode before checkout testing or explicitly authorize a live transaction. Admin assignment does not fabricate a payment record. Revenue reporting, invoices, refunds and automatic renewal remain pending. See the [backend deployment and checkout guide](../backend/README.md#razorpay-membership-checkout).
 
@@ -47,3 +47,11 @@ Use two already-matched test members from User Management or the existing onboar
 ## Member role-change acceptance
 
 Role Schema Master continues to define the active roles, their profile templates, eligible target roles and matching modules. A member changes their role in the mobile profile with explicit confirmation. Existing unmatched likes, Super Likes and passes reset in both directions, and the related like notices are removed. Mutual matches, chats, saved billing entitlements and current daily quota consumption persist. The new role's questions and assignments determine Discover eligibility and score. For the role-switch test, create distinct disposable members with compatible roles and grant the required test plan using User Management; the five-member scenario is in [backend acceptance](../backend/test/README.md#verify-role-change-with-disposable-members). The backend needs redeployment; admin configuration and database schema are sufficient as they are.
+
+## Daily matches and visual content management
+
+In **Discover & plans**, set separate daily swipe, interest and mutual-match quotas for Free. Values are -1 (unlimited), 0 (no allowance) or a positive daily count. Priced plans enforce unlimited swipes and mutual matches, while their interest quota remains configurable. Free starts with an unlimited match allowance until an administrator sets it. The mobile upgrade badge uses the published popular paid plan or the highest-priced published paid plan. Existing mutual matches and chat remain accessible at the limit, and reciprocal likes queue until both members have allowance.
+
+**Content management** edits Terms of Service, Privacy Policy, the sign-in/sign-up notice and FAQ answers. Select text and use bold, italic, underline, strikethrough, headings, lists, undo, redo or clear formatting. The short notice has inline formatting controls. The editor shows the result immediately and enforces visible text limits before publishing (20,000 characters for policies, 300 for the notice, and 5,000 for FAQ answers). The app displays the published styles in its native text renderer. Existing text remains editable.
+
+Deploy the backend migration `20261221000100_daily_match_allowance` before updating the admin and client. Rich content uses the existing CMS text fields and needs no additional migration. See [CMS API](../backend/README.md#formatted-content-management), [acceptance checks](../backend/test/README.md#verify-daily-matches-intro-playback-and-content) and [payment webhook verification](../backend/README.md#live-razorpay-webhook-verification).

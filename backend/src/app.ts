@@ -33,6 +33,8 @@ app.use(cors({
   credentials: true,
 }));
 app.post("/api/catalog/payments/webhook",express.raw({type:"application/json",limit:"256kb"}),paymentWebhook);
+// Formatted CMS documents include both plain text and a structured representation.
+app.use(["/api/admin/cms/pages", "/api/admin/faqs"], express.json({limit:"512kb"}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());

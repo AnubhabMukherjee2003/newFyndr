@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ResolverService } from '../../../services/resolver.service';
+import { RichTextEditorComponent,type RichTextValue } from './rich-text-editor.component';
+import type {JSONContent} from '@tiptap/core';
 
 type PolicySlug = 'terms' | 'privacy' | 'auth-notice';
-interface PageState {content:string; updatedAt:string|null; loading:boolean; loaded:boolean; error:string}
+interface PageState {content:string; richContent?:JSONContent; updatedAt:string|null; loading:boolean; loaded:boolean; error:string}
 export interface Faq {
   id:number;
   question:string;
   answer:string;
+  richContent?:JSONContent;
   displayOrder:number;
 }
 const initialPage = ():PageState => ({content:'',updatedAt:null,loading:true,loaded:false,error:''});
@@ -18,7 +21,7 @@ const errorMessage = (error:any,fallback:string) =>
   selector:'app-cms',
   templateUrl:'./cms.component.html',
   changeDetection:ChangeDetectionStrategy.OnPush,
-  imports:[CommonModule],
+  imports:[CommonModule,RichTextEditorComponent],
 })
 export class CmsComponent implements OnInit {
   private resolver=inject(ResolverService);
@@ -48,7 +51,7 @@ export class CmsComponent implements OnInit {
   savingFaq=signal(false);
   faqFormError=signal('');
   faqSuccess=signal('');
-  faqFormData=signal({question:'',answer:'',displayOrder:1});
+  faqFormData=signal<{question:string;answer:string;richContent?:JSONContent;displayOrder:number}>({question:'',answer:'',displayOrder:1});
 
   ngOnInit() {
     this.policies.forEach(policy=>this.loadPage(policy.slug));
@@ -61,7 +64,7 @@ export class CmsComponent implements OnInit {
   loadPage(slug:PolicySlug) {
     this.patchPage(slug,{loading:true,error:''});
     this.resolver.getCmsPage(slug).subscribe({
-      next:data=>this.patchPage(slug,{content:data.content,updatedAt:data.updatedAt,loading:false,loaded:true,error:''}),
+      next:data=>this.patchPage(slug,{content:data.content,richContent:data.richContent,updatedAt:data.updatedAt,loading:false,loaded:true,error:''}),
       error:err=>this.patchPage(slug,{loading:false,loaded:false,error:errorMessage(err,'Unable to load this page. Try again.')}),
     });
   }
@@ -70,19 +73,19 @@ export class CmsComponent implements OnInit {
     this.policySuccess.set('');
     this.policyError.set('');
   }
-  changeContent(content:string) {
-    this.patchPage(this.selectedPolicy(),{content});
+  changeContent(value:RichTextValue) {
+    this.patchPage(this.selectedPolicy(),{content:value.plain,richContent:value.richContent});
     this.policySuccess.set('');
     this.policyError.set('');
   }
   savePolicy() {
     const slug=this.selectedPolicy(), page=this.currentPage();
     const content=page.content.trim();
-    if (!page.loaded || page.loading || this.savingPolicy() || !content) return;
+    if (!page.loaded || page.loading || this.savingPolicy() || !content || content.length>(slug==='auth-notice'?300:20000)) return;
     this.savingPolicy.set(true);
     this.policySuccess.set('');
     this.policyError.set('');
-    this.resolver.updateCmsPage(slug,{content}).subscribe({
+    this.resolver.updateCmsPage(slug,{content,richContent:page.richContent}).subscribe({
       next:()=>{
         this.savingPolicy.set(false);
         this.policySuccess.set('Published. Members can now read the updated text.');
@@ -112,7 +115,7 @@ export class CmsComponent implements OnInit {
   }
   openEditFaqModal(faq:Faq) {
     this.editingFaq.set(faq);
-    this.faqFormData.set({question:faq.question,answer:faq.answer,displayOrder:faq.displayOrder});
+    this.faqFormData.set({question:faq.question,answer:faq.answer,richContent:faq.richContent,displayOrder:faq.displayOrder});
     this.faqFormError.set('');
     this.showFaqModal.set(true);
   }
@@ -124,14 +127,17 @@ export class CmsComponent implements OnInit {
   updateFaqFormData(field:'question'|'answer',value:string) {
     this.faqFormData.update(data=>({...data,[field]:value}));
   }
+  changeAnswer(value:RichTextValue) {
+    this.faqFormData.update(data=>({...data,answer:value.plain,richContent:value.richContent}));
+  }
   changeOrder(value:string) {
     this.faqFormData.update(data=>({...data,displayOrder:Number(value)}));
   }
   saveFaq() {
     if(this.savingFaq())return;
     const form=this.faqFormData();
-    const payload={question:form.question.trim(),answer:form.answer.trim(),displayOrder:form.displayOrder};
-    if(!payload.question || !payload.answer || !Number.isSafeInteger(payload.displayOrder) || payload.displayOrder<0) {
+    const payload={question:form.question.trim(),answer:form.answer.trim(),richContent:form.richContent,displayOrder:form.displayOrder};
+    if(!payload.question || !payload.answer || payload.answer.length>5000 || !Number.isSafeInteger(payload.displayOrder) || payload.displayOrder<0) {
       this.faqFormError.set('Enter a question, an answer and a valid display order.');
       return;
     }

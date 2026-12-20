@@ -4,10 +4,10 @@
 <div class="actions"><button class="primary" [disabled]="!policyReady() || policyBusy() || policyForm.invalid">Save minimum</button>
 @if(!policyReady()){<button type="button" (click)="loadPolicy()">Reload</button>}<span role="status">{{policyMessage()}}</span></div></form></section>
 <section><div class="line"><h2>Membership plans</h2><button type="button" (click)="edit()" [disabled]="editing() || !catalogReady()">Add plan</button></div>
-<p>Published plans appear in the Match app. Prices are displayed in INR.</p>
+<p>Published plans appear in the Match app. Prices are displayed in INR. The popular paid plan is promoted in the Go plan button; otherwise the highest-priced published plan is promoted.</p>
 @if(!catalogReady()){<button type="button" (click)="loadPlans()">Reload plans</button>}
 @for(p of plans();track p.id){<article class="line"><div><strong>{{p.name}}</strong><p>{{p.pricePaise / 100 | currency:'INR'}} · {{p.interval}} · {{p.id==='free'?'Default · ':''}}{{p.published?'Published':'Draft'}}{{p.popular?' · Popular':''}}</p>
-<p>Daily swipes: {{p.swipeLimit===-1?'Unlimited':p.swipeLimit===0?'Disabled':p.swipeLimit}} · Daily interests: {{p.interestLimit===-1?'Unlimited':p.interestLimit===0?'Disabled':p.interestLimit}}</p>
+<p>Daily swipes: {{p.swipeLimit===-1?'Unlimited':p.swipeLimit===0?'Disabled':p.swipeLimit}} · Daily interests: {{p.interestLimit===-1?'Unlimited':p.interestLimit===0?'Disabled':p.interestLimit}} · Daily matches: {{p.pricePaise>0 || p.matchLimit==null || p.matchLimit===-1?'Unlimited':p.matchLimit===0?'Queued':p.matchLimit}}</p>
 <p>Who liked: {{p.canSeeWhoLiked?'Yes':'No'}} · Ads: {{p.adsVisible?'Shown':'Hidden'}} · Rewind: {{p.canRewindSwipe?'Available':'Unavailable'}}</p></div><button [disabled]="editing()" (click)="edit(p)">Edit</button></article>}
 @if(catalogReady() && !plans().length){<p>No plans yet.</p>}
 @if(editing()){<form #planForm="ngForm" (ngSubmit)="savePlan()">
@@ -19,12 +19,14 @@
 <label>Display order<input name="position" type="number" min="0" max="100000" required [(ngModel)]="draft.position"></label></div>
 <label>Benefits (one per line)<textarea name="features" rows="5" [(ngModel)]="featureText"></textarea></label>
 <p>Limits: -1 means Unlimited, 0 means Disabled, and positive values are daily limits.</p>
-<div class="grid"><label>Daily swipe limit<input name="swipeLimit" type="number" step="1" min="-1" required [(ngModel)]="draft.swipeLimit"></label>
-<label>Daily interest limit<input name="interestLimit" type="number" step="1" min="-1" required [(ngModel)]="draft.interestLimit"></label></div>
+<div class="grid"><label>Daily swipe limit<input name="swipeLimit" type="number" step="1" min="-1" required [disabled]="rupees>0" [ngModel]="rupees>0?-1:draft.swipeLimit" (ngModelChange)="draft.swipeLimit=$event"></label>
+<label>Daily interest limit<input name="interestLimit" type="number" step="1" min="-1" required [(ngModel)]="draft.interestLimit"></label>
+<label>Daily mutual match limit<input name="matchLimit" type="number" step="1" min="-1" required [disabled]="rupees>0" [ngModel]="rupees>0?-1:draft.matchLimit" (ngModelChange)="draft.matchLimit=$event"></label></div>
+<p>Reciprocal likes wait until both members have match allowance. Paid plans have unlimited swipes and matches.</p>
 <div class="actions"><label class="check"><input type="checkbox" name="whoLiked" [(ngModel)]="draft.canSeeWhoLiked">Can see who liked</label>
 <label class="check"><input type="checkbox" name="adsVisible" [(ngModel)]="draft.adsVisible">Show advertisements</label>
 <label class="check"><input type="checkbox" name="rewind" [(ngModel)]="draft.canRewindSwipe">Can rewind swipe</label></div>
-<div class="actions"><label class="check"><input type="checkbox" name="popular" [(ngModel)]="draft.popular">Popular badge</label>
+<div class="actions"><label class="check"><input type="checkbox" name="popular" [(ngModel)]="draft.popular">Popular / recommended upgrade</label>
 <label class="check"><input type="checkbox" name="published" [disabled]="draft.id==='free'" [(ngModel)]="draft.published">Publish in app</label></div>
 <div class="actions"><button class="primary" [disabled]="planForm.invalid || busy()">Save plan</button><button type="button" [disabled]="busy()" (click)="editing.set(false)">Cancel</button></div></form>}
 <p role="status">{{message()}}</p></section>

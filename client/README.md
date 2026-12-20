@@ -120,7 +120,7 @@ Discover applies the administrator’s minimum years of experience alongside the
 
 ## Membership and discounts
 
-Plans loads the published backend catalogue and structured entitlements. Users can select a no-charge plan directly. A priced plan opens Razorpay hosted checkout and activates only after the backend verifies a captured payment. The app uses the confirmed membership response and invalidates the membership cache. Prices and limits come from the backend. Subscription History shows actual membership grants plus paginated payment records. Invoices and automatic renewal remain pending. The header displays Explore plans with a sparkle for Free and a crown with the active paid plan name.
+Plans loads the published backend catalogue and structured entitlements. Users can select a no-charge plan directly. A priced plan opens Razorpay hosted checkout and activates only after the backend verifies a captured payment. The app uses the confirmed membership response and invalidates the membership cache. Prices and limits come from the backend. Subscription History shows actual membership grants plus paginated payment records. Invoices and automatic renewal remain pending. The header displays Go plus the preferred published paid plan name with a crown for Free, and the actual active paid plan name for paid members.
 
 ## Authentication, allowances and identity
 
@@ -145,7 +145,7 @@ For backend deployment, provider setup and API smoke checks, see the [backend re
 
 ## Membership and trust UI
 
-The Plans screen has a spaced header, an expandable Current Plan card (expiry, benefits and history link), the original full-size alternative plan cards and a single initial loader. A custom confirmation shows the price and opens Razorpay for a priced plan. The pending checkout can be reopened, checked or cancelled; the app checks payment when returning to the foreground. A successful provider-backed confirmation updates the header, current plan and Subscription History. Free and expired plans display Explore plans and the Home locked matches preview; active paid plans show their catalogue name with a crown and omit the locked preview. Home search opens Discover and focuses its shared name/role search field.
+The Plans screen has a spaced header, an expandable Current Plan card (expiry, benefits and history link), the original full-size alternative plan cards and skeleton loading for the initial catalogue and current plan. A custom confirmation shows the price and opens Razorpay for a priced plan. The pending checkout can be reopened, checked or cancelled; the app checks payment when returning to the foreground. A successful provider-backed confirmation updates the header, current plan and Subscription History. Free and expired plans display Go plus the preferred paid plan name. The Home locked matches preview appears only after a Free member exhausts a configured daily allowance. Active paid plans display their catalogue name with a crown. Home search opens Discover and focuses its shared name/role search field.
 
 Home calculates trust score from confirmed government identity, saved commitment and uploaded intro video (equal thirds, rounded to 0%, 33%, 67%, 100%). The aligned cards display real completion states. The green identity seal appears in Home, Profile, Edit Profile, Discover grid/swipe, Matches, peer details, chat and visible notifications. Other-member list badges require the updated backend. The hosted test member's 33% score and Free header were visually checked on the Android development app.
 
@@ -162,7 +162,7 @@ See the [payment deployment guide](../backend/README.md#razorpay-membership-chec
 
 ## Changing a member role
 
-Open **Profile → Change role** and select an active role. The confirmation explains that a genuine change clears role-specific profile fields, matching answers, unmatched incoming and outgoing likes (including Super Likes), and passes. Existing mutual matches, chat messages, attachments and read receipts are kept. Daily swipe and interest usage remains recorded. Choosing the current role continues profile setup without clearing it.
+Open **Profile → Change role** and select an active role. The confirmation explains that a genuine change clears role-specific profile fields, matching answers, unmatched incoming and outgoing likes (including Super Likes), and passes. Existing mutual matches, chat messages, attachments and read receipts are kept. Daily swipe, interest and mutual-match usage remains recorded. Choosing the current role continues profile setup without clearing it.
 
 After confirming a different role, complete the new role's administrator-defined questions. Discover uses the new role's assigned targets, and eligible previously liked or passed members can appear again. Existing matches remain in Matches even if the new role pairing lacks comparable requirements. Their percentage is recalculated from the saved answers; the app shows an unavailable score when no criterion is comparable. Affected members receive matching:changed through their authenticated socket room; the app invalidates the peer profile and its Discover and Matches caches and refreshes visible lists. This also happens for matched peers after matching answers are edited.
 
@@ -176,3 +176,20 @@ The Android application ID is `in.matchapp`; place its Firebase config at `andro
 After signing in, Android requests notification permission and the app associates its FCM token with the active account. Token rotation and app resume reconcile registration. Signing out removes local notification access and requests server-side token removal. Foreground deliveries reconcile the existing inbox and banners; background messages appear in the Android notification tray and tap through to Notifications. Notification permissions are also accessible from Profile > Settings > Notification settings.
 
 For testing, run the ordinary debug build on a Google Play services device, sign in, allow notifications, and send a chat message or create a new match from another account while the recipient is in the background. The backend must be redeployed with the push-device migration and the Firebase credentials described in the [backend README](../backend/README.md#firebase-cloud-messaging-android). The debug log tag `MatchFcm` confirms Firebase token registration without printing the token.
+
+
+## Daily allowances and upgrade entry
+
+The Go plan badge uses the published paid plan flagged Popular in admin, falling back to the highest catalog price. It opens the same Plans screen as Unlock Matches. Home checks the effective entitlements before showing the locked preview, and only displays it for Free members with an exhausted swipe, interest or mutual-match allowance. A skeleton occupies the preview region while the initial allowance is fetched. Discover and candidate details show the actual daily reset time and keep available actions usable. Existing mutual matches and chats are unaffected. Pending reciprocal likes become matches automatically once both members have allowance; the app receives the existing matching and notice updates. The new match count requires backend migration and redeployment.
+
+### Introduction video playback
+
+Record or choose a saved video in Trust Profile. Match previews the video in-app before uploading it (up to 16 MB). Once uploaded, the app opens its saved introduction player. Home changes the introduction card to a playback shortcut, and Trust Profile offers playback, replacement and removal. Other members can watch shared introductions from their details or Trust Profile. The video player loads a fresh signed media URL on opening or retrying. Android installations require the native react-native-video dependency in the next build.
+
+## Formatted help and policies
+
+Profile → Settings exposes Terms of Service, Privacy Policy and FAQs. Login and registration display the admin-published sign-in notice above their policy links. The mobile app renders optional structured formatting as native text, including headings, lists, bold, italic, underlined and struck text. Existing plain-text pages and FAQ answers render as before. Policies and FAQs are refreshed on opening them.
+
+Home's logo and member avatar open Profile. Discover and Matches have illustrated empty states, with a filter reset action where applicable. The Plans screen uses skeleton loading around the current-plan and catalogue cards. Identity verification keeps its Aadhaar verification flow with concise provider-neutral labels.
+
+The latest debug build with the native player was installed on the connected Vivo. TypeScript, 89 client tests and native Android compilation passed. Manual intro video playback, current hosted provider webhook delivery and release device acceptance remain to be completed. See [backend acceptance](../backend/test/README.md#verify-daily-matches-intro-playback-and-content).

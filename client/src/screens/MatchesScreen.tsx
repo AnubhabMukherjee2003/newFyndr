@@ -5,13 +5,15 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import api from '../services/api';
-import {isPlanRestriction} from '../services/planAccess';
+import {dailyLimitReached,isFreeUsage,isPlanRestriction,usePlanUsage} from '../services/planAccess';
+import {DailyLimitNotice} from '../components/DailyLimitNotice';
 import {watchChat} from '../services/chatSocket';
 import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import MainHeader from '../components/MainHeader';
 import {useNotifications} from '../components/NotificationCenter';
 import DiscoverCard from '../components/DiscoverCard';
+import PeopleEmptyState from '../components/PeopleEmptyState';
 import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import {PeopleFilters} from '../components/PeopleFilters';
@@ -28,6 +30,7 @@ export default function MatchesScreen() {
   const [filters,setFilters]=useState<PeopleQuery>({});
   const [rows, setRows] = useState<Match[]>([]);
   const [busy, setBusy] = useState(true);
+  const {usage}=usePlanUsage(!busy&&rows.length===0,matchingVersion);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [likesLocked,setLikesLocked]=useState(false);
@@ -62,7 +65,8 @@ export default function MatchesScreen() {
   }, [attempt, matchingVersion]));
   const options = React.useMemo(() => filterOptions(rows.map(({receiver}) => ({person: receiver, role: receiver.roleSchema?.roleName}))), [rows]);
   const filtered = !!filters.search?.trim() || activeFilterCount(filters) > 0;
-  return <Screen><FlatList numColumns={2} columnWrapperStyle={{justifyContent:'space-between'}} keyboardShouldPersistTaps="handled" refreshing={busy && rows.length > 0} onRefresh={() => {if (!busy) refresh();}} contentContainerStyle={form.page} data={rows.filter(r=>includesPerson(r.receiver,r.receiver.roleSchema?.roleName,r.createdAt,filters))} keyExtractor={row => row.id}
+  const visible=rows.filter(r=>includesPerson(r.receiver,r.receiver.roleSchema?.roleName,r.createdAt,filters));
+  return <Screen><FlatList numColumns={2} columnWrapperStyle={{justifyContent:'space-between'}} keyboardShouldPersistTaps="handled" refreshing={busy && rows.length > 0} onRefresh={() => {if (!busy) refresh();}} contentContainerStyle={[form.page,{flexGrow:1}]} data={visible} keyExtractor={row => row.id}
     ListHeaderComponent={<View style={{gap: 12}}><MainHeader style={{paddingHorizontal:0}} onBellPress={community ? () => navigation.navigate('NotificationsScreen') : undefined}>
       <ToolButton icon="refresh" label="Refresh matches" disabled={busy} onPress={refresh}/></MainHeader>
       <PeopleFilters options={options} value={filters} onApply={setFilters}/>
@@ -70,9 +74,15 @@ export default function MatchesScreen() {
         <MatchShortcut icon={likesLocked?"lock":"heart"} title={likesLocked?"Unlock likes":"Likes"} count={likes} onPress={()=>likesLocked?navigation.navigate('PlansScreen'):navigation.navigate('ChatListsScreen',{view:'likes'})}/>
         <MatchShortcut icon="chat" title="Connect" count={unread} hint="unread messages" onPress={()=>navigation.navigate('ChatListsScreen')}/>
       </View>}
-      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={form.title}>Your matches</Text><Text style={[form.title,{color:'#DF89D7'}]}>{rows.length}</Text></View>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={form.title}>Your matches</Text><Text style={[form.title,{color:'#DF89D7'}]}>{filtered?visible.length+' of '+rows.length:rows.length}</Text></View>
       {!!error && <Text style={form.error}>{error}</Text>}{busy && !rows.length && <Spinner label="Loading matches…"/>}</View>}
-    ListEmptyComponent={!busy && !error ? <Text style={form.body}>{filtered?'No matches meet these filters.':'Your matches appear here when you both like each other.'}</Text> : null}
+    ListEmptyComponent={!busy && !error ? <View style={{gap:12}}>
+      {!filtered&&isFreeUsage(usage)&&dailyLimitReached(usage) && <DailyLimitNotice usage={usage} onExplorePlans={()=>navigation.navigate('PlansScreen')}/>}
+      <PeopleEmptyState title={filtered?'No matches found':'No matches yet'}
+        description={filtered?'Try another search or clear your filters.':'Explore profiles and send a like. Your mutual matches will appear here.'}
+        actionLabel={filtered?'Clear search and filters':'Discover people'}
+        onAction={()=>filtered?setFilters({}):navigation.navigate('MainTabNavigator',{screen:'Discover'})}/>
+    </View> : null}
     renderItem={({item}) => <DiscoverCard matched verified={item.receiver.isVerified} score={item.score} name={item.receiver.name} role={item.receiver.roleSchema?.roleName}
       photo={item.receiver.profilePhotoUrl} onOpen={()=>navigation.navigate('UserDetailScreen',matchedProfileParams(item))}
       onChat={community ? ()=>navigation.navigate('MessagesScreen',{peer:item.receiver.id,name:item.receiver.name}) : undefined}/>}/></Screen>;

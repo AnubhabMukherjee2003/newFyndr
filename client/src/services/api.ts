@@ -399,9 +399,9 @@ class ApiService {
     if (useSession && epoch !== this.sessionEpoch) throw Error('Please sign in again.');
     if (options.method && options.method !== 'GET') {
       if (endpoint.startsWith('/api/users/me')) browseCache.invalidate('me', 'feed', 'matches');
-      if (endpoint.startsWith('/api/interactions/')) browseCache.invalidate('feed', 'matches');
+      if (endpoint.startsWith('/api/interactions/')) browseCache.invalidate('feed', 'matches', 'entitlements');
       if (endpoint === '/api/media/me' || endpoint.startsWith('/api/media/me/')) browseCache.invalidate('trust/me');
-      if (endpoint === '/api/catalog/membership/select' || /^\/api\/catalog\/payments\/[^/]+\/(verify|cancel)$/.test(endpoint)) browseCache.invalidate('membership');
+      if (endpoint === '/api/catalog/membership/select' || /^\/api\/catalog\/payments\/[^/]+\/(verify|cancel)$/.test(endpoint)) browseCache.invalidate('membership','entitlements');
     }
     return body ? JSON.parse(body) : ({} as T);
   }

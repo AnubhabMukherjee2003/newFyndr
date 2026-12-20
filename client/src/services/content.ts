@@ -1,10 +1,11 @@
 import api from './api';
 import {browseCache} from './browseCache';
+import type {RichNode} from '../components/RichContent';
 
 export type PolicySlug = 'terms'|'privacy'|'auth-notice';
 export type ContentKind = 'faq'|'terms'|'privacy';
-export type ContentPage = {slug:PolicySlug;title:string;content:string;updatedAt:string};
-export type Faq = {id:number;question:string;answer:string;displayOrder:number};
+export type ContentPage = {slug:PolicySlug;title:string;content:string;richContent?:RichNode;updatedAt:string};
+export type Faq = {id:number;question:string;answer:string;richContent?:RichNode;displayOrder:number};
 export const defaultAuthNotice = 'Please review our policies before continuing.';
 
 async function read<T>(path:string) {

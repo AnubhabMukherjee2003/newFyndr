@@ -52,7 +52,7 @@ export default function IdentityVerificationScreen({navigation,route}:NativeStac
 
   async function open(url:string){
     try{if(!/^https:\/\//i.test(url))throw Error('Invalid verification link.');await Linking.openURL(url);}
-    catch(e){if(mounted.current)setError(e instanceof Error?e.message:'Could not open DigiLocker.');}
+    catch(e){if(mounted.current)setError(e instanceof Error?e.message:'Could not open the verification link.');}
   }
   async function start(){
     if(lock.current)return;
@@ -73,14 +73,14 @@ export default function IdentityVerificationScreen({navigation,route}:NativeStac
     <View style={[styles.card,status==='VERIFIED' && styles.verifiedCard]}>
       <Icon name={status==='VERIFIED'?'check-decagram':'shield-account-outline'} color={status==='VERIFIED'?'#80E1B5':'#D2A5FF'} size={52}/>
       <Text accessibilityRole="header" style={[form.title,status==='VERIFIED'&&styles.verifiedTitle]}>{status==='VERIFIED'?'Identity verified':status?labels[status]:'Checking status'}</Text>
-      {status==='VERIFIED'?<Text style={form.body}>Verified via DigiLocker{verifiedAt?' on '+new Date(verifiedAt).toLocaleDateString():''}.</Text>:
-        <Text style={form.body}>Verify your identity using Aadhaar consent through Cashfree DigiLocker. Match stores your verification status.</Text>}
+      {status==='VERIFIED'?<Text style={form.body}>Aadhaar verified{verifiedAt?' on '+new Date(verifiedAt).toLocaleDateString():''}.</Text>:
+        <Text style={form.body}>Verify your identity using Aadhaar consent. Match stores your verification status.</Text>}
     </View>
     {!!error && <Text accessibilityRole="alert" style={form.error}>{error}</Text>}
     {working ? <Spinner label="Checking verification…"/> : !status ? <Action title="Try again" onPress={()=>load()}/> :
       status==='PENDING' ? <>
-        <Text style={form.body}>Complete the verification in DigiLocker, then return to Match to check the status.</Text>
-        {sessionUrl && <Action title="Continue in DigiLocker" onPress={()=>open(sessionUrl)}/>}
+        <Text style={form.body}>Complete the verification, then return to Match to check the status.</Text>
+        {sessionUrl && <Action title="Continue verification" onPress={()=>open(sessionUrl)}/>}
         <Action title="Check verification status" onPress={()=>load(true)}/>
       </> : status!=='VERIFIED' ? <Action title={status==='NOT_STARTED'?'Verify identity':'Try verification again'} active onPress={start}/> : null}
   </Screen>;

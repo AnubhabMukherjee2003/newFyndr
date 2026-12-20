@@ -35,6 +35,7 @@ export default function SwipeDeck({
   onIndexChange,
   renderDetails,
   disabled = false,
+  interestsDisabled = false,
   onDeckEmpty,
   onViewDetails,
 }: {
@@ -47,6 +48,7 @@ export default function SwipeDeck({
   onIndexChange?: (index: number, profile?: Profile) => void;
   renderDetails?: (profile: Profile) => React.ReactNode;
   disabled?: boolean;
+  interestsDisabled?: boolean;
   onDeckEmpty?: () => void;
   onViewDetails?: (p: Profile) => void;
 }) {
@@ -60,8 +62,8 @@ export default function SwipeDeck({
 
   const panResponder = PanResponder.create({
       onMoveShouldSetPanResponder: (_, {dx, dy}) => !disabled && !animating.current &&
-        ((Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) ||
-         (!!onSuperLike && dy < -12 && -dy > Math.abs(dx))),
+        ((Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) && (!interestsDisabled || dx<0)) ||
+         (!interestsDisabled && !!onSuperLike && dy < -12 && -dy > Math.abs(dx))),
       onPanResponderMove: Animated.event(
         [null, { dx: position.x, dy: position.y }],
         { useNativeDriver: false },
@@ -77,6 +79,7 @@ export default function SwipeDeck({
 
   const forceSwipe = (direction: 'left' | 'right' | 'up') => {
     if (disabled || animating.current || !data[index]) return;
+    if(interestsDisabled && direction!=='left'){resetPosition();return;}
     animating.current = true;
     const x = direction === 'right' ? width : direction === 'left' ? -width : 0;
     const y = direction === 'up' ? -height : 0;
@@ -199,15 +202,15 @@ export default function SwipeDeck({
       {activeCurrent && (
         <View style={styles.actionBar} pointerEvents={disabled ? 'none' : 'auto'}>
           <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Pass"
-            style={[styles.circleBtn, styles.passBtn]} onPress={() => forceSwipe('left')}>
+            style={[styles.circleBtn, styles.passBtn,disabled&&{opacity:0.45}]} onPress={() => forceSwipe('left')}>
             <Icon name="close" size={28} color="#FFC0CD" />
           </TouchableOpacity>
-          {onSuperLike && <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Super Like"
-            style={[styles.circleBtn, styles.superBtn]} onPress={() => forceSwipe('up')}>
+          {onSuperLike && <TouchableOpacity disabled={disabled||interestsDisabled} accessibilityRole="button" accessibilityLabel="Super Like" accessibilityState={{disabled:disabled||interestsDisabled}}
+            style={[styles.circleBtn, styles.superBtn,(disabled||interestsDisabled)&&{opacity:0.45}]} onPress={() => forceSwipe('up')}>
             <Icon name="star" size={22} color="#fff" />
           </TouchableOpacity>}
-          <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Like"
-            style={[styles.circleBtn, styles.likeActionBtn]} onPress={() => forceSwipe('right')}>
+          <TouchableOpacity disabled={disabled||interestsDisabled} accessibilityRole="button" accessibilityLabel="Like" accessibilityState={{disabled:disabled||interestsDisabled}}
+            style={[styles.circleBtn, styles.likeActionBtn,(disabled||interestsDisabled)&&{opacity:0.45}]} onPress={() => forceSwipe('right')}>
             <Icon name="heart" size={24} color="#fff" />
           </TouchableOpacity>
         </View>

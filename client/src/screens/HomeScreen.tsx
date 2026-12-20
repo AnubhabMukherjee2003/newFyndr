@@ -13,7 +13,7 @@ import {useNotifications} from '../components/NotificationCenter';
 import VerifiedBadge, {verifiedColor} from '../components/VerifiedBadge';
 import apiService, { User } from '../services/api';
 import { useFocusEffect } from '@react-navigation/native';
-import {isActivePaidMembership,useMembership} from '../services/membership';
+import {dailyLimitReached,dailyResetLabel,isFreeUsage,usePlanUsage,type Entitlements} from '../services/planAccess';
 
 function getInitials(name?: string): string {
   if (!name) return '';
@@ -22,16 +22,20 @@ function getInitials(name?: string): string {
 
 type TrustDetails = {commitment: string | null; assets: {slot: string}[]};
 
-function HomeActions({onDiscover,onTrust,onRecord,community,user,trust,showLockedPreview}: {
-  onDiscover: () => void;
+function HomeActions({onUnlock,onTrust,onRecord,onWatch,community,user,trust,usage,checkingUsage}: {
+  onUnlock: () => void;
   onTrust: () => void;
   onRecord: () => void;
+  onWatch: () => void;
   community: boolean;
   user: User | null;
   trust: TrustDetails | null;
-  showLockedPreview:boolean;
+  usage:Entitlements|null;
+  checkingUsage:boolean;
 }) {
   const previewRows = browseCache.peek<FeedPage>('feed')?.items;
+  const limit=dailyLimitReached(usage);
+  const showLockedPreview=isFreeUsage(usage)&&limit!==null;
   const verified = user?.isVerified === true || user?.identityVerificationStatus === 'VERIFIED';
   const commitment = trust?.commitment?.trim();
   const recorded = trust?.assets.some(asset => asset.slot === 'intro') === true;
@@ -64,17 +68,22 @@ function HomeActions({onDiscover,onTrust,onRecord,community,user,trust,showLocke
           <Text style={styles.trustLabel}>Add commitment level</Text>
           <Text style={[styles.trustDetail,!!commitment && styles.done]}>{commitment || (community ? 'Set level' : 'Unavailable')}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Record intro video" disabled={!community}
-          accessibilityState={{disabled: !community}} onPress={onRecord}
+        <Pressable accessibilityRole="button" accessibilityLabel={recorded?'Watch intro video':'Record intro video'} disabled={!community}
+          accessibilityState={{disabled: !community}} onPress={recorded?onWatch:onRecord}
           style={({pressed}) => [styles.trustCard, pressed && styles.pressed]}>
-          <View style={styles.trustIcon}><Icon name={recorded?'check-circle':'video-outline'} size={24} color={recorded?verifiedColor:'#CCA8FB'}/></View>
-          <Text style={styles.trustLabel}>Record Your Introduction</Text>
-          <Text style={[styles.trustDetail,recorded && styles.done]}>{recorded?'Recorded':community?'Record':'Unavailable'}</Text>
+          <View style={styles.trustIcon}><Icon name={recorded?'play-circle-outline':'video-outline'} size={24} color={recorded?verifiedColor:'#CCA8FB'}/></View>
+          <Text style={styles.trustLabel}>{recorded?'Watch Your Introduction':'Record Your Introduction'}</Text>
+          <Text style={[styles.trustDetail,recorded && styles.done]}>{recorded?'Play video':community?'Record':'Unavailable'}</Text>
         </Pressable>
       </View>
-      {showLockedPreview && <>
+      {checkingUsage && !usage && <View accessibilityLabel="Checking daily allowance" style={styles.previewSkeleton}>
+        <View style={styles.skeletonTitle}/><View style={styles.skeletonCard}>
+          <View style={styles.skeletonAvatar}/><View style={styles.previewLines}><View style={styles.longLine}/><View style={styles.shortLine}/></View>
+        </View>
+      </View>}
+      {showLockedPreview && usage && <>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Potential Matches Are Waiting</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Unlock Matches" onPress={onDiscover}
+      <Pressable accessibilityRole="button" accessibilityLabel="Unlock Matches" onPress={onUnlock}
         style={({pressed}) => [styles.preview, pressed && styles.pressed]}>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.previewRail}>
           {[0, 1].map(index => {
@@ -88,6 +97,7 @@ function HomeActions({onDiscover,onTrust,onRecord,community,user,trust,showLocke
         </View>
         <View style={styles.unlock}><Icon name="lock" size={15} color="#B87926"/><Text style={styles.unlockText}>Unlock Matches</Text></View>
       </Pressable>
+      <Text style={styles.limitCaption}>{limit==='matches'?'You reached today’s match allowance.':limit==='swipes'?'You used today’s swipes.':'You used today’s likes.'} Resets {dailyResetLabel(usage)}.</Text>
       </>}
     </>
   );
@@ -96,8 +106,7 @@ function HomeActions({onDiscover,onTrust,onRecord,community,user,trust,showLocke
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const community = useCommunityAvailable();
   const {matchingVersion} = useNotifications();
-  const membership=useMembership(true);
-  const showLockedPreview=!!membership.data?.current?.plan && !membership.error && !isActivePaidMembership(membership.data);
+  const {usage,loading:checkingUsage}=usePlanUsage(true,matchingVersion);
   const [user, setUser] = useState<User | null>(null);
   const [trust,setTrust]=useState<TrustDetails|null>(()=>browseCache.peek<TrustDetails>('trust/me')??null);
   useFocusEffect(useCallback(()=>{
@@ -142,8 +151,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
   const firstName = user?.fullName?.split(' ')[0] ?? 'there';
   return (
     <Screen scroll contentContainerStyle={styles.page}>
-      <MainHeader style={styles.header} onBellPress={community ? () => navigation.navigate('NotificationsScreen') : undefined}/>
-      <View style={styles.greeting}>
+      <MainHeader style={styles.header} onLogoPress={()=>navigation.navigate('Profile')} onBellPress={community ? () => navigation.navigate('NotificationsScreen') : undefined}/>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open Profile" onPress={()=>navigation.navigate('Profile')} style={({pressed})=>[styles.greeting,pressed&&styles.pressed]}>
         <View style={styles.avatar}>
           {user?.profilePhotoUrl ? <Image source={{uri:user.profilePhotoUrl}} style={StyleSheet.absoluteFill}/> :
             <Text style={styles.name}>{initials}</Text>}
@@ -152,7 +161,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <View style={styles.nameRow}><Text style={styles.name}>Hi, {firstName}</Text>{(user?.isVerified || user?.identityVerificationStatus==='VERIFIED') && <VerifiedBadge size={19}/>}</View>
           <Text style={styles.caption}>{user?.roleSchema?.roleName || "Let’s get you ready to make your first connection."}</Text>
         </View>
-      </View>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Search Discover" accessibilityHint="Opens Discover and focuses search"
         style={({pressed})=>[styles.search,pressed&&styles.pressed]}
         onPress={()=>navigation.navigate('Discover',{focusSearch:true})}>
@@ -166,8 +175,8 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
         <Image source={require('../assets/images/people-illustration.png')} style={styles.image} resizeMode="contain"/>
       </ImageBackground>
-      <HomeActions community={community} user={user} trust={trust} showLockedPreview={showLockedPreview} onDiscover={() => navigation.navigate('Discover')}
-        onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')}/>
+      <HomeActions community={community} user={user} trust={trust} usage={usage} checkingUsage={checkingUsage} onUnlock={() => navigation.navigate('PlansScreen')}
+        onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')} onWatch={()=>navigation.navigate('SavedIntroVideoScreen',{personId:'me'})}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile" onPress={() => navigation.navigate('EditProfileScreen')}
         style={({pressed}) => [styles.tip, pressed && styles.pressed]}>
         <Icon name="lightbulb-outline" size={17} color="#F4C775"/>
@@ -219,6 +228,11 @@ const styles = StyleSheet.create({
   trustLabel: {minHeight:34,color:'#F0EBF3',fontFamily:'Inter-Medium',fontSize:12,lineHeight:17,textAlign:'center',textAlignVertical:'center'},
   trustDetail: {color:'#D9A8EF',fontFamily:'Inter-Medium',fontSize:11,lineHeight:15,textAlign:'center',marginTop:'auto'},
   done:{color:verifiedColor},
+  limitCaption:{fontFamily:'Inter-Regular',fontSize:11,color:'#CBB2E4',lineHeight:16},
+  previewSkeleton:{gap:8,marginTop:8},
+  skeletonTitle:{height:12,width:'64%',backgroundColor:'#40354F',borderRadius:5},
+  skeletonCard:{height:86,borderRadius:12,backgroundColor:'#211A30',flexDirection:'row',alignItems:'center',padding:12,gap:14,opacity:0.75},
+  skeletonAvatar:{width:44,height:44,borderRadius:22,backgroundColor:'#4A3E54'},
   preview: {minHeight:86,overflow:'hidden',justifyContent:'center',alignItems:'center'},
   previewRail: {...StyleSheet.absoluteFillObject,flexDirection:'row',gap:10,opacity:0.6},
   previewCard: {width:'82%',flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:12,

@@ -360,11 +360,11 @@ export class ResolverService {
     return this.http.get<any[]>(`${this.apiURL}/admin/faqs`);
   }
 
-  createFaq(payload: { question: string; answer: string; displayOrder?: number }): Observable<any> {
+  createFaq(payload: { question: string; answer: string; richContent?: unknown; displayOrder?: number }): Observable<any> {
     return this.http.post(`${this.apiURL}/admin/faqs`, payload);
   }
 
-  updateFaq(id: number, payload: { question?: string; answer?: string; displayOrder?: number }): Observable<void> {
+  updateFaq(id: number, payload: { question?: string; answer?: string; richContent?: unknown; displayOrder?: number }): Observable<void> {
     return this.http.patch<void>(`${this.apiURL}/admin/faqs/${id}`, payload);
   }
 
@@ -382,6 +382,7 @@ export class ResolverService {
   updateCmsPage(slug: string, payload: {
     title?: string;
     content?: string;
+    richContent?: unknown;
     contentType?: string;
   }): Observable<void> {
     return this.http.patch<void>(`${this.apiURL}/admin/cms/pages/${slug}`, payload);

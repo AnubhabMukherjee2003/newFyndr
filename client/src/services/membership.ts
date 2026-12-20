@@ -5,7 +5,7 @@ import {browseCache} from './browseCache';
 
 export interface Plan {
   id:string; name:string; description:string|null; pricePaise:number; interval:'month'|'year'|'once';
-  swipeLimit:number; interestLimit:number; canSeeWhoLiked:boolean; adsVisible:boolean; canRewindSwipe:boolean;
+  swipeLimit:number; interestLimit:number; matchLimit?:number; canSeeWhoLiked:boolean; adsVisible:boolean; canRewindSwipe:boolean;
   published:boolean; popular:boolean; position:number; features?:string[];
   discount?:{name:string;pricePaise:number;expiresAt?:string}|null;
 }
@@ -23,6 +23,24 @@ export function isActivePaidMembership(data:Membership|null,now=Date.now()){
   const current=data?.current;
   return !!current?.plan && current.plan.pricePaise>0 &&
     (!current.expiresAt || Date.parse(current.expiresAt)>now);
+}
+
+export function preferredUpgradePlan(plans:Plan[]){
+  const paid=plans.filter(plan=>plan.published && plan.pricePaise>0);
+  return paid.sort((a,b)=>Number(b.popular)-Number(a.popular)||b.pricePaise-a.pricePaise||a.position-b.position)[0]??null;
+}
+
+export function useUpgradePlan(enabled=true){
+  const [plan,setPlan]=useState<Plan|null>(()=>preferredUpgradePlan(browseCache.peek<Plan[]>('catalog/plans')??[]));
+  useFocusEffect(useCallback(()=>{
+    if(!enabled)return;
+    let live=true;
+    browseCache.read<Plan[]>('catalog/plans',()=>api.request('/api/catalog/plans'),false,30_000)
+      .then(rows=>{if(live)setPlan(preferredUpgradePlan(Array.isArray(rows)?rows:[]));})
+      .catch(()=>{if(live)setPlan(null);});
+    return()=>{live=false;};
+  },[enabled]));
+  return enabled?plan:null;
 }
 
 export function useMembership(preferCache=false){

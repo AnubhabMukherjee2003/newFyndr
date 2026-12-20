@@ -3,7 +3,8 @@ import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/errorHandler";
 import { candidateScoreSelect, scoreForViewer, viewerScoreSelect } from "../../domain/matching/profileScore";
 import { resolveEffectivePlan } from "../admin/membership";
-import { exceedsDailyLimit } from "../admin/membership.rules";
+import { exceedsDailyLimit,utcDayStart } from "../admin/membership.rules";
+import {finalizeMatchIfAvailable} from "./matchAllowance";
 import { pushNotice } from "../community/push";
 
 export const publicPerson = {
@@ -34,14 +35,19 @@ async function swipe(
     });
     if (previous) {
       if (previous.type === "MATCH") return { matched: true, counted: false };
-      if (previous.type === type && previous.superLike === superLike)
-        return { matched: false, passed: type === "PASS", counted: false };
+      if (previous.type === type && previous.superLike === superLike) {
+        const reciprocal = type==="LIKE" && await tx.interaction.findUnique({
+          where:{senderId_receiverId:{senderId:targetId,receiverId:userId}},
+          select:{type:true},
+        });
+        return { matched:false, passed:type==="PASS", counted:false,
+          ...(reciprocal && reciprocal.type==="LIKE"?{pendingMatch:true}:{}) };
+      }
       throw new AppError(409, "Rewind your previous swipe first.");
     }
     const now = new Date();
     const plan = await resolveEffectivePlan(tx, userId, now);
-    const start = new Date(now);
-    start.setUTCHours(0, 0, 0, 0);
+    const start=utcDayStart(now);
     if (plan.swipeLimit !== -1) {
       const count = await tx.swipeEvent.count({ where: { userId, createdAt: { gte: start } } });
       if (exceedsDailyLimit(plan.swipeLimit,count))
@@ -58,22 +64,10 @@ async function swipe(
         senderId_receiverId: { senderId: targetId, receiverId: userId },
       },
     });
-    const matched = type === "LIKE" && reverse?.type === "LIKE";
-    await tx.interaction.create({
-      data: { ...pair, type: matched ? "MATCH" : type, superLike },
-    });
-    if (matched) {
-      await tx.interaction.update({
-        where: { id: reverse.id },
-        data: { type: "MATCH" },
-      });
-      await tx.notice.createMany({
-        data: [
-          { userId, actorId: targetId, kind: "match" },
-          { userId: targetId, actorId: userId, kind: "match" },
-        ],
-      });
-    } else if (type === "LIKE") {
+    const reciprocal=type==="LIKE" && reverse?.type==="LIKE";
+    await tx.interaction.create({data:{...pair,type,superLike}});
+    const matched=reciprocal && await finalizeMatchIfAvailable(tx,userId,targetId,now);
+    if (!matched && type === "LIKE") {
       await tx.notice.create({
         data: {
           userId: targetId,
@@ -82,7 +76,7 @@ async function swipe(
         },
       });
     }
-    return { matched, passed: type === "PASS", counted: true };
+    return { matched, passed: type === "PASS", counted: true, ...(reciprocal&&!matched?{pendingMatch:true}:{}) };
   });
   if (result.counted && type === "LIKE") {
     pushNotice(targetId, result.matched ? "match" : superLike ? "super_like" : "like");
@@ -139,14 +133,14 @@ export async function getMatches(userId: string) {
       where: { senderId: userId, type: "MATCH", receiver: { isActive: true } },
       orderBy: { updatedAt: "desc" },
       select: {
-        id: true, createdAt: true,
+        id: true, updatedAt: true,
         receiver: { select: { ...publicPerson, ...candidateScoreSelect } },
       },
     }),
   ]);
   const scoreCandidate = scoreForViewer(viewer);
-  return interactions.map(({ id, createdAt, receiver }) => {
+  return interactions.map(({ id, updatedAt, receiver }) => {
     const { moduleAnswers, roleSchemaId, identityVerificationStatus, ...person } = receiver;
-    return { id, createdAt, receiver: {...person,isVerified:identityVerificationStatus==='VERIFIED'}, ...scoreCandidate({ moduleAnswers, roleSchemaId }) };
+    return { id, createdAt:updatedAt, receiver: {...person,isVerified:identityVerificationStatus==='VERIFIED'}, ...scoreCandidate({ moduleAnswers, roleSchemaId }) };
   });
 }

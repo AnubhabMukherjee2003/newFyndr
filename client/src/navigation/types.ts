@@ -13,7 +13,8 @@ export type RootStackParamList = {
     OnboardingReason: undefined;
     VerifyIdentityScreen: undefined;
     IdentityVerificationScreen: {returnedAt?:number} | undefined;
-    RecordIntroVideoScreen: undefined;
+    RecordIntroVideoScreen: {pickFromLibrary?:boolean} | undefined;
+    SavedIntroVideoScreen: {personId?:string} | undefined;
     CreateProfileScreen: undefined;
     MainTabNavigator: { screen?: keyof MainTabParamList; params?: object } | undefined;
     StartupOverviewScreen: undefined;

@@ -6,6 +6,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {ToolButton} from '../components/BrowseControls';
 import {Action,Spinner,form} from '../components/MatchingForm';
 import Screen from '../components/Screen';
+import RichContent from '../components/RichContent';
 import {content,type ContentPage,type Faq} from '../services/content';
 import {browseCache} from '../services/browseCache';
 import {message} from '../services/matching';
@@ -56,14 +57,14 @@ export default function ContentScreen({navigation,route}:NativeStackScreenProps<
           <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setExpanded(open?undefined:row.id)} style={s.question}>
             <Text style={s.questionText}>{row.question}</Text><Icon name={open?'chevron-up':'chevron-down'} size={22} color="#D7AAFF"/>
           </Pressable>
-          {open && <Text selectable style={s.answer}>{row.answer}</Text>}
+          {open && <RichContent plain={row.answer} document={row.richContent} selectable style={s.answer}/>}
         </View>;
       })}</View> : <Text style={form.body}>FAQs will appear here when published.</Text>
     )}
     {kind!=='faq' && page && (
       page.content.trim() ? <View style={s.policy}>
         <Text style={s.updated}>Updated {new Date(page.updatedAt).toLocaleDateString()}</Text>
-        <Text selectable style={s.body}>{page.content}</Text>
+        <RichContent plain={page.content} document={page.richContent} selectable style={s.body}/>
       </View> : <Text style={form.body}>This policy has not been published yet.</Text>
     )}
   </Screen>;

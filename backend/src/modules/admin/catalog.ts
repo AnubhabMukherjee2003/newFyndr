@@ -1,5 +1,6 @@
 import {discounts,publishedPlans} from "./discounts";
 import {getMembership,freeId,selectMembership,resolveEffectivePlan} from "./membership";
+import {effectiveMatchLimit,utcDayStart} from "./membership.rules";
 import {Router} from "express";
 import {z} from "zod";
 import {prisma} from "../../lib/prisma";
@@ -15,6 +16,7 @@ const plan = z.strictObject({
   features: z.array(z.string().trim().min(1).max(160)).max(40),
   swipeLimit: z.number().int().min(-1).max(2147483647),
   interestLimit: z.number().int().min(-1).max(2147483647),
+  matchLimit: z.number().int().min(-1).max(2147483647).optional(),
   canSeeWhoLiked: z.boolean(),
   adsVisible: z.boolean(),
   canRewindSwipe: z.boolean(),
@@ -22,6 +24,7 @@ const plan = z.strictObject({
   published: z.boolean(), popular: z.boolean(),
 });
 const orderBy = [{position:"asc"}, {id:"asc"}] as const;
+const planData=(data:z.infer<typeof plan>)=>data.pricePaise>0?{...data,swipeLimit:-1,matchLimit:-1}:data;
 export const catalog = Router();
 catalog.get("/plans", async (_req,res) => {
   res.json(await publishedPlans());
@@ -32,18 +35,18 @@ catalog.get("/membership", authenticate, async (req,res)=>{
 });
 catalog.get("/entitlements",authenticate,async(req,res)=>{
   const userId=req.user!.userId;
-  const now=new Date(),start=new Date(now);
-  start.setUTCHours(0,0,0,0);
+  const now=new Date(),start=utcDayStart(now);
   const resetAt=new Date(start);resetAt.setUTCDate(start.getUTCDate()+1);
-  const [plan,counts]=await Promise.all([
+  const [plan,counts,matches]=await Promise.all([
     resolveEffectivePlan(prisma,userId,now),
-    prisma.swipeEvent.groupBy({by:["isInterest"],where:{userId,createdAt:{gte:start}},_count:true})
+    prisma.swipeEvent.groupBy({by:["isInterest"],where:{userId,createdAt:{gte:start}},_count:true}),
+    prisma.matchEvent.count({where:{userId,createdAt:{gte:start}}}),
   ]);
   const interests=counts.find(row=>row.isInterest)?._count??0;
   const swipes=counts.reduce((sum,row)=>sum+row._count,0);
   const remaining=(limit:number,used:number)=>limit===-1?null:Math.max(0,limit-used);
   res.json({planId:plan.id,planName:plan.name,swipesRemaining:remaining(plan.swipeLimit,swipes),
-    interestsRemaining:remaining(plan.interestLimit,interests),canSeeWhoLiked:plan.canSeeWhoLiked,canRewindSwipe:plan.canRewindSwipe,resetAt});
+    interestsRemaining:remaining(plan.interestLimit,interests),matchesRemaining:remaining(effectiveMatchLimit(plan),matches),canSeeWhoLiked:plan.canSeeWhoLiked,canRewindSwipe:plan.canRewindSwipe,resetAt});
 });
 catalog.post("/membership/select", authenticate, async (req,res)=>{
   const data=z.strictObject({planId:z.string().min(1).max(100)}).parse(req.body);
@@ -56,10 +59,10 @@ catalogAdmin.get("/plans", async (_req,res) => {
   res.json(await prisma.membershipPlan.findMany({orderBy:[...orderBy]}));
 });
 catalogAdmin.post("/plans", async (req,res) => {
-  res.status(201).json(await prisma.membershipPlan.create({data:plan.parse(req.body)}));
+  res.status(201).json(await prisma.membershipPlan.create({data:planData(plan.parse(req.body))}));
 });
 catalogAdmin.put("/plans/:id", async (req,res) => {
-  const data=plan.parse(req.body);
+  const data=planData(plan.parse(req.body));
   if(req.params.id===freeId && (data.pricePaise!==0 || !data.published)) throw new AppError(400,"The default Free plan must remain published and free.");
   const result = await prisma.membershipPlan.updateMany({where:{id:req.params.id}, data});
   if (!result.count) throw new AppError(404,"Plan not found");

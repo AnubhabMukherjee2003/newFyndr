@@ -6,11 +6,11 @@ import {API_BASE_URL} from '../../../api-config.generated';
 
 interface Plan {
   id:string; name:string; description:string; pricePaise:number; interval:'month'|'year'|'once';
-  features:string[]; swipeLimit:number; interestLimit:number; canSeeWhoLiked:boolean; adsVisible:boolean; canRewindSwipe:boolean;
+  features:string[]; swipeLimit:number; interestLimit:number; matchLimit:number; canSeeWhoLiked:boolean; adsVisible:boolean; canRewindSwipe:boolean;
   published:boolean; popular:boolean; position:number;
 }
 interface Discount {id:string;planId:string;name:string;kind:'percent'|'fixed';value:number;startsAt:string;expiresAt:string;enabled:boolean}
-const empty = ():Plan=>({id:'',name:'',description:'',pricePaise:0,interval:'month',features:[],swipeLimit:-1,interestLimit:-1,canSeeWhoLiked:false,adsVisible:true,canRewindSwipe:false,published:false,popular:false,position:0});
+const empty = ():Plan=>({id:'',name:'',description:'',pricePaise:0,interval:'month',features:[],swipeLimit:-1,interestLimit:-1,matchLimit:-1,canSeeWhoLiked:false,adsVisible:true,canRewindSwipe:false,published:false,popular:false,position:0});
 @Component({selector:'app-settings',imports:[FormsModule,CurrencyPipe,DatePipe],templateUrl:'./app-settings.component.html',
  styles:[`
   :host{display:block;max-width:64rem}h1{font-size:1.8rem;font-weight:700}h2{font-size:1.25rem;font-weight:650}
@@ -66,13 +66,13 @@ export class AppSettingsComponent {
   loadPlans(){this.http.get<Plan[]>(this.base+'/plans').subscribe({
     next:p=>{this.plans.set(p);this.catalogReady.set(true);},
     error:()=>{this.catalogReady.set(false);this.message.set('Could not load plans.');}});}
-  edit(plan=empty()){this.draft={...plan};this.rupees=plan.pricePaise/100;this.featureText=plan.features.join('\n');this.editing.set(true);this.message.set('');}
+  edit(plan=empty()){this.draft={...plan,matchLimit:plan.matchLimit??-1};this.rupees=plan.pricePaise/100;this.featureText=plan.features.join('\n');this.editing.set(true);this.message.set('');}
   savePlan(){
     if(this.busy()||this.rupees===null)return;
-    if(!Number.isFinite(this.rupees)||this.rupees<0||!Number.isInteger(this.draft.swipeLimit)||this.draft.swipeLimit < -1||!Number.isInteger(this.draft.interestLimit)||this.draft.interestLimit < -1){this.message.set('Enter a valid price and limits. Limits must be -1 or greater.');return;}
+    if(!Number.isFinite(this.rupees)||this.rupees<0||!Number.isInteger(this.draft.swipeLimit)||this.draft.swipeLimit < -1||!Number.isInteger(this.draft.interestLimit)||this.draft.interestLimit < -1||!Number.isInteger(this.draft.matchLimit)||this.draft.matchLimit < -1){this.message.set('Enter a valid price and limits. Limits must be -1 or greater.');return;}
     if(this.draft.id==='free'&&(this.rupees!==0||!this.draft.published)){this.message.set('The Free plan must stay published at ₹0.');return;}
     const {id,...fields}=this.draft;
-    const payload={...fields,pricePaise:Math.round(this.rupees*100),features:this.featureText.split('\n').map(f=>f.trim()).filter(Boolean)};
+    const payload={...fields,swipeLimit:this.rupees>0?-1:fields.swipeLimit,matchLimit:this.rupees>0?-1:fields.matchLimit,pricePaise:Math.round(this.rupees*100),features:this.featureText.split('\n').map(f=>f.trim()).filter(Boolean)};
     const req=id?this.http.put(this.base+'/plans/'+encodeURIComponent(id),payload):this.http.post(this.base+'/plans',payload);
     this.busy.set(true);req.subscribe({next:()=>{this.busy.set(false);this.editing.set(false);this.message.set('Plan saved.');this.loadPlans();},
       error:e=>{this.busy.set(false);this.message.set(e.error?.details?.[0]?.message||e.error?.error||'Could not save the plan.');}});

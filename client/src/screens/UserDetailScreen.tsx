@@ -5,7 +5,9 @@ import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
 import {useAppDialog} from '../components/AppDialog';
-import {isPlanRestriction} from '../services/planAccess';
+import {dailyLimitReached,isPlanRestriction,usePlanUsage} from '../services/planAccess';
+import {DailyLimitNotice} from '../components/DailyLimitNotice';
+import {useNotifications} from '../components/NotificationCenter';
 import {Spinner, Action, form} from '../components/MatchingForm';
 import MatchModal from '../components/MatchModal';
 import MainHeader from '../components/MainHeader';
@@ -19,31 +21,38 @@ import {RootStackParamList} from '../navigation/types';
 
 export default function UserDetailScreen({navigation, route}: NativeStackScreenProps<RootStackParamList, 'UserDetailScreen'>) {
   const community = useCommunityAvailable();
+  const {matchingVersion}=useNotifications();
+  const {usage,recordSwipe,recordLimit}=usePlanUsage(route.params.fromFeed===true,matchingVersion);
+  const dailyLimit=dailyLimitReached(usage);
+  const openPlans=()=>navigation.navigate('PlansScreen');
   const {showDialog,dialog}=useAppDialog();
   const [person, setPerson] = useState<PublicProfile | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
   const [matched, setMatched] = useState(false);
-  const [trust, setTrust] = useState<{linkedinUrl?: string; commitment?: string}>();
+  const [trust, setTrust] = useState<{linkedinUrl?: string; commitment?: string; assets?: {slot:string}[]}>();
   useEffect(() => {
     let live = true;
     setTrust(undefined);
-    if (community) api.request<{linkedinUrl?:string; commitment?:string}>('/api/media/profile/' + encodeURIComponent(route.params.personId))
+    if (community) api.request<{linkedinUrl?:string; commitment?:string; assets?:{slot:string}[]}>('/api/media/profile/' + encodeURIComponent(route.params.personId))
       .then(info => {if (live) setTrust(info);}).catch(() => {});
     return () => {live = false;};
   }, [community, route.params.personId]);
   const lock = useRef(false);
   async function respond(action: 'like' | 'pass' | 'super-like') {
-    if (!person || !route.params.fromFeed || lock.current) return;
+    if (!person || !route.params.fromFeed || lock.current || dailyLimit==='swipes' || (dailyLimit==='interests' && action!=='pass')) return;
     lock.current = true; setSending(true); setError('');
     try {
       const result = await matching.interact(action, person.id);
       if (!navigation.isFocused()) return;
+      recordSwipe(action,result.counted!==false,!!result.matched);
       if (action !== 'pass' && result.matched) setMatched(true);
+      else if(result.pendingMatch)showDialog('Match pending','Both likes are saved. Your match will appear when daily match allowance is available.',[{text:'OK',onPress:()=>navigation.goBack()}]);
       else navigation.goBack();
     } catch (e) {
-      if(isPlanRestriction(e))showDialog('Membership limit',message(e),[{text:'Later',style:'cancel'},{text:'View plans',onPress:()=>navigation.navigate('PlansScreen')}]);
+      if(recordLimit(e)){if(!usage)setError(message(e));}
+      else if(isPlanRestriction(e))showDialog('Membership limit',message(e),[{text:'Later',style:'cancel'},{text:'View plans',onPress:openPlans}]);
       else setError(message(e));
       lock.current = false;
     }
@@ -66,12 +75,14 @@ export default function UserDetailScreen({navigation, route}: NativeStackScreenP
           <Icon name="linkedin" color="#7BBEFF" size={24}/><Text style={form.label}>LinkedIn</Text>
         </Pressable>}
       </PersonCard>
+      {community && trust?.assets?.some(asset=>asset.slot==='intro') && <Action title="Watch introduction" onPress={()=>navigation.navigate('SavedIntroVideoScreen',{personId:person.id})}/>}
       {community && <Action title="Trust profile & documents" onPress={()=>navigation.navigate('TrustProfile',{personId:person.id})}/>}
       {route.params.fromFeed && <>
+        <DailyLimitNotice usage={usage} onExplorePlans={openPlans}/>
         <View style={s.dock}>
-          <DockAction icon="close" label="Pass" background="#FFF" color="#542950" disabled={sending || matched} onPress={()=>respond('pass')}/>
-          <DockAction icon="star" label="Super Like" background="#55264F" color="white" disabled={!community || sending || matched} onPress={()=>respond('super-like')}/>
-          <DockAction icon="heart" label="Like" background="#DB8BCC" color="#291126" disabled={sending || matched} onPress={()=>respond('like')}/>
+          <DockAction icon="close" label="Pass" background="#FFF" color="#542950" disabled={sending || matched || dailyLimit==='swipes'} onPress={()=>respond('pass')}/>
+          <DockAction icon="star" label="Super Like" background="#55264F" color="white" disabled={!community || sending || matched || dailyLimit==='swipes' || dailyLimit==='interests'} onPress={()=>respond('super-like')}/>
+          <DockAction icon="heart" label="Like" background="#DB8BCC" color="#291126" disabled={sending || matched || dailyLimit==='swipes' || dailyLimit==='interests'} onPress={()=>respond('like')}/>
         </View>
       </>}
       {!!error && <Text style={form.error}>{error}</Text>}

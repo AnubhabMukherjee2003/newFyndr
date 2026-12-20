@@ -625,7 +625,7 @@ See the [admin README](admin/README.md) and [backend deployment checklist](backe
 
 ## Membership UI and paid checkout follow-up
 
-The admin catalogue remains authoritative for mobile entitlements, price and active plan name. The Free header opens Explore plans and active paid memberships display their name with a crown. Member assignment remains an authorized manual grant and is independent of payment. The app's government verification badge derives from Cashfree, separate from manual admin review. The mobile trust score uses identity, saved commitment and uploaded intro video equally. The new backend payment migration, Razorpay credentials and webhook need deployment; see [checkout integration](backend/README.md#razorpay-membership-checkout).
+The admin catalogue remains authoritative for mobile entitlements, price and active plan name. The Free header opens Plans using Go plus the preferred paid plan name and a crown. Active paid memberships display their actual name with a crown. Member assignment remains an authorized manual grant and is independent of payment. The app's government verification badge derives from Cashfree, separate from manual admin review. The mobile trust score uses identity, saved commitment and uploaded intro video equally. The new backend payment migration, Razorpay credentials and webhook need deployment; see [checkout integration](backend/README.md#razorpay-membership-checkout).
 
 ## Mobile startup and notification release handoff
 
@@ -634,3 +634,11 @@ The current community release uses the existing role assignments, member records
 ## Member role-change behavior
 
 The administrator's active schemas, role assignments, profile templates and module questions remain the source for the next onboarding flow. A mobile member switching roles resets unmatched likes, Super Likes and passes in both directions, role data and answers, and corresponding like notices. Mutual matches and chat history continue, with recalculated scores and preserved membership usage. The same-role assignment is idempotent. Affected clients receive matching:changed. This policy requires no new admin controls or schema migration. The [current role-change contract](backend/README.md#role-change-semantics) and [disposable-member acceptance scenario](backend/test/README.md#verify-role-change-with-disposable-members) cover the deployed behavior after the updated backend is restarted.
+
+## Daily matches and content management (current)
+
+Discover & plans now includes a separate daily mutual-match quota. The Free limit is administrator-configurable, priced plans have unlimited swipes and mutual matches, and a pending reciprocal pair is promoted when both members regain allowance. The mobile upgrade target comes from the popular published paid plan or highest-priced paid plan, and the current paid membership name comes from the catalogue.
+
+Content management is connected to the backend for Terms of Service, Privacy Policy, sign-in/signup notice and FAQ answers. The visual editor supports rich-text formatting, headings, lists and undo/redo. Mobiles render the same validated formatting with plain-text support. The introductory video viewer and byte-range streaming are active in code; the next device build includes the native player. Publish only approved policy and help text.
+
+Deployment requires the daily-match migration and updated backend/admin/client. Formatted content and video range support require no additional schema changes. The browser editor flow and admin build passed. See [admin instructions](admin/README.md#daily-matches-and-visual-content-management) and [backend handoff](backend/README.md#current-deployment-handoff).

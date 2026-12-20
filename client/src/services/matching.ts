@@ -67,7 +67,7 @@ export const matching = {
     return cursor || experienceBands ? read() : browseCache.read<FeedPage>('feed', read, force);
   },
   rewind: () => api.request('/api/interactions/rewind',{method:'POST'}),
-  interact: (action: 'like' | 'pass' | 'super-like', personId: string) => api.request<{matched?: boolean;counted?:boolean}>('/api/interactions/' + action + '/' + id(personId), {method: 'POST'}),
+  interact: (action: 'like' | 'pass' | 'super-like', personId: string) => api.request<{matched?: boolean;counted?:boolean;pendingMatch?:boolean}>('/api/interactions/' + action + '/' + id(personId), {method: 'POST'}),
   matches: (force = false) => browseCache.read<Match[]>('matches', v => api.request('/api/interactions/matches', {}, v), force),
   publicProfile: (personId: string) => browseCache.read('person/' + personId, () => api.request<PublicProfile>('/api/users/' + id(personId) + '/public-profile')),
 };

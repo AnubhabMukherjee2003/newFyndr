@@ -10,6 +10,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import Screen from '../components/Screen';
 import api from '../services/api';
+import {browseCache} from '../services/browseCache';
 import {Membership,Plan,useMembership} from '../services/membership';
 import {openCheckout,payments,Payment,PaymentResult} from '../services/payments';
 import type {RootStackParamList} from '../navigation/types';
@@ -35,6 +36,7 @@ function PlanBenefits({plan}:{plan:Plan}) {
   const benefits=[
     {icon:'cards-outline',label:'Daily swipes',value:dailyLimit(plan.swipeLimit),included:plan.swipeLimit!==0},
     {icon:'heart-outline',label:'Daily interests',value:dailyLimit(plan.interestLimit),included:plan.interestLimit!==0},
+    {icon:'account-heart-outline',label:'Daily matches',value:dailyLimit(plan.matchLimit??-1),included:plan.matchLimit!==0},
     {icon:'account-heart-outline',label:'See who liked you',value:plan.canSeeWhoLiked?'Included':'Not included',included:plan.canSeeWhoLiked},
     {icon:'undo-variant',label:'Swipe rewind',value:plan.canRewindSwipe?'Included':'Not included',included:plan.canRewindSwipe},
     {icon:plan.adsVisible?'advertisements':'advertisements-off',label:'Advertisements',value:plan.adsVisible?'Shown':'Hidden',included:!plan.adsVisible},
@@ -112,6 +114,7 @@ function PlanCard({plan,disabled,actionLabel,onSelect}: {plan:Plan;disabled:bool
       <View style={{ marginTop: 20, marginBottom: 20 }}>
         <Entitlement name="Daily swipes" value={dailyLimit(plan.swipeLimit)}/>
         <Entitlement name="Daily interests" value={dailyLimit(plan.interestLimit)}/>
+        <Entitlement name="Daily matches" value={dailyLimit(plan.matchLimit??-1)}/>
         <Entitlement name="See who liked" value={plan.canSeeWhoLiked?'Included':'Not included'}/>
         <Entitlement name="Advertisements" value={plan.adsVisible?'Shown':'Hidden'}/>
         <Entitlement name="Swipe rewind" value={plan.canRewindSwipe?'Included':'Not included'}/>
@@ -134,6 +137,39 @@ function PlanCard({plan,disabled,actionLabel,onSelect}: {plan:Plan;disabled:bool
 
 function Entitlement({name,value}:{name:string;value:string}){
   return <View style={styles.featureRow}><Icon name="check-circle" size={20} color="#B762FE" style={{marginRight:9}}/><Text style={styles.featureText}>{name}: {value}</Text></View>;
+}
+
+function PlansSkeleton(){
+  return <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
+    accessible accessibilityRole="progressbar" accessibilityLabel="Loading membership plans">
+    <View style={styles.currentCard}>
+      <View style={styles.currentSummary}>
+        <View style={[styles.skeletonBlock,{width:44,height:44,borderRadius:15}]}/>
+        <View style={[styles.currentInfo,{gap:8}]}>
+          <View style={[styles.skeletonBlock,{width:'45%',height:10}]}/>
+          <View style={[styles.skeletonBlock,{width:'64%',height:20}]}/>
+          <View style={[styles.skeletonBlock,{width:'36%',height:10}]}/>
+        </View>
+        <View style={[styles.skeletonBlock,{width:64,height:22,borderRadius:12}]}/>
+      </View>
+    </View>
+    <View style={[styles.skeletonBlock,{width:'45%',height:15,marginTop:9}]}/>
+    <View style={[styles.skeletonBlock,{width:'76%',height:10}]}/>
+    {[0,1].map(index=><View key={index} style={styles.skeletonPlan}>
+      <View style={[styles.skeletonBlock,{width:'44%',height:17,borderRadius:10,alignSelf:'center'}]}/>
+      <View style={[styles.skeletonBlock,{width:'42%',height:29,marginTop:6}]}/>
+      <View style={[styles.skeletonBlock,{width:'50%',height:19}]}/>
+      <View style={[styles.skeletonBlock,{width:'90%',height:11}]}/>
+      <View style={[styles.skeletonBlock,{width:'67%',height:11}]}/>
+      <View style={{gap:12,marginVertical:12}}>
+        {[0,1,2,3,4,5].map(item=><View key={item} style={{flexDirection:'row',alignItems:'center',gap:9}}>
+          <View style={[styles.skeletonBlock,{width:18,height:18,borderRadius:9}]}/>
+          <View style={[styles.skeletonBlock,{height:12,width:item%2===0?'72%':'57%'}]}/>
+        </View>)}
+      </View>
+      <View style={[styles.skeletonBlock,{width:'100%',height:45,borderRadius:16}]}/>
+    </View>)}
+  </ScrollView>;
 }
 
 export default function PlansScreen() {
@@ -193,7 +229,7 @@ export default function PlansScreen() {
   useFocusEffect(useCallback(()=>{
     let live=true;
     setLoading(true);setCatalogError(false);
-    api.request<Plan[]>('/api/catalog/plans').then(rows=>{
+    browseCache.read<Plan[]>('catalog/plans',()=>api.request('/api/catalog/plans'),true).then(rows=>{
       if(live){setPlans(rows);setCatalogReady(true);}
     }).catch(()=>{if(live)setCatalogError(true);}).finally(()=>{if(live)setLoading(false);});
     return()=>{live=false;};
@@ -264,10 +300,7 @@ export default function PlansScreen() {
       </Pressable>
       <Text accessibilityRole="header" style={styles.title}>Choose the plan that matches your intent</Text>
     </View>
-    {waiting?<View style={styles.loadingScreen}>
-      <ActivityIndicator size="large" color="#C194F6" accessibilityLabel="Loading membership plans"/>
-      <Text style={styles.meta}>Loading membership plans…</Text>
-    </View>:!ready?<View style={styles.loadingScreen}>
+    {waiting?<PlansSkeleton/>:!ready?<View style={styles.loadingScreen}>
       <Icon name="cloud-alert" size={34} color="#D7A9EF"/>
       <Text style={styles.errorText}>Couldn’t load your membership plans.</Text>
       <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}><Text style={styles.linkText}>Try again</Text></Pressable>
@@ -342,6 +375,8 @@ const styles=StyleSheet.create({
   scroll:{flex:1},
   content:{paddingHorizontal:18,paddingTop:4,paddingBottom:22,gap:12,width:'100%',maxWidth:560,alignSelf:'center'},
   loadingScreen:{flex:1,alignItems:'center',justifyContent:'center',gap:12,paddingHorizontal:24},
+  skeletonBlock:{backgroundColor:'#5B416E',borderRadius:5,opacity:0.65},
+  skeletonPlan:{borderRadius:24,backgroundColor:'#2B1C40',borderColor:'#432E56',borderWidth:1,padding:20,gap:9,minHeight:320},
   currentCard:{borderRadius:20,backgroundColor:'#211A32',borderWidth:1,borderColor:'#493954',overflow:'hidden'},
   currentSummary:{minHeight:106,padding:15,flexDirection:'row',alignItems:'center',gap:12},
   currentIcon:{width:44,height:44,borderRadius:15,backgroundColor:'#402B59',alignItems:'center',justifyContent:'center'},

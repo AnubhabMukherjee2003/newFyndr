@@ -82,6 +82,7 @@ model User {
   pushDevices          PushDevice[]
   assets               ProfileAsset[]
   swipeEvents          SwipeEvent[]
+  matchEvents          MatchEvent[]
   profilePhotoUrl      String?
   roleSchemaId         String?
   roleSchema           RoleSchema?        @relation(fields: [roleSchemaId], references: [id], onDelete: SetNull)
@@ -280,6 +281,14 @@ model SwipeEvent {
   @@index([userId, createdAt])
 }
 
+model MatchEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
+
 model DiscoveryPolicy {
   id Int @id
   minExperience Int?
@@ -294,6 +303,7 @@ model MembershipPlan {
   features String[] @default([])
   swipeLimit Int @default(-1)
   interestLimit Int @default(-1)
+  matchLimit Int @default(-1)
   canSeeWhoLiked Boolean @default(false)
   adsVisible Boolean @default(true)
   canRewindSwipe Boolean @default(false)

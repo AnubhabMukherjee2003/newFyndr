@@ -32,16 +32,16 @@
         } @else {
           <p class="text-sm text-gray-600">Enter your approved policy text. Publishing updates the corresponding page in the app immediately.</p>
         }
-        <label for="page-content" class="block text-sm font-semibold text-gray-700">Page text</label>
-        <textarea id="page-content" class="w-full rounded-md border border-gray-300 p-4 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          [class.h-32]="selectedPolicy()==='auth-notice'" [class.h-96]="selectedPolicy()!=='auth-notice'"
-          [maxlength]="selectedPolicy()==='auth-notice'?300:20000" [value]="page.content"
-          [disabled]="savingPolicy()" placeholder="Enter content…" (input)="changeContent($event.target.value)"></textarea>
+        <p class="block text-sm font-semibold text-gray-700">Page text</p>
+        @for(slug of [selectedPolicy()];track slug){
+          <app-rich-text-editor [value]="page.content" [richContent]="page.richContent" [compact]="slug==='auth-notice'"
+            [disabled]="savingPolicy()" (valueChange)="changeContent($event)"/>
+        }
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-gray-500">{{ page.content.length }} / {{ selectedPolicy()==='auth-notice'?300:20000 }} characters
+          <p class="text-xs" [class.text-red-600]="page.content.length>(selectedPolicy()==='auth-notice'?300:20000)" [class.text-gray-500]="page.content.length<=(selectedPolicy()==='auth-notice'?300:20000)">{{ page.content.length }} / {{ selectedPolicy()==='auth-notice'?300:20000 }} characters
             @if(page.updatedAt && page.content.trim()) { · Updated {{ page.updatedAt | date:'medium' }} }
           </p>
-          <button type="button" (click)="savePolicy()" [disabled]="savingPolicy() || !page.content.trim()"
+          <button type="button" (click)="savePolicy()" [disabled]="savingPolicy() || !page.content.trim() || page.content.length>(selectedPolicy()==='auth-notice'?300:20000)"
             class="rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50">{{ savingPolicy()?'Publishing…':'Publish changes' }}</button>
         </div>
       }
@@ -71,7 +71,7 @@
             </button>
             @if(openFaqId()===faq.id) {
               <div class="border-t p-4">
-                <p class="whitespace-pre-wrap text-sm leading-relaxed text-gray-600">{{ faq.answer }}</p>
+                <app-rich-text-editor [value]="faq.answer" [richContent]="faq.richContent" [readOnly]="true" label="FAQ answer"/>
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
                   <span class="text-xs text-gray-500">Display order {{ faq.displayOrder }}</span>
                   <div class="flex gap-2">
@@ -95,16 +95,18 @@
 
 @if(showFaqModal()) {
   <div class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="faq-heading">
-    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl space-y-4">
+    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl space-y-4">
       <h3 id="faq-heading" class="text-xl font-semibold text-gray-900">{{ editingFaq()?'Edit FAQ':'New FAQ' }}</h3>
       <label class="block text-sm font-medium text-gray-700">Question
         <input type="text" maxlength="300" [value]="faqFormData().question" [disabled]="savingFaq()"
           (input)="updateFaqFormData('question',$event.target.value)" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5">
       </label>
-      <label class="block text-sm font-medium text-gray-700">Answer
-        <textarea rows="5" maxlength="5000" [value]="faqFormData().answer" [disabled]="savingFaq()"
-          (input)="updateFaqFormData('answer',$event.target.value)" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5"></textarea>
-      </label>
+      <div class="space-y-2">
+        <p class="text-sm font-medium text-gray-700">Answer</p>
+        <app-rich-text-editor label="FAQ answer" [value]="faqFormData().answer" [richContent]="faqFormData().richContent"
+          [disabled]="savingFaq()" (valueChange)="changeAnswer($event)"/>
+        <p class="text-xs" [class.text-red-600]="faqFormData().answer.length>5000" [class.text-gray-500]="faqFormData().answer.length<=5000">{{faqFormData().answer.length}} / 5000 characters</p>
+      </div>
       <label class="block text-sm font-medium text-gray-700">Display order
         <input type="number" min="0" max="100000" step="1" [value]="faqFormData().displayOrder" [disabled]="savingFaq()" (input)="changeOrder($event.target.value)"
           class="mt-1 w-32 rounded-md border border-gray-300 px-3 py-2">
@@ -112,7 +114,7 @@
       @if(faqFormError()) { <p role="alert" class="text-sm text-red-600">{{ faqFormError() }}</p> }
       <div class="flex justify-end gap-3">
         <button type="button" [disabled]="savingFaq()" (click)="closeFaqModal()" class="rounded-md border px-4 py-2 text-sm">Cancel</button>
-        <button type="button" [disabled]="savingFaq()" (click)="saveFaq()" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white disabled:opacity-50">{{ savingFaq()?'Saving…':'Publish FAQ' }}</button>
+        <button type="button" [disabled]="savingFaq() || faqFormData().answer.length>5000" (click)="saveFaq()" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white disabled:opacity-50">{{ savingFaq()?'Saving…':'Publish FAQ' }}</button>
       </div>
     </div>
   </div>

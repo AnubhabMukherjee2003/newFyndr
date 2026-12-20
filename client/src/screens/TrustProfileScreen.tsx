@@ -6,7 +6,7 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {pickIntroVideo, saveIntroVideo} from '../services/introVideo';
+import {browseCache} from '../services/browseCache';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { BrowseRow, ToolButton } from '../components/BrowseControls';
@@ -75,30 +75,22 @@ export default function TrustProfileScreen({
   }
   async function upload(slot: string) {
     let file: Upload;
-    if (slot === 'intro') {
-      const video = await pickIntroVideo(false);
-      if (!video) return;
-      await saveIntroVideo(video);
-      setProfile(await api.request<Trust>(endpoint));
-      return;
-    } else {
-      const picker = await import('@react-native-documents/picker');
-      try {
-        const [pdf] = await picker.pick({ type: [picker.types.pdf] });
-        file = {
-          uri: pdf.uri,
-          name: pdf.name || 'document.pdf',
-          type: 'application/pdf',
-          size: pdf.size,
-        };
-      } catch (e) {
-        if (
-          picker.isErrorWithCode(e) &&
-          e.code === picker.errorCodes.OPERATION_CANCELED
-        )
-          return;
-        throw e;
-      }
+    const picker = await import('@react-native-documents/picker');
+    try {
+      const [pdf] = await picker.pick({ type: [picker.types.pdf] });
+      file = {
+        uri: pdf.uri,
+        name: pdf.name || 'document.pdf',
+        type: 'application/pdf',
+        size: pdf.size,
+      };
+    } catch (e) {
+      if (
+        picker.isErrorWithCode(e) &&
+        e.code === picker.errorCodes.OPERATION_CANCELED
+      )
+        return;
+      throw e;
     }
     const limit = 8;
     if (file.size && file.size > limit * 1024 * 1024)
@@ -151,6 +143,14 @@ export default function TrustProfileScreen({
     refreshRecording.current = true;
     navigation.navigate('RecordIntroVideoScreen');
   }
+  function chooseIntroduction() {
+    refreshRecording.current = true;
+    navigation.navigate('RecordIntroVideoScreen',{pickFromLibrary:true});
+  }
+  function watchIntroduction() {
+    refreshRecording.current = mine;
+    navigation.navigate('SavedIntroVideoScreen',{personId:owner});
+  }
   function remove(slot: string, filename: string) {
     showDialog('Remove this file?', filename, [
       { text: 'Cancel', style: 'cancel' },
@@ -160,6 +160,7 @@ export default function TrustProfileScreen({
         onPress: () =>
           perform(async () => {
             await api.request('/api/media/me/' + slot, { method: 'DELETE' });
+            browseCache.invalidate('trust/me');
             setProfile(await api.request<Trust>(endpoint));
           }),
       },
@@ -194,7 +195,7 @@ export default function TrustProfileScreen({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Profile details</Text>
               <View style={styles.group}>
-                <BrowseRow icon={identity==='VERIFIED'?'check-decagram':'card-account-details-outline'} accent={identity==='VERIFIED'?verifiedColor:'#D6A4FF'} title="Identity verification" detail="Aadhaar · Cashfree DigiLocker"
+                <BrowseRow icon={identity==='VERIFIED'?'check-decagram':'card-account-details-outline'} accent={identity==='VERIFIED'?verifiedColor:'#D6A4FF'} title="Identity verification" detail="Aadhaar verification"
                   onPress={()=>navigation.navigate('IdentityVerificationScreen')}
                   trailing={<Text style={[styles.status,identity==='VERIFIED'&&{color:verifiedColor}]}>{identity==='VERIFIED'?'Verified':identity==='PENDING'?'Pending':['FAILED','EXPIRED'].includes(identity??'')?'Retry':'Verify'}</Text>}/>
                 <CommitmentDropdown value={commitment} onChange={setCommitment} disabled={busy} menuRow/>
@@ -264,7 +265,8 @@ export default function TrustProfileScreen({
                   slot === 'intro'
                     ? 'Intro video'
                     : 'Document ' + slot.slice(-1);
-                const pick = () => perform(() => upload(slot));
+                const pick = slot === 'intro' ? chooseIntroduction : () => perform(() => upload(slot));
+                const openAsset = slot === 'intro' ? watchIntroduction : () => perform(() => open(slot));
                 return (
                   <BrowseRow
                     accent={slot === 'intro' ? '#D6A4FF' : '#92D6D0'}
@@ -272,13 +274,13 @@ export default function TrustProfileScreen({
                     title={slot === 'intro' && !asset ? 'Choose saved video' : title}
                     icon={
                       slot === 'intro'
-                        ? 'video-outline'
+                        ? (asset ? 'play-circle-outline' : 'video-outline')
                         : 'file-document-outline'
                     }
                     detail={
-                      asset?.filename ??
+                      (slot === 'intro' && asset ? 'Play introduction · ' + asset.filename : asset?.filename) ??
                       (slot === 'intro'
-                        ? 'Upload from your library · up to 16 MB'
+                        ? 'Preview from your library · up to 16 MB'
                         : 'PDF · up to 8 MB')
                     }
                     label={(asset ? 'Open ' : 'Add ') + title}
@@ -286,7 +288,7 @@ export default function TrustProfileScreen({
                       busy
                         ? undefined
                         : asset
-                        ? () => perform(() => open(slot))
+                        ? openAsset
                         : pick
                     }
                     trailing={

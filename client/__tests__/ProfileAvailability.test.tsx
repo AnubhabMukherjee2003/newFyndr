@@ -39,6 +39,9 @@ it.each(['me', 'another-member'])('omits previously uploaded pitch decks on prof
   const navigation = {navigate: jest.fn()};
   await act(async () => { tree = renderer.create(<TrustProfileScreen navigation={navigation as never} route={{params:{personId}} as never}/>); });
   expect(tree.root.findAllByType(BrowseRow).map(row=>row.props.title).sort()).toEqual(personId === 'me' ? ['Add document','Commitment level','Document 2','Identity verification','Intro video','LinkedIn profile','Record yourself'] : ['Document 2','Intro video']);
+  const intro = tree.root.findAllByType(BrowseRow).find(row => row.props.title === 'Intro video')!;
+  await act(async () => intro.props.onPress!());
+  expect(navigation.navigate).toHaveBeenCalledWith('SavedIntroVideoScreen',{personId});
   if (personId === 'me') {
     const record = tree.root.findAllByType(BrowseRow).find(row => row.props.title === 'Record yourself')!;
     await act(async () => record.props.onPress!());

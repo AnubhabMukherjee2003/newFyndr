@@ -1103,7 +1103,7 @@ Post-deployment checks:
 
 1. `GET /api/health` returns 200. Open `GET /api/identity-verification/callback` without authentication; it must return 200 HTML.
 2. Import either [Developer Postman](postman/Finder_API_Simple_Developer_Collection.json) or [Organized QA Postman](postman/Finder_Postman_Collection_Organized.json). Set `baseUrl` to the hosted origin without `/api`. Use the email OTP, plan, and identity folder and the manual test instructions in [test/README.md](test/README.md#verify-email-otp-membership-limits-and-identity-after-deployment).
-3. From admin, configure positive finite Free swipe/interest quotas for testing. All three initial plans may still have `-1` (unlimited), so the upgrade prompt appears only when a configured allowance is exhausted. Validate both the API response and the mobile prompt.
+3. From admin, configure positive finite Free swipe, interest and mutual-match quotas for testing. All three initial plans may still have `-1` (unlimited), so the upgrade prompt appears only when a configured allowance is exhausted. Validate both the API response and the mobile prompt.
 4. Test Cashfree from a disposable signed-in member: start the session, complete consent in DigiLocker, and refresh the authenticated status. Expect `VERIFIED` only after the provider confirms authentication and Aadhaar consent. The currently installed app can return manually; automatic deep-link return requires the native update.
 
 The latest local tests exercised signup, email OTP login, plan limits and mocked Cashfree status transitions. A live local Cashfree request returned `ip_validation_failed` before a verification session could be created. Hosted production Cashfree verification succeeded for a test member, and the phone displayed the confirmed identity. Automatic browser return remains a separate device acceptance check.
@@ -1193,3 +1193,66 @@ GOOGLE_APPLICATION_CREDENTIALS=/etc/newfyndr/firebase-service-account.json
 ```
 
 Use Node.js 22 or newer with the installed Firebase Admin SDK. Run `npm ci`, `npm run deploy:migration`, `npm run build`, then restart `newfyndr.service`. The new migration is `20261220000200_push_devices`. `GET /api/health` advertises `pushNotifications` and `pushDelivery`; the latter indicates credentials are configured, while a real device delivery verifies access. The service account private key belongs only on the backend.
+
+
+## Daily mutual-match allowance
+
+The plan catalogue and admin editor accept an optional `matchLimit` (-1 unlimited, 0 queues all mutual matches, positive values allow that many new mutual matches per UTC day). Existing Free limits remain administrator-configured; paid plans have unlimited swipes and mutual matches. `GET /api/catalog/entitlements` adds `matchesRemaining`, which is null for unlimited plans. The `MatchEvent` ledger counts each newly created mutual match once per member, including when the recipient initiated the first like. Existing matches are backfilled using their match timestamp.
+
+When a reciprocal like arrives and either member has used their daily match allowance, both LIKE rows are kept and the response includes `pendingMatch: true`. Likes and swipes are consumed normally. A server worker checks reciprocal likes every minute in the order they became mutual; it locks both members and checks their current plans and UTC-day consumption before promoting the pair, recording both match events and sending the existing match notices, push notifications and socket events. Changing role or rewinding a pending like cancels the pending pair using the existing interaction removal logic. Existing matches and chats remain available when new matches are limited.
+
+Deploy migration `20261221000100_daily_match_allowance` before restarting the server. The Free match limit starts unlimited so the administrator can choose the policy from Discover & plans. Interest allowances remain independently configurable on all plans.
+
+## Formatted content management
+
+The existing CMS tables were introduced by `20261220000100_cms_content`. Public reads preserve plain-text compatibility and optionally return `richContent` (a restricted JSON document). Publishing using the admin rich editor stores the validated document in the original text column. The backend derives the plain-text value from the document. Existing plain-text records are served unchanged. Format-only changes need no schema migration.
+
+| Method and path | Contract |
+| --- | --- |
+| GET /api/cms/pages/:slug | Public page, slug terms, privacy, or auth-notice |
+| GET /api/faqs | Public FAQs ordered by displayOrder and ID |
+| GET /api/admin/cms/pages/:slug | Administrator page read |
+| PATCH /api/admin/cms/pages/:slug | Administrator, content string and optional richContent |
+| GET /api/admin/faqs | Administrator FAQ list |
+| POST /api/admin/faqs | Administrator, question, answer, optional richContent and displayOrder |
+| PATCH /api/admin/faqs/:id | Administrator, partial update of those fields |
+| DELETE /api/admin/faqs/:id | Administrator, remove selected FAQ |
+
+For example, a policy PATCH accepts:
+
+```json
+{
+  "content": "Review our policies.",
+  "richContent": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {"type": "text", "text": "Review our policies.", "marks": [{"type": "bold"}]}
+        ]
+      }
+    ]
+  }
+}
+```
+
+The allowed document elements are paragraphs, headings (levels 1–3), ordered and unordered lists, list items, hard breaks and text. Marks are bold, italic, underline and strike. Unknown formatting is rejected. Visible text is limited to 20,000 characters for policies, 300 for the sign-in notice, 300 for FAQ questions and 5,000 for FAQ answers. Administrator writes return 204 except FAQ creation (201). Public responses remain readable without a member session. See the CMS folders in both collections.
+
+## Introduction video streaming
+
+`PUT /api/media/me/intro` replaces the introduction with an MP4 or MOV (up to 16 MiB). `GET /api/media/profile/:id` returns the intro asset and a 10-minute signed path; use `me` for the owner. The app previews a local recording before upload and opens the saved video player after a successful upload. It obtains a fresh link whenever a saved introduction is opened or retried.
+
+`GET /api/media/asset/:id?ticket=…` returns the file at HTTP 200 or a requested byte segment at 206 with Content-Range. Bounded, open-ended and suffix ranges are supported; invalid or out-of-bounds ranges return 416. Expired tickets return 403. The updated byte-range handling makes seeking compatible with native video players. There is no media schema change.
+
+## Live Razorpay webhook verification
+
+The expected production endpoint is `https://fyndr.mahakarshan.com/api/catalog/payments/webhook`. Paste the URL with no leading or trailing whitespace. Configure it in the Razorpay account and mode corresponding to the server's API keys. Select `payment_link.paid`, `payment_link.expired` and `payment_link.cancelled`, enable the webhook, and use the same secret as `RAZORPAY_WEBHOOK_SECRET` on EC2. Live and Test have separate registrations and credentials. An enabled dashboard row establishes registration; a successful delivery for a real payment-link event establishes end-to-end delivery.
+
+Latest diagnostic: the configured local live API keys returned HTTP 200 for the read-only Payment Links API. The hosted endpoint rejected a dummy signature with HTTP 401 and accepted a correctly signed, non-payment diagnostic with HTTP 200. The live webhook list returned two active registrations for other sites and no matching Match URL for those keys. A dashboard screenshot showed a Match webhook enabled, so compare the dashboard merchant account with the actual EC2 live credentials. Test-mode URL validation failed for an input containing a leading space. No live charge, payment link or provider configuration was changed during this check. Automatic provider delivery and production checkout acceptance remain to be verified with the intended merchant account. Reconciliation on app return remains available.
+
+See [Razorpay webhook setup and delivery guidance](https://razorpay.com/docs/webhooks) and [test steps](test/README.md#verify-daily-matches-intro-playback-and-content).
+
+## Current deployment handoff
+
+Run `npm ci`, `npm run deploy:migration`, `npm run build` and restart the backend systemd service. In particular, the new `20261221000100_daily_match_allowance` migration adds the match quota and ledger; it has already been applied to the configured development database. Deploy any other pending migrations in order. Rebuild the admin, and install a new Android debug or later release build to include the native introduction player. Backend 16 tests and client 89 tests passed. The Angular build and native Android debug compilation and installation succeeded. The editor was exercised with mocked browser API responses; device video recording and live provider delivery remain manual acceptance checks.

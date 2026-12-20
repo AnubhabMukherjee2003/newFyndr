@@ -1141,7 +1141,7 @@ Never claim a migration, test, API or build succeeded unless it was actually exe
 
 This initial planning brief describes the temporary no-payment membership behavior. The updated implementation supersedes that temporary rule: a new priced membership requires a fully captured Razorpay payment, and the direct selection API returns 402 PAYMENT_REQUIRED for a priced plan. A server-calculated no-charge plan remains selectable; admin manual assignment remains supported. The payment link is tied to a persisted purchase and the server validates its reference, currency and amount before granting membership. Each purchase covers one catalogue interval; automatic renewal, invoices and refunds remain separate work.
 
-The mobile UI has one initial loader, a compact expandable current-plan card, original full-size alternative plan cards and custom payment confirmation. The shared header is membership-aware (Explore plans for Free, crown and active paid plan name for paid). Subscription history displays real grants and payment records. Three equal trust actions use saved government identity, commitment and uploaded intro video. Verified identity appears across the app using the boolean supplied by the backend. The [current backend guide](backend/README.md#razorpay-membership-checkout) and [Postman/device acceptance](backend/test/README.md#verify-membership-header-trust-and-payment) supersede earlier payment-related testing instructions.
+The mobile UI has one initial loader, a compact expandable current-plan card, original full-size alternative plan cards and custom payment confirmation. The shared header is membership-aware (Go plus the preferred paid plan name for Free, crown and active paid plan name for paid). Subscription history displays real grants and payment records. Three equal trust actions use saved government identity, commitment and uploaded intro video. Verified identity appears across the app using the boolean supplied by the backend. The [current backend guide](backend/README.md#razorpay-membership-checkout) and [Postman/device acceptance](backend/test/README.md#verify-membership-header-trust-and-payment) supersede earlier payment-related testing instructions.
 
 ## Related mobile release follow-up
 
@@ -1150,3 +1150,11 @@ The active membership and checkout contracts remain as described in the implemen
 ## Role switching and membership usage
 
 The implemented role-change policy resets only unmatched swipes and their associated role data and notices. Mutual matches and chat history remain. Daily swipe and interest limits are based on retained SwipeEvent accounting, including events invalidated for Rewind by role switching. The current membership, price, expiry and payment history are preserved through a role change. See the [role-change semantics](backend/README.md#role-change-semantics) and [test guide](backend/test/README.md#verify-role-change-with-disposable-members).
+
+## Current membership, content and video follow-up
+
+The original implementation plan is further extended by a separate administrator-managed `matchLimit`, per-member UTC-day match accounting and automatic processing of pending reciprocal likes. Paid plans use unlimited swipe and mutual-match allowances; interest allowances remain configurable. Free's crown upgrade action uses the published popular or highest-priced paid plan, and Home only shows Unlock Matches after a configured daily limit is exhausted.
+
+The application now supports previewing introductions before upload and viewing saved introductions inside Match. Terms, Privacy, sign-in notice and FAQ answers are editable in the admin with rich formatting. Their public API returns the plain text and an optional validated document for native rendering.
+
+The local development database has the daily-match migration applied. Deploy it on the hosted backend before restarting, and update the native app for the video player. Current verification and Razorpay webhook status are documented in the [backend handoff](backend/README.md#current-deployment-handoff) and [acceptance checks](backend/test/README.md#verify-daily-matches-intro-playback-and-content).

@@ -6,6 +6,16 @@ export function exceedsDailyLimit(limit:number,used:number) {
   return limit!==-1&&used>=limit;
 }
 
+export function utcDayStart(now:Date) {
+  const start=new Date(now);
+  start.setUTCHours(0,0,0,0);
+  return start;
+}
+
+export function effectiveMatchLimit(plan:{pricePaise:number;matchLimit:number}) {
+  return plan.pricePaise>0?-1:plan.matchLimit;
+}
+
 export function alreadyOnPlan(grant:{planId:string;endedAt:Date|null;expiresAt:Date|null}|undefined|null,planId:string,now:Date) {
   return grant?.planId===planId&&grantIsActive(grant,now);
 }

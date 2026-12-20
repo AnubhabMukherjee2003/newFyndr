@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "finder-api-simple-developer-collection",
     "name": "Finder API - Simple Developer Reference",
-    "description": "A clean, modular API reference for developers. Uses generic dynamic role/module/user variables and avoids sample personas such as Founder, Investor, or Employee. Set collection variables before sending requests. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events. For the latest release, manually run the email OTP, membership limits and Cashfree identity folder. The public callback must return HTTP 200 after deployment. The read-only membership/trust folder checks profile response flags; manually execute the separate Razorpay checkout folder only in the intended payment environment.",
+    "description": "A clean, modular API reference for developers. Uses generic dynamic role/module/user variables and avoids sample personas such as Founder, Investor, or Employee. Set collection variables before sending requests. Import this file directly into Postman. Folder 09 creates a test match. Folder 10 tests an existing match after deployment and includes instructions for observing live socket events. For the latest release, manually run the email OTP, membership limits and Cashfree identity folder. The public callback must return HTTP 200 after deployment. The read-only membership/trust folder checks profile response flags; manually execute the separate Razorpay checkout folder only in the intended payment environment. Includes the daily reciprocal-match allowance, intro playback byte ranges, and CMS public/admin rich-text contracts. Use the manual write folders with disposable test fixtures.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2001,7 +2001,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/media/profile/{{mediaOwnerId}}",
-            "description": "Returns linkedinUrl, commitment and assets. Set mediaOwnerId to me or an active member ID. Each asset path includes a 10-minute ticket.\n\nIncludes isVerified, commitment and assets. A saved intro asset counts toward the trust score.",
+            "description": "Returns linkedinUrl, commitment and assets. Set mediaOwnerId to me or an active member ID. Each asset path includes a 10-minute ticket.\n\nIncludes isVerified, commitment and assets. A saved intro asset counts toward the trust score. The response contains an intro slot when uploaded. Capture signedIntroPath to test native playback ranges.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2024,7 +2024,121 @@
                   "  const asset = pm.response.json().assets[0];",
                   "  pm.collectionVariables.set('signedAssetPath', asset ? asset.path : '');",
                   "}",
-                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.assets).to.be.an('array');});}"
+                  "if(pm.response.code===200){pm.test('Updated membership / identity contract',()=>{const d=pm.response.json();pm.expect(d.isVerified).to.be.a('boolean');pm.expect(d.assets).to.be.an('array');});}",
+                  "if(pm.response.code===200){const intro=pm.response.json().assets.find(a=>a.slot==='intro');pm.collectionVariables.set('signedIntroPath',intro?intro.path:'');}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Play saved intro (signed full download)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{signedIntroPath}}",
+            "description": "Run Read profile media for a member with an uploaded intro. Use the fresh signed path within ten minutes; no bearer token is necessary.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seek within saved introduction",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Range",
+                "value": "bytes=0-1023",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}{{signedIntroPath}}",
+            "description": "A bounded video range should return 206.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 206',()=>pm.response.to.have.status(206));",
+                  "pm.test('Byte range is present',()=>{pm.expect(pm.response.headers.get('Content-Range')).to.match(/^bytes \\d+-\\d+\\/\\d+$/);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read final bytes of saved introduction",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Range",
+                "value": "bytes=-128",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}{{signedIntroPath}}",
+            "description": "Suffix range supports video metadata and seeking.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 206',()=>pm.response.to.have.status(206));",
+                  "pm.test('Byte range is present',()=>{pm.expect(pm.response.headers.get('Content-Range')).to.match(/^bytes \\d+-\\d+\\/\\d+$/);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject invalid introduction range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Range",
+                "value": "bytes=999999999-",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}{{signedIntroPath}}",
+            "description": "An offset beyond the allowed video size returns 416.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 416',()=>pm.response.to.have.status(416));",
+                  "pm.test('Unsatisfied range',()=>pm.expect(pm.response.headers.get('Content-Range')).to.match(/^bytes \\*\\/\\d+$/));"
                 ]
               }
             }
@@ -2267,7 +2381,7 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/interactions/like/{{flowMemberA}}",
-            "description": "The reciprocal Like creates the mutual match.",
+            "description": "This immediate-match scenario requires available daily mutual-match allowance for both members. The reciprocal like creates a match; use the separate allowance folder to test queuing.",
             "header": [],
             "auth": {
               "type": "bearer",
@@ -2961,8 +3075,9 @@
             "url": "{{baseUrl}}/api/admin/catalog/plans",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false,\n  \"swipeLimit\": 20,\n  \"interestLimit\": 10,\n  \"canSeeWhoLiked\": false,\n  \"adsVisible\": true,\n  \"canRewindSwipe\": false\n}"
-            }
+              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false,\n  \"swipeLimit\": -1,\n  \"interestLimit\": 10,\n  \"canSeeWhoLiked\": false,\n  \"adsVisible\": true,\n  \"canRewindSwipe\": false,\n  \"matchLimit\": -1\n}"
+            },
+            "description": "Priced plans enforce unlimited swipe and mutual-match allowances. For Free, -1 is unlimited, 0 queues all mutual matches, and a positive matchLimit is the maximum newly created mutual matches per UTC day. Interest limits remain independently configurable."
           }
         },
         {
@@ -2982,8 +3097,9 @@
             "url": "{{baseUrl}}/api/admin/catalog/plans/{{catalogPlanId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false,\n  \"swipeLimit\": 20,\n  \"interestLimit\": 10,\n  \"canSeeWhoLiked\": false,\n  \"adsVisible\": true,\n  \"canRewindSwipe\": false\n}"
-            }
+              "raw": "{\n  \"name\": \"Example plan\",\n  \"description\": \"Preview\",\n  \"pricePaise\": 49900,\n  \"interval\": \"month\",\n  \"features\": [\n    \"Example benefit\"\n  ],\n  \"position\": 10,\n  \"published\": false,\n  \"popular\": false,\n  \"swipeLimit\": -1,\n  \"interestLimit\": 10,\n  \"canSeeWhoLiked\": false,\n  \"adsVisible\": true,\n  \"canRewindSwipe\": false,\n  \"matchLimit\": -1\n}"
+            },
+            "description": "Priced plans enforce unlimited swipe and mutual-match allowances. For Free, -1 is unlimited, 0 queues all mutual matches, and a positive matchLimit is the maximum newly created mutual matches per UTC day. Interest limits remain independently configurable."
           }
         },
         {
@@ -3496,7 +3612,8 @@
                 "value": "Bearer {{otpMemberToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/catalog/entitlements"
+            "url": "{{baseUrl}}/api/catalog/entitlements",
+            "description": "Returns swipesRemaining, interestsRemaining and matchesRemaining (null means unlimited), planId and the next UTC resetAt."
           },
           "event": [
             {
@@ -3505,7 +3622,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Effective allowance contract',()=>{const r=pm.response.json();pm.expect(r).to.include.keys('planId','planName','swipesRemaining','interestsRemaining','canSeeWhoLiked','canRewindSwipe','resetAt');});"
+                  "pm.test('Effective allowance contract',()=>{const r=pm.response.json();pm.expect(r).to.include.keys('planId','planName','swipesRemaining','interestsRemaining','matchesRemaining','canSeeWhoLiked','canRewindSwipe','resetAt');});"
                 ]
               }
             }
@@ -6608,6 +6725,896 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Content management (public reads)",
+      "description": "Public content for settings and authentication. Formatted documents expose readable plain text plus an optional richContent field.",
+      "item": [
+        {
+          "name": "Public Terms of Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cms/pages/terms",
+            "description": "Public plain text with optional validated richContent.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Published page',()=>{const page=pm.response.json();pm.expect(page.slug).to.eql('terms');pm.expect(page.content).to.be.a('string');if(page.richContent)pm.expect(page.richContent.type).to.eql('doc');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public Privacy Policy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cms/pages/privacy",
+            "description": "Public plain text with optional validated richContent.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Published page',()=>{const page=pm.response.json();pm.expect(page.slug).to.eql('privacy');pm.expect(page.content).to.be.a('string');if(page.richContent)pm.expect(page.richContent.type).to.eql('doc');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public Sign-in / sign-up notice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cms/pages/auth-notice",
+            "description": "Public plain text with optional validated richContent.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Published page',()=>{const page=pm.response.json();pm.expect(page.slug).to.eql('auth-notice');pm.expect(page.content).to.be.a('string');if(page.richContent)pm.expect(page.richContent.type).to.eql('doc');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public FAQ list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/faqs",
+            "description": "Returns ordered FAQs with answer text and optional richContent.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Readable FAQ collection',()=>{const rows=pm.response.json();pm.expect(rows).to.be.an('array');rows.forEach(row=>{pm.expect(row.answer).to.be.a('string');if(row.richContent)pm.expect(row.richContent.type).to.eql('doc');});});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Content management (admin write examples)",
+      "description": "Use the designated test database and your adminToken. Page writes are manual and require selecting a slug and approved content. FAQ writes create and remove a disposable row.",
+      "item": [
+        {
+          "name": "Read administrator policy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/cms/pages/{{cmsPolicySlug}}",
+            "description": "Set cmsPolicySlug to terms, privacy or auth-notice. Copy the current approved text and document before editing.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish formatted policy (manual)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/cms/pages/{{cmsPolicySlug}}",
+            "description": "Manually set cmsPolicySlug and replace the sample with approved text or use a disposable test database. The server derives plain content from the rich document. Restore the approved policy if testing.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Please review our policies before continuing.\",\n  \"richContent\": {\n    \"type\": \"doc\",\n    \"content\": [\n      {\n        \"type\": \"paragraph\",\n        \"content\": [\n          {\n            \"type\": \"text\",\n            \"text\": \"Please review our policies before continuing.\",\n            \"marks\": [\n              {\n                \"type\": \"bold\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read administrator FAQ list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/faqs",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create disposable formatted FAQ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/faqs",
+            "description": "Test database only. Captures the disposable FAQ ID for subsequent verification and removal.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"QA: How is formatting shown?\",\n  \"answer\": \"This is a disposable formatting test answer.\",\n  \"richContent\": {\n    \"type\": \"doc\",\n    \"content\": [\n      {\n        \"type\": \"paragraph\",\n        \"content\": [\n          {\n            \"type\": \"text\",\n            \"text\": \"This is a disposable formatting test answer.\",\n            \"marks\": [\n              {\n                \"type\": \"bold\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"displayOrder\": 100000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){const row=pm.response.json();pm.collectionVariables.set('cmsFaqId',String(row.id));pm.test('Formatted FAQ returned',()=>{pm.expect(row.answer).to.eql('This is a disposable formatting test answer.');pm.expect(row.richContent.content[0].content[0].marks[0].type).to.eql('bold');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read new FAQ through public API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/faqs",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Public formatted FAQ is visible',()=>{const row=pm.response.json().find(r=>String(r.id)===pm.collectionVariables.get('cmsFaqId'));pm.expect(row).to.exist;pm.expect(row.richContent.type).to.eql('doc');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update disposable FAQ formatting",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/faqs/{{cmsFaqId}}",
+            "description": "Update only the created disposable FAQ.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"This is the updated disposable formatting test answer.\",\n  \"richContent\": {\n    \"type\": \"doc\",\n    \"content\": [\n      {\n        \"type\": \"paragraph\",\n        \"content\": [\n          {\n            \"type\": \"text\",\n            \"text\": \"This is the updated disposable formatting test answer.\",\n            \"marks\": [\n              {\n                \"type\": \"underline\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify updated FAQ publicly",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/faqs",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Updated FAQ published',()=>{const row=pm.response.json().find(r=>String(r.id)===pm.collectionVariables.get('cmsFaqId'));pm.expect(row.answer).to.eql('This is the updated disposable formatting test answer.');pm.expect(row.richContent.content[0].content[0].marks[0].type).to.eql('underline');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete disposable FAQ",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/faqs/{{cmsFaqId}}",
+            "description": "Delete the ID captured from Create disposable formatted FAQ only.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));",
+                  "if(pm.response.code===204)pm.collectionVariables.unset('cmsFaqId');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Daily mutual-match allowance (two members)",
+      "description": "Test database only: use two new compatible Free members with no mutual history, set Free matchLimit=0, sufficient swipes/interests, and fresh matchLimitTokenA/B. Run through the queued checks; restore allowance via Admin and wait before the final folder. Restore the catalogue setting after testing.",
+      "item": [
+        {
+          "name": "Identify member A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('matchLimitMemberA',pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A has reached daily match allowance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/catalog/entitlements",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Free with configured mutual-match allowance and swipe/interest allowance',()=>{const r=pm.response.json();pm.expect(r.planId).to.eql('free');pm.expect(r.matchesRemaining).to.eql(0);pm.expect(r.swipesRemaining===null||r.swipesRemaining>0).to.eql(true);pm.expect(r.interestsRemaining===null||r.interestsRemaining>0).to.eql(true);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify member B",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('matchLimitMemberB',pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B has reached daily match allowance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/catalog/entitlements",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Free with configured mutual-match allowance and swipe/interest allowance',()=>{const r=pm.response.json();pm.expect(r.planId).to.eql('free');pm.expect(r.matchesRemaining).to.eql(0);pm.expect(r.swipesRemaining===null||r.swipesRemaining>0).to.eql(true);pm.expect(r.interestsRemaining===null||r.interestsRemaining>0).to.eql(true);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A likes B",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/interactions/like/{{matchLimitMemberB}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('First like saved',()=>{const r=pm.response.json();pm.expect(r.matched).to.eql(false);pm.expect(r.counted).to.eql(true);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B likes A, match remains pending",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/interactions/like/{{matchLimitMemberA}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Reciprocal like is queued',()=>{const r=pm.response.json();pm.expect(r.matched).to.eql(false);pm.expect(r.pendingMatch).to.eql(true);pm.expect(r.counted).to.eql(true);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retry queued second like",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/interactions/like/{{matchLimitMemberA}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('No duplicate usage',()=>{const r=pm.response.json();pm.expect(r.pendingMatch).to.eql(true);pm.expect(r.counted).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A has no mutual match yet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Peer not yet matched',()=>pm.expect(pm.response.json().some(r=>r.receiver.id===pm.collectionVariables.get('matchLimitMemberB'))).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B has no mutual match yet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{matchLimitTokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Peer not yet matched',()=>pm.expect(pm.response.json().some(r=>r.receiver.id===pm.collectionVariables.get('matchLimitMemberA'))).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After allowance restored (manual)",
+          "description": "Raise the test Free match quota to at least one remaining for both or assign both a published paid plan. Wait for the next worker scan (up to a minute) before running these read-only checks.",
+          "item": [
+            {
+              "name": "A sees the automatically created match",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/interactions/matches",
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{matchLimitTokenA}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('One mutual match',()=>pm.expect(pm.response.json().filter(r=>r.receiver.id===pm.collectionVariables.get('matchLimitMemberB')).length).to.eql(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "A reads refreshed allowance",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/catalog/entitlements",
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{matchLimitTokenA}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Updated match allowance',()=>{const r=pm.response.json();pm.expect(r).to.have.property('matchesRemaining');pm.expect(r.matchesRemaining===null||Number.isInteger(r.matchesRemaining)).to.eql(true);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "B sees the automatically created match",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/interactions/matches",
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{matchLimitTokenB}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('One mutual match',()=>pm.expect(pm.response.json().filter(r=>r.receiver.id===pm.collectionVariables.get('matchLimitMemberA')).length).to.eql(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "B reads refreshed allowance",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/catalog/entitlements",
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{matchLimitTokenB}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Updated match allowance',()=>{const r=pm.response.json();pm.expect(r).to.have.property('matchesRemaining');pm.expect(r.matchesRemaining===null||Number.isInteger(r.matchesRemaining)).to.eql(true);});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Razorpay webhook diagnostics (manual, no payment)",
+      "description": "These harmless diagnostic events only check the endpoint and HMAC validation. They cannot confirm provider registration, event delivery or payment fulfillment. Use the appropriate deployed backend origin.",
+      "item": [
+        {
+          "name": "Reject invalid webhook signature",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "0000000000000000000000000000000000000000000000000000000000000000",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/payments/webhook",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "If the webhook secret is configured, an invalid signature returns 401. A 503 means the server secret is unavailable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"match.webhook_diagnostic\",\"payload\":{}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept signed non-payment diagnostic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "{{razorpayDiagnosticSignature}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/catalog/payments/webhook",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Generate HMAC-SHA256 over the exact unmodified raw body, with your configured webhook secret. Set only the generated signature as a local variable. This unknown event returns 200 without creating checkout or membership records.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"match.webhook_diagnostic\",\"payload\":{}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -6948,6 +7955,47 @@
       "key": "fcmDeviceToken",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "signedIntroPath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cmsPolicySlug",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cmsFaqId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "matchLimitTokenA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "matchLimitTokenB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "matchLimitMemberA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "matchLimitMemberB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpayDiagnosticSignature",
+      "value": "",
+      "type": "string",
+      "description": "Local value only: HMAC-SHA256 hex of the exact diagnostic JSON body using the intended webhook secret. Never store the webhook secret in the collection."
     }
   ]
 }

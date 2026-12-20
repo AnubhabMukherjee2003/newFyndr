@@ -185,3 +185,114 @@ test('FCM devices rotate and can only be removed by the current member', async (
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test('reciprocal likes remain queued until both users have daily match allowance', async () => {
+  const {EventEmitter}=require('node:events');
+  const prismaModule=require('../dist/lib/prisma.js');
+  const pushModule=require('../dist/modules/community/push.js');
+  const {settlePendingMatches}=require('../dist/modules/interactions/matchAllowance.js');
+  const {effectiveMatchLimit}=require('../dist/modules/admin/membership.rules.js');
+  assert.equal(effectiveMatchLimit({pricePaise:100,matchLimit:0}),-1);
+  assert.equal(effectiveMatchLimit({pricePaise:0,matchLimit:1}),1);
+  let matchState='LIKE';
+  const events=[],notices=[],pushes=[],socketEvents=[];
+  const app=new EventEmitter();
+  app.on('matching:changed',(id,peer)=>socketEvents.push([id,peer]));
+  const oldPrisma=prismaModule.prisma,oldPush=pushModule.pushNotice;
+  const pair={firstId:'a',secondId:'b',pendingAt:new Date('2026-01-01')};
+  const counts={a:0,b:1};
+  const tx={
+    $queryRaw:async()=>[{id:'a'},{id:'b'}],
+    membershipGrant:{findFirst:async()=>null},
+    membershipPlan:{findUniqueOrThrow:async()=>({pricePaise:0,matchLimit:1})},
+    interaction:{count:async()=>matchState==='LIKE'?2:0,updateMany:async()=>{matchState='MATCH';return{count:2};}},
+    matchEvent:{count:async({where})=>counts[where.userId],createMany:async({data})=>{events.push(...data);for(const event of data)counts[event.userId]++;}},
+    notice:{createMany:async({data})=>notices.push(...data)},
+  };
+  prismaModule.prisma={$queryRaw:async()=>matchState==='LIKE'?[pair]:[], $transaction:async fn=>fn(tx)};
+  pushModule.pushNotice=(id,kind)=>pushes.push([id,kind]);
+  try{
+    await settlePendingMatches(app);
+    assert.equal(matchState,'LIKE');
+    assert.equal(events.length,0);
+    assert.equal(notices.length,0);
+    assert.equal(pushes.length,0);
+    counts.b=0;
+    await settlePendingMatches(app);
+    assert.equal(matchState,'MATCH');
+    assert.deepEqual(events.map(event=>event.userId),['a','b']);
+    assert.equal(notices.length,2);
+    assert.deepEqual(pushes,[['a','match'],['b','match']]);
+    assert.deepEqual(socketEvents,[['a','b'],['b','a']]);
+    await settlePendingMatches(app);
+    assert.equal(events.length,2);
+    assert.equal(pushes.length,2);
+  }finally{prismaModule.prisma=oldPrisma;pushModule.pushNotice=oldPush;}
+});
+
+
+test('a capped reciprocal like is saved once and reported as pending',async()=>{
+  const prismaModule=require('../dist/lib/prisma.js');
+  const pushModule=require('../dist/modules/community/push.js');
+  const {like}=require('../dist/modules/interactions/interactions.service.js');
+  const original=prismaModule.prisma,oldPush=pushModule.pushNotice;
+  const interactions=new Map(),swipes=[],notices=[];
+  const key=pair=>pair.senderId+'-'+pair.receiverId;
+  const tx={
+    $queryRaw:async()=>[{id:'a'},{id:'b'}],
+    membershipGrant:{findFirst:async()=>null},
+    membershipPlan:{findUniqueOrThrow:async()=>({pricePaise:0,matchLimit:1,swipeLimit:-1,interestLimit:-1})},
+    interaction:{
+      findUnique:async({where})=>interactions.get(key(where.senderId_receiverId))??null,
+      create:async({data})=>{interactions.set(key(data),data);return data;},
+      updateMany:async()=>assert.fail('Capped pair must not be promoted'),
+    },
+    swipeEvent:{create:async({data})=>swipes.push(data)},
+    matchEvent:{count:async({where})=>where.userId==='a'?1:0,createMany:async()=>assert.fail('Capped pair must not consume match allowance')},
+    notice:{create:async({data})=>notices.push(data),createMany:async()=>assert.fail('No match notice while queued')},
+  };
+  prismaModule.prisma={$transaction:async fn=>fn(tx)};
+  pushModule.pushNotice=()=>{};
+  try{
+    assert.equal((await like('a','b')).matched,false);
+    const reciprocal=await like('b','a');
+    assert.equal(reciprocal.matched,false);
+    assert.equal(reciprocal.pendingMatch,true);
+    assert.equal(reciprocal.counted,true);
+    const retry=await like('b','a');
+    assert.equal(retry.pendingMatch,true);
+    assert.equal(retry.counted,false);
+    assert.equal(interactions.size,2);
+    assert.equal(swipes.length,2);
+    assert.deepEqual(notices.map(row=>row.kind),['like','like']);
+  }finally{prismaModule.prisma=original;pushModule.pushNotice=oldPush;}
+});
+
+
+test('profile video byte ranges support playback seeking and suffix requests',()=>{
+  const {profileAssetRange}=require('../dist/modules/community/profileAssetRange.js');
+  assert.deepEqual(profileAssetRange('bytes=0-',100),{start:0,end:99});
+  assert.deepEqual(profileAssetRange('bytes=20-40',100),{start:20,end:40});
+  assert.deepEqual(profileAssetRange('bytes=90-500',100),{start:90,end:99});
+  assert.deepEqual(profileAssetRange('bytes=-15',100),{start:85,end:99});
+  assert.deepEqual(profileAssetRange('bytes=-500',100),{start:0,end:99});
+  for(const range of ['bytes=100-','bytes=50-40','bytes=-0','bytes=-','bytes=1-2,3-4','bytes=99999999999999999999-']){
+    assert.equal(profileAssetRange(range,100),null);
+  }
+});
+
+test('rich CMS text preserves formatting and returns legacy-readable text',()=>{
+  const {encodeContent,decodeContent}=require('../dist/modules/content/richContent.js');
+  const doc={type:'doc',content:[
+    {type:'heading',attrs:{level:2},content:[{type:'text',text:'Privacy'}]},
+    {type:'paragraph',content:[{type:'text',text:'Read '},{type:'text',text:'carefully',marks:[{type:'bold'},{type:'italic'}]}]},
+    {type:'orderedList',attrs:{start:3},content:[{type:'listItem',content:[{type:'paragraph',content:[{type:'text',text:'First item'}]}]}]},
+  ]};
+  const stored=encodeContent('ignored',doc,20000);
+  assert.deepEqual(decodeContent(stored),{plain:'Privacy\nRead carefully\n3. First item',richContent:doc});
+  assert.deepEqual(decodeContent('Existing policy'),{plain:'Existing policy'});
+  assert.throws(()=>encodeContent('x',doc,3),/characters/);
+  assert.throws(()=>encodeContent('x',{type:'doc',content:[{type:'script'}]},300),/Invalid rich text/);
+  assert.throws(()=>encodeContent('x',{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'click',marks:[{type:'link',attrs:{href:'javascript:alert(1)'}}]}]}]},300),/Invalid rich text/);
+});

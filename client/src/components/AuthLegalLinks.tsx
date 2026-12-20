@@ -3,18 +3,19 @@ import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {content,defaultAuthNotice,type ContentPage} from '../services/content';
 import {browseCache} from '../services/browseCache';
 import type {ContentKind} from '../services/content';
+import RichContent from './RichContent';
 
 export default function AuthLegalLinks({onOpen,disabled}:{
   onOpen:(kind:ContentKind)=>void;disabled?:boolean;
 }) {
-  const [notice,setNotice]=useState(()=>browseCache.peek<ContentPage>('cms/auth-notice')?.content || defaultAuthNotice);
+  const [notice,setNotice]=useState<ContentPage|undefined>(()=>browseCache.peek<ContentPage>('cms/auth-notice'));
   useEffect(()=>{
     let live=true;
-    content.page('auth-notice',true).then(page=>{if(live)setNotice(page.content||defaultAuthNotice);}).catch(()=>{});
+    content.page('auth-notice',true).then(page=>{if(live)setNotice(page);}).catch(()=>{});
     return ()=>{live=false;};
   },[]);
   return <View style={s.container}>
-    <Text style={s.notice}>{notice}</Text>
+    <RichContent plain={notice?.content||defaultAuthNotice} document={notice?.richContent} style={s.notice} compact/>
     <View style={s.links}>
       <Pressable accessibilityRole="link" disabled={disabled} onPress={()=>onOpen('terms')} style={s.target}>
         <Text style={s.link}>Terms of Service</Text>

@@ -47,3 +47,16 @@ test('an unpublished policy has an explicit empty state',async()=>{
   expect(tree.root.findAllByType(Text).some(node=>node.props.children==='This policy has not been published yet.')).toBe(true);
   await act(async()=>tree.unmount());
 });
+
+test('formatted policy and FAQ text render native text styles without exposing markup',async()=>{
+  const document={type:'doc',content:[{type:'paragraph',content:[
+    {type:'text',text:'Read '},{type:'text',text:'carefully',marks:[{type:'bold'},{type:'underline'}]},
+  ]}]};
+  jest.spyOn(content,'page').mockResolvedValue({slug:'terms',title:'Terms of Service',content:'Read carefully',richContent:document,updatedAt:'2026-12-20'});
+  let tree!:renderer.ReactTestRenderer;
+  await act(async()=>{tree=renderer.create(<ContentScreen navigation={{goBack:jest.fn()} as never}
+    route={{key:'terms',name:'ContentScreen',params:{kind:'terms'}}}/>);});
+  const bold=tree.root.findAllByType(Text).find(node=>node.props.children==='carefully');
+  expect(bold?.props.style).toEqual(expect.objectContaining({fontWeight:'bold',textDecorationLine:'underline'}));
+  await act(async()=>tree.unmount());
+});

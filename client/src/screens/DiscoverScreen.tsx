@@ -1,6 +1,7 @@
 // @refresh reset
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Image, FlatList, StyleSheet, useWindowDimensions, Text, TextInput, View} from 'react-native';
+import {FlatList, StyleSheet, useWindowDimensions, Text, TextInput, View} from 'react-native';
+import PeopleEmptyState from '../components/PeopleEmptyState';
 import {useFocusEffect, useIsFocused, useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {browseCache} from '../services/browseCache';
@@ -8,7 +9,8 @@ import {useCommunityAvailable} from '../services/capabilities';
 import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
 import {useAppDialog} from '../components/AppDialog';
-import {isPlanRestriction} from '../services/planAccess';
+import {dailyLimitReached,isPlanRestriction,usePlanUsage} from '../services/planAccess';
+import {DailyLimitNotice,DailyUsageSummary} from '../components/DailyLimitNotice';
 import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
 import {activeFilterCount, feedExperienceBands, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
@@ -26,6 +28,9 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
   const {matchingVersion} = useNotifications();
   const {showDialog,dialog}=useAppDialog();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const {usage,recordSwipe,recordLimit,refresh:refreshUsage}=usePlanUsage(true,matchingVersion);
+  const dailyLimit=dailyLimitReached(usage);
+  const openPlans=()=>navigation.navigate('PlansScreen');
   const [filters,setFilters]=useState<PeopleQuery>({});
   const bands = feedExperienceBands(filters.years);
   const homeSearch = route.params?.search;
@@ -92,12 +97,14 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
   }, [load, matchingVersion]));
 
   function handleActionError(error:unknown){
-    if(isPlanRestriction(error)){
-      showDialog('Membership limit',message(error),[{text:'Later',style:'cancel'},{text:'View plans',onPress:()=>navigation.navigate('PlansScreen')}]);
+    if(recordLimit(error)){
+      if(!usage)setError(message(error));
+    }else if(isPlanRestriction(error)){
+      showDialog('Membership limit',message(error),[{text:'Later',style:'cancel'},{text:'View plans',onPress:openPlans}]);
     }else setError(message(error));
   }
   async function interact(action: 'like' | 'pass' | 'super-like', row: FeedItem) {
-    if (locked.current) return;
+    if (locked.current || dailyLimit==='swipes' || (dailyLimit==='interests' && action!=='pass')) return;
     const request = ++version.current;
     locked.current = true;
     setBusy(true);
@@ -105,8 +112,10 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     try {
       const result = await matching.interact(action, row.candidate.id);
       if (request !== version.current) return;
+      recordSwipe(action,result.counted!==false,!!result.matched);
       setItems(old => old.filter(item => item.candidate.id !== row.candidate.id));
       if (result.matched) setMatchedName(row.candidate.name);
+      else if(result.pendingMatch)showDialog('Match pending','Both likes are saved. Your match will appear when both members have daily match allowance available.');
     } catch (e) { if (request === version.current) handleActionError(e); }
     finally { if (request === version.current) {locked.current = false; setBusy(false);} }
   }
@@ -127,31 +136,31 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     refreshing={refreshing} onRefresh={async () => {
       if (locked.current) return;
       setRefreshing(true);
-      try {await load(null, true);} finally {setRefreshing(false);}
+      try {await Promise.all([load(null,true),refreshUsage()]);} finally {setRefreshing(false);}
     }}
     onEndReached={() => {if (!cards && !busy && !error && cursor) void load(cursor);}} onEndReachedThreshold={0.3}
     keyExtractor={row => row.candidate.id} ListHeaderComponent={<View style={{gap: 12}}>
       <MainHeader style={{paddingHorizontal:0}} onBellPress={community ? () => navigation.navigate('NotificationsScreen') : undefined}>
       {community && <ToolButton icon="undo-variant" label="Rewind last swipe" disabled={busy} onPress={async () => {
         if (locked.current) return; locked.current=true; setBusy(true);
-        try {await matching.rewind(); locked.current=false; await load(null,true);}
+        try {await matching.rewind(); locked.current=false; await Promise.all([load(null,true),refreshUsage()]);}
         catch(e){handleActionError(e);} finally {locked.current=false;setBusy(false);}
       }}/>}
-        <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>load(null,true)}/></MainHeader>
+        <ToolButton icon="refresh" label="Refresh Discover" disabled={busy} onPress={()=>{void load(null,true);void refreshUsage();}}/></MainHeader>
       <View style={styles.tools}><View style={{flex:1}}><PeopleFilters searchInputRef={searchInputRef} options={options} value={filters} onApply={setFilters}/></View>
         <ToolButton icon={cards?'view-grid-outline':'cards-outline'} label={cards?'Switch to grid view':'Switch to swipe view'} onPress={()=>setCards(!cards)}/></View>
+      <DailyUsageSummary usage={usage}/>
+      <DailyLimitNotice usage={usage} onExplorePlans={openPlans}/>
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
       {busy && items.length === 0 && <Spinner label="Updating feed…"/>}
     </View>}
-    ListEmptyComponent={!busy && !error && !cursor ? <View style={styles.empty}>
-      <Image accessible={false} source={require('../assets/images/discover-compass.png')} resizeMode="contain" style={styles.compass}/>
-      <Text style={[form.title, styles.center]}>{filtered ? 'No profiles found' : 'You’re all caught up'}</Text>
-      <Text style={[form.body, styles.center]}>{filtered ? 'Try another search or clear your filters.' : 'Check back later for new profiles.'}</Text>
-      {filtered && <Action title="Clear search and filters" onPress={() => setFilters({})}/>}
-    </View> : null}
+    ListEmptyComponent={!busy && !error && !cursor && dailyLimit!=='swipes' ?
+      <PeopleEmptyState title={filtered?'No profiles found':'You’re all caught up'}
+        description={filtered?'Try another search or clear your filters.':'Check back later for new profiles.'}
+        actionLabel={filtered?'Clear search and filters':undefined} onAction={()=>setFilters({})}/> : null}
     renderItem={({item}) => cards ? (
       <View style={{height: Math.max(360, Math.min(620, height * 0.66))}}>
-        <SwipeDeck key={item.candidate.id} data={deck} controlledIndex={0} disabled={busy}
+        <SwipeDeck key={item.candidate.id} data={deck} controlledIndex={0} disabled={busy||dailyLimit==='swipes'} interestsDisabled={dailyLimit==='interests'}
           onSuperLike={community ? () => void interact('super-like', item) : undefined}
           onSwipeLeft={() => void interact('pass', item)} onSwipeRight={() => void interact('like', item)}
           onViewDetails={profile => {
@@ -178,9 +187,6 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
 }
 
 const styles = StyleSheet.create({
-  empty: {flex: 1, minHeight: 280, gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18},
-  compass: {height: 136, width: 136},
-  center: {textAlign: 'center'},
   page: {flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 16},
   gridRow: {justifyContent: 'space-between'},
   heading: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
