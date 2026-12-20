@@ -12,6 +12,7 @@ import tw from 'twrnc';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import AuthHeader from '../components/AuthHeader';
+import AuthLegalLinks from '../components/AuthLegalLinks';
 import apiService, {HttpError} from '../services/api';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -222,6 +223,8 @@ export default function LoginScreen() {
                 <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={switchMethod} style={tw`items-center mb-6 py-2`}>
                   <Text style={[tw`text-white underline`,{fontFamily:'Inter-Medium'}]}>{method==='password'?'Log in with email OTP':'Log in with password'}</Text>
                 </TouchableOpacity>
+
+                <AuthLegalLinks disabled={loading} onOpen={kind=>navigation.navigate('ContentScreen',{kind,fromAuth:true})}/>
 
                 {/* Footer */}
                     <Text

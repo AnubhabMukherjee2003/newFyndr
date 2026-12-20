@@ -10,6 +10,7 @@ import tw from 'twrnc';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import AuthHeader from '../components/AuthHeader';
+import AuthLegalLinks from '../components/AuthLegalLinks';
 import apiService from '../services/api';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -239,6 +240,8 @@ export default function SignupScreen({route}: {route?:RouteProp<RootStackParamLi
                     </LinearGradient>
                 </TouchableOpacity>
                 </>}
+
+                <AuthLegalLinks disabled={loading} onOpen={kind=>navigation.navigate('ContentScreen',{kind,fromAuth:true})}/>
 
                 {/* Login link */}
                 <Text style={[

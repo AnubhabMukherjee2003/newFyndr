@@ -1,6 +1,9 @@
-package com.fyndr
+package `in`.matchapp
 
 import android.app.Application
+import android.util.Log
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -15,8 +18,7 @@ class MainApplication : Application(), ReactApplication {
       useDevSupport = BuildConfig.DEBUG,
       packageList =
         PackageList(this).packages.apply {
-          // Packages that cannot be autolinked yet can be added manually here, for example:
-          // add(MyReactNativePackage())
+          add(MatchPushPackage())
         },
     )
   }
@@ -24,5 +26,14 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     loadReactNative(this)
+    if (BuildConfig.DEBUG && FirebaseApp.getApps(this).isNotEmpty()) {
+      FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+          Log.i("MatchFcm", "Firebase Cloud Messaging registration succeeded")
+        } else {
+          Log.w("MatchFcm", "Firebase Cloud Messaging registration failed", task.exception)
+        }
+      }
+    }
   }
 }

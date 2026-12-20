@@ -1,5 +1,5 @@
 import React, {useRef, useState} from 'react';
-import {Text, View} from 'react-native';
+import {Linking, Platform, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {BrowseRow} from '../components/BrowseControls';
 import MainHeader from '../components/MainHeader';
@@ -36,6 +36,11 @@ export default function SettingsScreen({navigation}:NativeStackScreenProps<RootS
     
     <BrowseRow icon="crown-outline" title="View membership plans" onPress={()=>navigation.navigate('PlansScreen')}/>
     <BrowseRow icon="crown-outline" title="Subscription history" onPress={()=>navigation.navigate('SubscriptionHistoryScreen')}/>
+    {Platform.OS === 'android' && <BrowseRow icon="bell-outline" title="Notification settings" onPress={()=>{void Linking.openSettings().catch(()=>{});}}/>}
+    <Text style={[form.label,{marginTop:6}]}>Help &amp; policies</Text>
+    <BrowseRow icon="help-circle-outline" title="Frequently asked questions" onPress={()=>navigation.navigate('ContentScreen',{kind:'faq'})}/>
+    <BrowseRow icon="file-document-outline" title="Terms of Service" onPress={()=>navigation.navigate('ContentScreen',{kind:'terms'})}/>
+    <BrowseRow icon="shield-lock-outline" title="Privacy Policy" onPress={()=>navigation.navigate('ContentScreen',{kind:'privacy'})}/>
     {confirming ? <View style={form.card}>
       <Text style={form.label}>Permanently delete your account?</Text>
       <Text style={form.body}>Your profile, matches, chats and uploaded files will be removed. Your matches will lose their copies of these conversations. This cannot be undone.</Text>

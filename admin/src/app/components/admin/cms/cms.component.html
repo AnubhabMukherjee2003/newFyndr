@@ -1,123 +1,118 @@
-
 <div class="space-y-6">
-  <div class="flex justify-between items-center">
-    <h1 class="text-3xl font-bold text-gray-800">Content Management</h1>
-    @if (showSaveConfirmation() && activeTab() === 'terms') {
-      <div class="px-4 py-2 rounded-md bg-green-100 text-green-800 text-sm font-medium transition-opacity duration-300">
-        Content saved successfully!
+  <div>
+    <h1 class="text-3xl font-bold text-gray-800">Content management</h1>
+    <p class="mt-2 text-sm text-gray-600">Manage the help and policy text displayed in the Match app.</p>
+  </div>
+
+  <div class="border-b border-gray-200 flex gap-6">
+    <button type="button" (click)="activeTab.set('terms')" class="py-3 px-1 border-b-2 font-medium text-sm"
+      [class]="activeTab()==='terms'?'border-indigo-600 text-indigo-600':'border-transparent text-gray-500'">Policies &amp; sign-in notice</button>
+    <button type="button" (click)="activeTab.set('faq')" class="py-3 px-1 border-b-2 font-medium text-sm"
+      [class]="activeTab()==='faq'?'border-indigo-600 text-indigo-600':'border-transparent text-gray-500'">FAQs</button>
+  </div>
+
+  @if (activeTab()==='terms') {
+    <section class="rounded-xl border bg-white p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap gap-2">
+        @for (policy of policies;track policy.slug) {
+          <button type="button" [disabled]="savingPolicy()" (click)="selectPolicy(policy.slug)" class="rounded-md px-4 py-2 text-sm font-medium"
+            [class]="selectedPolicy()===policy.slug?'bg-indigo-600 text-white':'bg-gray-100 text-gray-700'">{{ policy.label }}</button>
+        }
       </div>
-    }
-  </div>
-
-  <!-- Tab Navigation -->
-  <div class="border-b border-gray-200">
-    <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-      <button 
-        (click)="activeTab.set('terms')"
-        class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
-        [class]="activeTab() === 'terms' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'">
-        Terms & Privacy
-      </button>
-      <button 
-        (click)="activeTab.set('faq')"
-        class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
-        [class]="activeTab() === 'faq' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'">
-        FAQ Management
-      </button>
-    </nav>
-  </div>
-
-  <!-- Tab Content -->
-  @if (activeTab() === 'terms') {
-    <div class="bg-white p-6 rounded-lg shadow-md">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2">
-          <button (click)="selectedPolicy.set('terms')" class="px-4 py-2 text-sm font-medium rounded-md" [class]="selectedPolicy() === 'terms' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'">
-            Terms of Service
-          </button>
-          <button (click)="selectedPolicy.set('privacy')" class="px-4 py-2 text-sm font-medium rounded-md" [class]="selectedPolicy() === 'privacy' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'">
-            Privacy Policy
-          </button>
+      @let page=currentPage();
+      @if (page.loading) {
+        <p class="text-sm text-gray-500" role="status">Loading content…</p>
+      } @else if (page.error) {
+        <div class="rounded-md bg-red-50 p-3 text-sm text-red-700" role="alert">{{ page.error }}
+          <button class="ml-2 font-semibold underline" (click)="loadPage(selectedPolicy())">Retry</button>
         </div>
-      </div>
-      
-      <textarea 
-        class="w-full h-96 p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
-        [value]="selectedPolicy() === 'terms' ? termsContent() : privacyContent()"
-        (input)="selectedPolicy() === 'terms' ? termsContent.set($event.target.value) : privacyContent.set($event.target.value)"></textarea>
-
-      <div class="mt-4 flex justify-end">
-        <button (click)="savePolicy()" class="px-6 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700">
-          Save Changes
-        </button>
-      </div>
-    </div>
+      } @else {
+        @if (selectedPolicy()==='auth-notice') {
+          <p class="text-sm text-gray-600">This text appears above the Terms and Privacy links on the sign-in and registration screens.</p>
+        } @else {
+          <p class="text-sm text-gray-600">Enter your approved policy text. Publishing updates the corresponding page in the app immediately.</p>
+        }
+        <label for="page-content" class="block text-sm font-semibold text-gray-700">Page text</label>
+        <textarea id="page-content" class="w-full rounded-md border border-gray-300 p-4 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          [class.h-32]="selectedPolicy()==='auth-notice'" [class.h-96]="selectedPolicy()!=='auth-notice'"
+          [maxlength]="selectedPolicy()==='auth-notice'?300:20000" [value]="page.content"
+          [disabled]="savingPolicy()" placeholder="Enter content…" (input)="changeContent($event.target.value)"></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-gray-500">{{ page.content.length }} / {{ selectedPolicy()==='auth-notice'?300:20000 }} characters
+            @if(page.updatedAt && page.content.trim()) { · Updated {{ page.updatedAt | date:'medium' }} }
+          </p>
+          <button type="button" (click)="savePolicy()" [disabled]="savingPolicy() || !page.content.trim()"
+            class="rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50">{{ savingPolicy()?'Publishing…':'Publish changes' }}</button>
+        </div>
+      }
+      @if(policySuccess()) { <p role="status" class="text-sm font-medium text-green-700">{{ policySuccess() }}</p> }
+      @if(policyError()) { <p role="alert" class="text-sm text-red-600">{{ policyError() }}</p> }
+    </section>
   }
 
-  @if (activeTab() === 'faq') {
-    <div class="bg-white p-6 rounded-lg shadow-md">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-xl font-semibold text-gray-800">Frequently Asked Questions</h2>
-        <button (click)="openAddFaqModal()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" /></svg>
-          Add FAQ
-        </button>
+  @if (activeTab()==='faq') {
+    <section class="rounded-xl border bg-white p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <h2 class="text-lg font-semibold text-gray-900">Frequently asked questions</h2>
+        <button type="button" (click)="openAddFaqModal()" [disabled]="!faqsLoaded()||faqsLoading()||savingFaq()" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">+ Add FAQ</button>
       </div>
-
-      <div class="space-y-2">
-        @for (faq of faqs(); track faq.id) {
-          <div class="border border-gray-200 rounded-lg">
-            <button (click)="toggleFaq(faq.id)" class="w-full flex justify-between items-center text-left p-4 hover:bg-gray-50 focus:outline-none">
-              <span class="font-medium text-gray-800">{{ faq.question }}</span>
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 transform transition-transform" [class.rotate-180]="openFaqId() === faq.id" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-              </svg>
+      @if(faqSuccess()) { <p role="status" class="text-sm text-green-700">{{faqSuccess()}}</p> }
+      @if(faqListError()) {
+        <div role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-700">{{ faqListError() }}
+          <button type="button" (click)="loadFaqs()" class="ml-2 underline font-semibold">Retry</button>
+        </div>
+      }
+      @if(faqsLoading()) { <p role="status" class="text-sm text-gray-500">Loading FAQs…</p> }
+      @if(faqsLoaded() && !faqsLoading()) {
+        @for(faq of faqs();track faq.id) {
+          <div class="rounded-lg border border-gray-200">
+            <button type="button" (click)="toggleFaq(faq.id)" [attr.aria-expanded]="openFaqId()===faq.id" class="flex w-full items-center justify-between gap-3 p-4 text-left font-medium text-gray-800">
+              <span>{{ faq.question }}</span><span aria-hidden="true" class="text-gray-400">{{ openFaqId()===faq.id?'−':'+' }}</span>
             </button>
-            @if (openFaqId() === faq.id) {
-              <div class="p-4 border-t border-gray-200">
-                <p class="text-gray-600 whitespace-pre-wrap">{{ faq.answer }}</p>
-                <div class="mt-4 flex justify-end gap-2">
-                  <button (click)="openEditFaqModal(faq)" class="px-3 py-1 text-sm font-medium text-indigo-600 bg-indigo-100 rounded-md hover:bg-indigo-200">Edit</button>
-                  <button (click)="deleteFaq(faq.id)" class="px-3 py-1 text-sm font-medium text-red-600 bg-red-100 rounded-md hover:bg-red-200">Delete</button>
+            @if(openFaqId()===faq.id) {
+              <div class="border-t p-4">
+                <p class="whitespace-pre-wrap text-sm leading-relaxed text-gray-600">{{ faq.answer }}</p>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs text-gray-500">Display order {{ faq.displayOrder }}</span>
+                  <div class="flex gap-2">
+                    @if(deletingFaq()===faq.id) {
+                      <button type="button" [disabled]="savingFaq()" (click)="deletingFaq.set(null)" class="rounded border px-3 py-2 text-sm">Cancel</button>
+                      <button type="button" [disabled]="savingFaq()" (click)="deleteFaq(faq.id)" class="rounded bg-red-600 px-3 py-2 text-sm text-white">Confirm removal</button>
+                    } @else {
+                      <button type="button" [disabled]="savingFaq()" (click)="openEditFaqModal(faq)" class="rounded bg-indigo-50 text-indigo-700 px-3 py-2 text-sm">Edit</button>
+                      <button type="button" [disabled]="savingFaq()" (click)="deletingFaq.set(faq.id)" class="rounded bg-red-50 text-red-700 px-3 py-2 text-sm">Remove</button>
+                    }
+                  </div>
                 </div>
               </div>
             }
           </div>
-        } @empty {
-          <p class="text-center text-gray-500 py-8">No FAQs have been added yet.</p>
-        }
-      </div>
-    </div>
+        } @empty { <p class="py-6 text-sm text-gray-500 text-center">No FAQs published yet.</p> }
+      }
+    </section>
   }
 </div>
 
-<!-- Add/Edit FAQ Modal -->
-@if (showFaqModal()) {
-  @let isEdit = !!editingFaq();
-  <div class="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto">
-    <div class="fixed inset-0 bg-black bg-opacity-50" (click)="closeFaqModal()"></div>
-    <div class="relative bg-white rounded-lg shadow-xl w-full max-w-lg p-6 m-4">
-      <h3 class="text-lg font-medium leading-6 text-gray-900">{{ isEdit ? 'Edit FAQ' : 'Add New FAQ' }}</h3>
-      <div class="mt-4 space-y-4">
-        <div>
-          <label for="faq-question" class="block text-sm font-medium text-gray-700">Question</label>
-          <input type="text" id="faq-question" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-            [value]="faqFormData().question"
-            (input)="updateFaqFormData('question', $event.target.value)">
-        </div>
-        <div>
-          <label for="faq-answer" class="block text-sm font-medium text-gray-700">Answer</label>
-          <textarea id="faq-answer" rows="5" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-            [value]="faqFormData().answer"
-            (input)="updateFaqFormData('answer', $event.target.value)"></textarea>
-        </div>
-        @if(faqFormError()) {
-          <p class="text-sm text-red-600">{{ faqFormError() }}</p>
-        }
-      </div>
-      <div class="mt-6 flex justify-end gap-3">
-        <button type="button" (click)="closeFaqModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50">Cancel</button>
-        <button type="button" (click)="saveFaq()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700">{{ isEdit ? 'Update FAQ' : 'Save FAQ' }}</button>
+@if(showFaqModal()) {
+  <div class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="faq-heading">
+    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl space-y-4">
+      <h3 id="faq-heading" class="text-xl font-semibold text-gray-900">{{ editingFaq()?'Edit FAQ':'New FAQ' }}</h3>
+      <label class="block text-sm font-medium text-gray-700">Question
+        <input type="text" maxlength="300" [value]="faqFormData().question" [disabled]="savingFaq()"
+          (input)="updateFaqFormData('question',$event.target.value)" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5">
+      </label>
+      <label class="block text-sm font-medium text-gray-700">Answer
+        <textarea rows="5" maxlength="5000" [value]="faqFormData().answer" [disabled]="savingFaq()"
+          (input)="updateFaqFormData('answer',$event.target.value)" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5"></textarea>
+      </label>
+      <label class="block text-sm font-medium text-gray-700">Display order
+        <input type="number" min="0" max="100000" step="1" [value]="faqFormData().displayOrder" [disabled]="savingFaq()" (input)="changeOrder($event.target.value)"
+          class="mt-1 w-32 rounded-md border border-gray-300 px-3 py-2">
+      </label>
+      @if(faqFormError()) { <p role="alert" class="text-sm text-red-600">{{ faqFormError() }}</p> }
+      <div class="flex justify-end gap-3">
+        <button type="button" [disabled]="savingFaq()" (click)="closeFaqModal()" class="rounded-md border px-4 py-2 text-sm">Cancel</button>
+        <button type="button" [disabled]="savingFaq()" (click)="saveFaq()" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white disabled:opacity-50">{{ savingFaq()?'Saving…':'Publish FAQ' }}</button>
       </div>
     </div>
   </div>

@@ -1154,7 +1154,7 @@ The existing authenticated member Socket.IO room still receives chat:changed on 
 
 The mobile app reconciles message and notice read state using the existing HTTP endpoints. POST /api/community/conversations/:peer/read marks specified incoming messages. Once the conversation is caught up, the client obtains unread message notices from that peer, verifies the conversation unread count is zero, and calls POST /api/community/notices/read with the captured IDs. Other notice kinds and peers remain untouched. The current hosted server supports those requests before redeployment; the updated server additionally provides unreadCount and notice:changed.
 
-Deploy the current backend build and restart the existing service to enable the additive count and notification event. Existing WebSocket proxy settings apply. Foreground clients on older deployments still refresh notifications every 15 seconds while connected and every six seconds when disconnected. Background/terminated-app OS push delivery is pending. Run the [optimistic chat and notification acceptance scenario](test/README.md#verify-optimistic-chat-and-notifications).
+Deploy the current backend build and restart the existing service to enable the additive count and notification event. Existing WebSocket proxy settings apply. Foreground clients on older deployments still refresh notifications every 15 seconds while connected and every six seconds when disconnected. Android background push delivery is implemented through Firebase Cloud Messaging, once the server credentials and migration below are deployed. Run the [optimistic chat and notification acceptance scenario](test/README.md#verify-optimistic-chat-and-notifications).
 
 ## Role-change semantics
 
@@ -1177,3 +1177,19 @@ Matching-answer writes lock the same member while validating the currently assig
 After commit, affected member rooms receive notice:changed and matching:changed (payload {peerId: "<changing member ID>"}). Matched peers also receive matching:changed after matching answers are saved or deleted. These signals trigger authenticated HTTP reconciliation; the public response does not expose private answer values. The existing notice unreadCount reflects removed notices.
 
 No schema migration or new environment variable is required. Redeploy the compiled backend to enable the policy. The local integration test used six disposable members and covered both directions of unmatched swipes, same-role retries, retained matches and chat, unrelated notices, unchanged swipe usage, rediscovery and score recalculation. Test accounts were deactivated. See [Postman role-change acceptance](test/README.md#verify-role-change-with-disposable-members).
+
+
+## Firebase Cloud Messaging (Android)
+
+The Android app registers a device token for the authenticated member using `PUT /api/community/push-devices` with `{"token":"…","previousToken":"…"}` (the second value is optional). `DELETE /api/community/push-devices` removes the current member's token. Both succeed with HTTP 204. Token changes replace the old token and account deletion cascades to device registrations.
+
+New persisted chat, match, like and Super Like notices trigger data-only FCM messages with generic notification copy. The client checks the recipient before displaying a notification, then opens the authenticated inbox when tapped. Socket.IO and the stored inbox remain authoritative. FCM failures do not affect successful messages or swipes. Invalid registration tokens are removed automatically.
+
+For EC2, enable the Firebase Cloud Messaging API (HTTP v1) in the `match-ea4b2` Firebase project and provision a service account with Firebase Cloud Messaging API Admin access. Save the service account JSON to a protected path on the server, readable by the service user. Add to `backend/.env`:
+
+```dotenv
+FIREBASE_PROJECT_ID=match-ea4b2
+GOOGLE_APPLICATION_CREDENTIALS=/etc/newfyndr/firebase-service-account.json
+```
+
+Use Node.js 22 or newer with the installed Firebase Admin SDK. Run `npm ci`, `npm run deploy:migration`, `npm run build`, then restart `newfyndr.service`. The new migration is `20261220000200_push_devices`. `GET /api/health` advertises `pushNotifications` and `pushDelivery`; the latter indicates credentials are configured, while a real device delivery verifies access. The service account private key belongs only on the backend.

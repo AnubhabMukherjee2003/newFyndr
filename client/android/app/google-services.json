@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "466206329887",
+    "project_id": "match-ea4b2",
+    "storage_bucket": "match-ea4b2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:466206329887:android:4c0d7d3cfe868ea060d92a",
+        "android_client_info": {
+          "package_name": "in.matchapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCq6qkAj1YDuhwsVmcNxywawvZhSp4H7vQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

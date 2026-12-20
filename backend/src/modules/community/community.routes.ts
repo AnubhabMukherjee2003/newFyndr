@@ -7,9 +7,36 @@ import { prisma } from "../../lib/prisma";
 import { authenticate } from "../../middleware/auth";
 import { AppError } from "../../middleware/errorHandler";
 import { resolveEffectivePlan } from "../admin/membership";
+import { pushNotice } from "./push";
 
 const router = Router();
 router.use(authenticate);
+const pushToken = z.string().trim().min(20).max(4096);
+router.put("/push-devices", async (req, res) => {
+  if (req.user!.role !== "USER") throw new AppError(403, "Only members can register notification devices.");
+  const {token, previousToken} = z.object({
+    token: pushToken,
+    previousToken: pushToken.optional(),
+  }).parse(req.body);
+  const userId = req.user!.userId;
+  await prisma.$transaction(async tx => {
+    if (previousToken && previousToken !== token) {
+      await tx.pushDevice.deleteMany({where: {token: previousToken, userId}});
+    }
+    await tx.pushDevice.upsert({
+      where: {token},
+      create: {token, userId},
+      update: {userId, updatedAt: new Date()},
+    });
+  });
+  res.status(204).end();
+});
+router.delete("/push-devices", async (req, res) => {
+  const {token} = z.object({token: pushToken}).parse(req.body);
+  await prisma.pushDevice.deleteMany({where: {token, userId: req.user!.userId}});
+  res.status(204).end();
+});
+
 const attachmentFields = {filename: true, mime: true, size: true} as const;
 const ids = z.object({ ids: z.array(z.string().min(1)).min(1).max(100) });
 async function requireMatch(userId: string, peer: string) {
@@ -135,7 +162,10 @@ router.post("/conversations/:peer/messages", async (req, _res, next) => {
     const info = meta && {filename: meta.filename, mime: meta.mime, size: meta.size};
     return {msg: {...row, attachment: info}, created: created.count > 0};
   });
-  if (data.created) req.app.emit("chat:changed", senderId, recipientId);
+  if (data.created) {
+    req.app.emit("chat:changed", senderId, recipientId);
+    pushNotice(recipientId, "message");
+  }
   res.status(201).json({ ...data.msg, mine: true });
 });
 router.post("/conversations/:peer/read", async (req, res) => {

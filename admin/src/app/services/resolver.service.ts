@@ -375,7 +375,7 @@ export class ResolverService {
   // =========================
   // CMS – TERMS / PRIVACY
   // =========================
-  getCmsPage(slug: 'terms' | 'privacy'): Observable<any> {
+  getCmsPage(slug: 'terms' | 'privacy' | 'auth-notice'): Observable<any> {
     return this.http.get(`${this.apiURL}/admin/cms/pages/${slug}`);
   }
 

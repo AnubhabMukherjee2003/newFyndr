@@ -1,5 +1,6 @@
-package com.fyndr
+package `in`.matchapp
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -13,6 +14,7 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    MatchPushState.rememberOpen(this, intent)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
 
     val content = findViewById<View>(android.R.id.content)
@@ -37,6 +39,22 @@ class MainActivity : ReactActivity() {
       view.onApplyWindowInsets(insets)
     }
     content.requestApplyInsets()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    MatchPushState.foreground = true
+  }
+
+  override fun onPause() {
+    MatchPushState.foreground = false
+    super.onPause()
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    MatchPushState.rememberOpen(this, intent)
   }
 
   /**

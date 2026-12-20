@@ -1,6 +1,6 @@
 // @refresh reset
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, DeviceEventEmitter, Pressable, StyleSheet, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api from '../services/api';
@@ -59,9 +59,11 @@ export default function NotificationCenter({active, peer, viewingInbox, onOpen, 
       if (live) setMatchingVersion(version=>version+1);
     });
     trigger.current = () => {void stop.refresh();};
+    const push = DeviceEventEmitter.addListener('MatchPushChanged', () => {void stop.refresh();});
     return ()=>{
       live = false;
       trigger.current = ()=>{};
+      push.remove();
       stop();
     };
   }, [enabled]);

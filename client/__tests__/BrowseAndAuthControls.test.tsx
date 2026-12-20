@@ -10,7 +10,12 @@ import {isIdentityReturn} from '../src/navigation/identityReturn';
 import {activeFilterCount, filterOptions, includesPerson} from '../src/services/peopleQuery';
 
 const mockReset=jest.fn();
-jest.mock('@react-navigation/native', () => ({useNavigation: () => ({canGoBack: () => false,reset:mockReset})}));
+const mockNavigate=jest.fn();
+jest.mock('../src/services/content',()=>({
+  ...jest.requireActual('../src/services/content'),
+  content:{page:async()=>({slug:'auth-notice',title:'Notice',content:'Admin-managed notice',updatedAt:'2026-12-20'})},
+}));
+jest.mock('@react-navigation/native', () => ({useNavigation: () => ({canGoBack: () => false,reset:mockReset,navigate:mockNavigate})}));
 jest.mock('../src/components/Screen', () => ({children}: {children: React.ReactNode}) => children);
 
 it.each([['login', LoginScreen], ['signup', SignupScreen]] as const)(
@@ -91,4 +96,17 @@ it('accepts only the fixed verification return link',()=>{
   expect(isIdentityReturn('match://identity-verification?verified=true')).toBe(false);
   expect(isIdentityReturn('match://identity-verification/other')).toBe(false);
   expect(isIdentityReturn('https://example.invalid/identity-verification')).toBe(false);
+});
+
+
+it.each([LoginScreen,SignupScreen])('opens published policy pages before authentication',async(Form)=>{
+  let tree!:renderer.ReactTestRenderer;
+  mockNavigate.mockClear();
+  await act(async()=>{tree=renderer.create(<Form/>);});
+  const terms=tree.root.findAll(node=>node.props.accessibilityRole==='link' && typeof node.props.onPress==='function')[0];
+  expect(terms).toBeDefined();
+  await act(async()=>terms.props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('ContentScreen',{kind:'terms',fromAuth:true});
+  expect(tree.root.findAll(node=>node.props.children==='Admin-managed notice').length).toBeGreaterThan(0);
+  await act(async()=>tree.unmount());
 });

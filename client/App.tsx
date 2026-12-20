@@ -3,7 +3,8 @@ import React, {useCallback,useEffect,useRef,useState} from 'react';
 import NotificationCenter from './src/components/NotificationCenter';
 import type {Notice} from './src/services/notices';
 import api from './src/services/api';
-import {Linking} from 'react-native';
+import {AppState, DeviceEventEmitter, Linking} from 'react-native';
+import {pushBridge} from './src/services/pushNotifications';
 import {isIdentityReturn} from './src/navigation/identityReturn';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -11,7 +12,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
 
 export default function App() {
-  const [screen,setScreen] = useState<{name:string;peer?:string}>({name:'Splash'});
+  const [screen,setScreen] = useState<{name:string;peer?:string;fromAuth?:boolean}>({name:'Splash'});
   const pendingIdentityReturn=useRef(false);
   const openingIdentity=useRef(false);
   const openPendingIdentity=useCallback(async()=>{
@@ -51,7 +52,8 @@ export default function App() {
     const route = navigationRef.getCurrentRoute();
     if (route) {
       const peer = route.name === 'MessagesScreen' ? (route.params as {peer?:string}|undefined)?.peer : undefined;
-      setScreen(old=>old.name === route.name && old.peer === peer ? old : {name:route.name,peer});
+      const fromAuth = route.name === 'ContentScreen' && (route.params as {fromAuth?:boolean}|undefined)?.fromAuth === true;
+      setScreen(old=>old.name === route.name && old.peer === peer && old.fromAuth === fromAuth ? old : {name:route.name,peer,fromAuth});
     }
     void openPendingIdentity();
   },[openPendingIdentity]);
@@ -61,7 +63,30 @@ export default function App() {
       navigationRef.navigate('MessagesScreen',{peer:notice.actorId,name:notice.name});
     } else navigationRef.navigate('NotificationsScreen');
   },[]);
-  const active = !['Splash','Onboarding','LoginScreen','SignupScreen','OnboardingReason','CreateProfileScreen'].includes(screen.name);
+  const active = !screen.fromAuth && !['Splash','Onboarding','LoginScreen','SignupScreen','OnboardingReason','CreateProfileScreen'].includes(screen.name);
+  useEffect(() => {
+    const bridge = pushBridge();
+    if (!active || !bridge) return;
+    let live = true;
+    async function openInbox() {
+      const user = await api.getUser();
+      const registration = await bridge!.getRegistration();
+      if (live && user?.id && registration.owner === user.id && navigationRef.isReady() &&
+          await bridge!.consumeOpen() && live) {
+        navigationRef.navigate('NotificationsScreen');
+      }
+    }
+    function resume() {
+      void api.syncPushDevice();
+      void openInbox().catch(() => {});
+    }
+    resume();
+    const state = AppState.addEventListener('change', next => {if (next === 'active') resume();});
+    const token = DeviceEventEmitter.addListener('MatchPushTokenChanged', () => {void api.syncPushDevice();});
+    const opened = DeviceEventEmitter.addListener('MatchPushOpened', () => {void openInbox().catch(() => {});});
+    return () => {live = false; state.remove(); token.remove(); opened.remove();};
+  }, [active]);
+
   return (
     <SafeAreaProvider>
       <NotificationCenter active={active} peer={screen.peer} viewingInbox={screen.name==='NotificationsScreen'} onOpen={openNotice}>

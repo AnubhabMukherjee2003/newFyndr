@@ -1,6 +1,7 @@
 import {browseCache, type Validator} from './browseCache';
 import {ChatOutbox, type ChatMessage} from './chatOutbox';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {clearPushRegistration, pushBridge, requestPushPermission} from './pushNotifications';
 
 import {API_BASE_URL} from './mobileConfig';
 
@@ -188,6 +189,8 @@ export class HttpError extends Error {
 
 class ApiService {
   private sessionEpoch = 0;
+  private pushSync?: {epoch: number; promise: Promise<void>};
+  private registeredPush?: {epoch: number; token: string};
   private refreshing?: {epoch: number; promise: Promise<string>};
   onSessionExpired?: () => void;
   private token: string | null = null;
@@ -232,10 +235,62 @@ class ApiService {
   }
 
   async clearAuth(): Promise<void> {
+    const accessToken = this.token;
     this.sessionEpoch++;
+    this.registeredPush = undefined;
     this.token = null;
     this.chatOutbox.reset();
+    const pushToken = await clearPushRegistration();
+    if (pushToken && accessToken) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      void fetch(API_BASE_URL + '/api/community/push-devices', {
+        method: 'DELETE',
+        headers: {'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json'},
+        body: JSON.stringify({token: pushToken}),
+        signal: controller.signal,
+      }).catch(() => {}).finally(() => clearTimeout(timeout));
+    }
     await Promise.all([browseCache.reset(), AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, TRUST_BOARD_KEY])]);
+  }
+
+  // Run registration outside startup and serialize it across account switches.
+  async syncPushDevice(): Promise<void> {
+    const bridge = pushBridge();
+    if (!bridge) return;
+    const epoch = this.sessionEpoch;
+    if (this.pushSync) {
+      if (this.pushSync.epoch === epoch) return this.pushSync.promise;
+      await this.pushSync.promise;
+      if (this.sessionEpoch !== epoch) return;
+      return this.syncPushDevice();
+    }
+    const promise = (async () => {
+      try {
+        const user = await this.getUser();
+        if (!user?.id || !await this.getToken() || this.sessionEpoch !== epoch) return;
+        const token = await bridge.getToken();
+        if (!token || this.sessionEpoch !== epoch || !await requestPushPermission()) return;
+        const previous = await bridge.getRegistration();
+        if (this.sessionEpoch !== epoch) return;
+        if (this.registeredPush?.epoch === epoch && this.registeredPush.token === token &&
+            previous.owner === user.id && previous.token === token) return;
+        await this.sessionJson('/api/community/push-devices', {
+          method: 'PUT',
+          body: JSON.stringify({token, previousToken: previous.owner === user.id ? previous.token ?? undefined : undefined}),
+        });
+        if (this.sessionEpoch !== epoch) return;
+        await bridge.setRegistration(user.id, token);
+        if (this.sessionEpoch !== epoch) return;
+        this.registeredPush = {epoch, token};
+        if (__DEV__) console.info('[FCM] Notification device registered with backend');
+      } catch (error) {
+        if (__DEV__) console.info('[FCM] Device registration pending', error instanceof HttpError ? error.status : 'unavailable');
+      }
+    })();
+    this.pushSync = {epoch, promise};
+    try { await promise; }
+    finally { if (this.pushSync?.promise === promise) this.pushSync = undefined; }
   }
 
   async isAuthenticated(): Promise<boolean> {
@@ -324,7 +379,8 @@ class ApiService {
     const headers = new Headers(options.headers);
     if (validator?.tag && validator.previous !== undefined) headers.set('If-None-Match', validator.tag);
     if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-    const useSession = !endpoint.startsWith('/api/auth/') && !headers.has('Authorization');
+    const publicContent = endpoint.startsWith('/api/cms/pages/') || endpoint === '/api/faqs';
+    const useSession = !endpoint.startsWith('/api/auth/') && !publicContent && !headers.has('Authorization');
     const response = await this.sessionRequest(useSession, epoch, async token => {
       if (token) headers.set('Authorization', 'Bearer ' + token);
       const result = await fetch(API_BASE_URL + endpoint, {...options, headers, credentials: 'include'});

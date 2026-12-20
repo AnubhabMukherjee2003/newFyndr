@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import SettingsScreen from '../screens/SettingsScreen';
+import ContentScreen from '../screens/ContentScreen';
 import PlansScreen from '../screens/PlansScreen';
 import SubscriptionHistoryScreen from '../screens/SubscriptionHistoryScreen';
 import ChatListsScreen from '../screens/ChatListsScreen';
@@ -26,6 +27,7 @@ export default function AppNavigator() {
   return (
     <Stack.Navigator initialRouteName="Splash" id="RootStack" screenOptions={{ headerShown: false }}>
       <Stack.Screen name="SettingsScreen" component={SettingsScreen}/>
+      <Stack.Screen name="ContentScreen" component={ContentScreen}/>
       <Stack.Screen name="PlansScreen" component={PlansScreen}/>
       <Stack.Screen name="SubscriptionHistoryScreen" component={SubscriptionHistoryScreen}/>
       <Stack.Screen name="ChatListsScreen" component={ChatListsScreen}/>

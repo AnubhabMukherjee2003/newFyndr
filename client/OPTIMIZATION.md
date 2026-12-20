@@ -23,7 +23,7 @@ The local backend returns a versioned image link for uploaded JPEG, PNG and WebP
 
 ## Testing the community features locally
 
-The Android USB test build uses application ID `com.fyndr.localtest` and Metro on 8082 through `adb reverse`. Set MATCH_USB_TEST=1 when intentionally testing a local API on port 4092. The usual hosted development configuration and the normal Match release use the origin in mobileConfig.ts. The community menus appear when the connected API advertises the feature in `GET /api/health`.
+The Android USB test build uses application ID `in.matchapp.localtest` and Metro on 8082 through `adb reverse`. Set MATCH_USB_TEST=1 when intentionally testing a local API on port 4092. The usual hosted development configuration and the normal Match release use the origin in mobileConfig.ts. The community menus appear when the connected API advertises the feature in `GET /api/health`.
 
 - Discover uses the role assignments configured in admin. Assign two roles to each other, create one member in each role and fill their profiles. A percentage needs a weighted requirement and comparable answers on both profiles.
 - One member's Like or Super Like appears under **Matches → Who liked me** for the recipient. Liking back creates a match and enables chat. Sending a message updates the recipient's conversation and notification inbox. Rewind applies to the latest unmatched swipe when allowed by the plan.

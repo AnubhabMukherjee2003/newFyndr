@@ -4,6 +4,7 @@ import { AppError } from "../../middleware/errorHandler";
 import { candidateScoreSelect, scoreForViewer, viewerScoreSelect } from "../../domain/matching/profileScore";
 import { resolveEffectivePlan } from "../admin/membership";
 import { exceedsDailyLimit } from "../admin/membership.rules";
+import { pushNotice } from "../community/push";
 
 export const publicPerson = {
   id: true,
@@ -21,7 +22,7 @@ async function swipe(
   superLike = false
 ) {
   if (userId === targetId) throw new AppError(400, "Choose another profile");
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Lock both members in the same order so simultaneous reciprocal likes produce one match.
     const active = await tx.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT id FROM "User" WHERE id IN (${userId}, ${targetId}) AND "isActive" ORDER BY id FOR UPDATE`
@@ -83,6 +84,11 @@ async function swipe(
     }
     return { matched, passed: type === "PASS", counted: true };
   });
+  if (result.counted && type === "LIKE") {
+    pushNotice(targetId, result.matched ? "match" : superLike ? "super_like" : "like");
+    if (result.matched) pushNotice(userId, "match");
+  }
+  return result;
 }
 
 export const like = (userId: string, target: string) =>

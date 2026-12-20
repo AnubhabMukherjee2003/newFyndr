@@ -24,6 +24,7 @@ export type RootStackParamList = {
     SubscriptionHistoryScreen: undefined;
     PlansScreen: undefined;
     SettingsScreen: undefined;
+    ContentScreen: {kind:import('../services/content').ContentKind;fromAuth?:boolean};
     ChatListsScreen: {view: 'likes'} | undefined;
     EditProfileScreen: undefined;
     SwipeScreen: { profiles: any[]; initialIndex?: number } | undefined;

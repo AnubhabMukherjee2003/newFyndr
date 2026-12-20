@@ -79,6 +79,7 @@ model User {
   messagesSent         ChatMessage[]      @relation("MessageSender")
   messagesReceived     ChatMessage[]      @relation("MessageRecipient")
   notices              Notice[]
+  pushDevices          PushDevice[]
   assets               ProfileAsset[]
   swipeEvents          SwipeEvent[]
   profilePhotoUrl      String?
@@ -246,6 +247,16 @@ model Notice {
   @@index([userId, createdAt])
 }
 
+model PushDevice {
+  token     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
 model ProfileAsset {
   id String @id @default(cuid())
   ownerId String
@@ -336,4 +347,20 @@ model MembershipPayment {
   expiresAt DateTime
   paidAt DateTime?
   @@index([userId,createdAt])
+}
+
+model CmsPage {
+  slug String @id
+  title String
+  content String
+  updatedAt DateTime @updatedAt
+}
+
+model Faq {
+  id Int @id @default(autoincrement())
+  question String
+  answer String
+  displayOrder Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@index([displayOrder,id])
 }

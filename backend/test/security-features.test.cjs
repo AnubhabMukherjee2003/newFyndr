@@ -123,3 +123,65 @@ test('Razorpay payment detail must be captured in full and not refunded',()=>{
   for(const changed of [{status:'authorized'},{captured:false},{amount:1},{currency:'USD'},{amount_refunded:1},{id:'pay_other'}])
     assert.equal(confirmedCapture({...payment,...changed},'pay_example',49900),false);
 });
+
+
+test('FCM devices rotate and can only be removed by the current member', async () => {
+  const express = require('express');
+  const jwt = require('jsonwebtoken');
+  const prismaModule = require('../dist/lib/prisma.js');
+  const {env} = require('../dist/config/env.js');
+  const router = require('../dist/modules/community/community.routes.js').default;
+  const {errorHandler} = require('../dist/middleware/errorHandler.js');
+  const devices = new Map();
+  const pushDevice = {
+    async upsert({where, create, update}) {
+      const row = devices.get(where.token);
+      devices.set(where.token, row ? {...row, ...update} : create);
+    },
+    async deleteMany({where}) {
+      const row = devices.get(where.token);
+      if (row?.userId === where.userId) devices.delete(where.token);
+    },
+  };
+  const original = prismaModule.prisma;
+  prismaModule.prisma = {
+    user: {findUnique: async () => ({isActive: true})},
+    pushDevice,
+    $transaction: async work => work({pushDevice}),
+  };
+  const app = express();
+  app.use(express.json());
+  app.use('/api/community', router);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/community/push-devices';
+  const tokenA = 'fake-fcm-registration-token-a';
+  const tokenB = 'fake-fcm-registration-token-b';
+  const request = (userId, method, body) => fetch(url, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(userId ? {Authorization: 'Bearer ' + jwt.sign({userId, role:'USER'}, env.JWT_ACCESS_SECRET, {expiresIn:'5m'})} : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  try {
+    assert.equal((await request(null, 'PUT', {token: tokenA})).status, 401);
+    assert.equal((await request('a', 'PUT', {token:'short'})).status, 400);
+    assert.equal((await request('a', 'PUT', {token: tokenA})).status, 204);
+    assert.equal((await request('a', 'PUT', {token: tokenA})).status, 204);
+    assert.equal(devices.size, 1);
+    assert.equal((await request('a', 'PUT', {token: tokenB, previousToken: tokenA})).status, 204);
+    assert.equal(devices.has(tokenA), false);
+    assert.equal(devices.get(tokenB).userId, 'a');
+    assert.equal((await request('b', 'PUT', {token: tokenB})).status, 204);
+    assert.equal((await request('a', 'DELETE', {token: tokenB})).status, 204);
+    assert.equal(devices.get(tokenB).userId, 'b');
+    assert.equal((await request('b', 'DELETE', {token: tokenB})).status, 204);
+    assert.equal(devices.size, 0);
+  } finally {
+    prismaModule.prisma = original;
+    await new Promise(resolve => server.close(resolve));
+  }
+});

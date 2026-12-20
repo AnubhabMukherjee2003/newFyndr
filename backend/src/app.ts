@@ -1,7 +1,9 @@
 import {catalog,catalogAdmin} from "./modules/admin/catalog";
 import {payments,paymentWebhook} from "./modules/payments/payments.routes";
 import {members} from "./modules/admin/members";
+import {cmsPages,publicFaqs,adminCmsPages,adminFaqs} from "./modules/content/content.routes";
 import community from "./modules/community/community.routes";
+import {pushConfigured} from "./modules/community/push";
 import media from "./modules/community/media.routes";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -36,6 +38,10 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 app.use("/api/admin/operations", members);
+app.use("/api/cms/pages",cmsPages);
+app.use("/api/faqs",publicFaqs);
+app.use("/api/admin/cms/pages",adminCmsPages);
+app.use("/api/admin/faqs",adminFaqs);
 app.use("/api/admin/catalog", catalogAdmin);
 app.use("/api/catalog/payments",payments);
 app.use("/api/catalog", catalog);
@@ -51,7 +57,7 @@ app.use("/api/admin/modules", adminModuleRoutes);
 app.use("/api/feed",         feedRoutes);
 app.use("/api/interactions", interactionsRoutes);
 app.get("/api/health", (req, res) => {
-  res.status(200).json({ status: "ok", features: {community: true} });
+  res.status(200).json({ status: "ok", features: {community: true, pushNotifications: true, pushDelivery: pushConfigured} });
 });
 app.use(errorHandler);
 
