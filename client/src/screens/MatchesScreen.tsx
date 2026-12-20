@@ -10,6 +10,7 @@ import {watchChat} from '../services/chatSocket';
 import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import MainHeader from '../components/MainHeader';
+import {useNotifications} from '../components/NotificationCenter';
 import DiscoverCard from '../components/DiscoverCard';
 import {ToolButton} from '../components/BrowseControls';
 import Screen from '../components/Screen';
@@ -22,6 +23,7 @@ import {RootStackParamList} from '../navigation/types';
 
 export default function MatchesScreen() {
   const community = useCommunityAvailable();
+  const {matchingVersion} = useNotifications();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filters,setFilters]=useState<PeopleQuery>({});
   const [rows, setRows] = useState<Match[]>([]);
@@ -43,7 +45,7 @@ export default function MatchesScreen() {
       } catch { if (live) setUnread(undefined); }
     });
     return () => {live = false; stop();};
-  }, [community, attempt]));
+  }, [community, attempt, matchingVersion]));
   const forceRefresh = useRef(false);
   function refresh() {forceRefresh.current = true; setAttempt(a => a + 1);}
   useFocusEffect(useCallback(() => {
@@ -57,7 +59,7 @@ export default function MatchesScreen() {
     matching.matches(force).then(list => {if (live) setRows(list);}).catch(e => {if (live) setError(saved ? 'Showing saved matches. ' + message(e) : message(e));})
       .finally(() => {if (live) setBusy(false);});
     return () => {live = false;};
-  }, [attempt]));
+  }, [attempt, matchingVersion]));
   const options = React.useMemo(() => filterOptions(rows.map(({receiver}) => ({person: receiver, role: receiver.roleSchema?.roleName}))), [rows]);
   const filtered = !!filters.search?.trim() || activeFilterCount(filters) > 0;
   return <Screen><FlatList numColumns={2} columnWrapperStyle={{justifyContent:'space-between'}} keyboardShouldPersistTaps="handled" refreshing={busy && rows.length > 0} onRefresh={() => {if (!busy) refresh();}} contentContainerStyle={form.page} data={rows.filter(r=>includesPerson(r.receiver,r.receiver.roleSchema?.roleName,r.createdAt,filters))} keyExtractor={row => row.id}

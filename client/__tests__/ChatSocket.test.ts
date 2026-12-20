@@ -74,3 +74,16 @@ it('reconciles notification events and checks older servers while the socket is 
   await jest.advanceTimersByTimeAsync(15000);
   expect(refresh).toHaveBeenCalledTimes(3);
 });
+
+it('forwards a role matching change to the shared foreground listener', async () => {
+  jest.useFakeTimers();
+  const {emit} = mockConnection();
+  const refresh = jest.fn().mockResolvedValue(undefined);
+  const changed = jest.fn();
+  const stop = watchChat(refresh, undefined, true, changed);
+  emit('matching:changed', {peerId:'changed-member'});
+  expect(changed).toHaveBeenCalledWith('changed-member');
+  stop();
+  emit('matching:changed', {peerId:'changed-member'});
+  expect(changed).toHaveBeenCalledTimes(1);
+});

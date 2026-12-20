@@ -1146,3 +1146,7 @@ The mobile UI has one initial loader, a compact expandable current-plan card, or
 ## Related mobile release follow-up
 
 The active membership and checkout contracts remain as described in the implementation follow-up. The subsequent mobile startup, optimistic chat and unread notification work adds no plan fields or payment requirements. Foreground banners respect the existing membership-based liker identity masking. The latest delivery and test status are maintained in the [mobile implementation plan](implementation_plan_client.md#startup-chat-queue-and-notifications-follow-up) and [backend README](backend/README.md#foreground-notices-and-optimistic-chat-delivery).
+
+## Role switching and membership usage
+
+The implemented role-change policy resets only unmatched swipes and their associated role data and notices. Mutual matches and chat history remain. Daily swipe and interest limits are based on retained SwipeEvent accounting, including events invalidated for Rewind by role switching. The current membership, price, expiry and payment history are preserved through a role change. See the [role-change semantics](backend/README.md#role-change-semantics) and [test guide](backend/test/README.md#verify-role-change-with-disposable-members).

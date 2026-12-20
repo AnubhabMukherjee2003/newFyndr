@@ -33,7 +33,7 @@ export default function OnboardingReason({navigation}: NativeStackScreenProps<Ro
     setBusy(true);
     setError('');
     try {
-      // Assigning even the current role on the server deletes existing answers.
+      // Continue setup for an unchanged role without reassigning it.
       const current = await api.refreshUser(true);
       if (current.roleSchema?.id !== user.roleSchema?.id) {
         setUser(current);
@@ -47,7 +47,7 @@ export default function OnboardingReason({navigation}: NativeStackScreenProps<Ro
   }
   function choose(role: Role) {
     if (user?.roleSchema && user.roleSchema.id !== role.id) {
-      showDialog('Change role?', 'Changing role clears your role profile fields and matching answers.', [
+      showDialog('Change role?', 'Your role profile fields, matching answers, unmatched incoming and outgoing likes (including Super Likes), and passes will be reset. Mutual matches and chats are kept. Match scores will update using your new answers. Daily swipe usage is retained.', [
         {text: 'Cancel', style: 'cancel'}, {text: 'Change role', style: 'destructive', onPress: () => select(role)},
       ]);
     } else { void select(role); }

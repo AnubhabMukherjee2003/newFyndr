@@ -30,7 +30,7 @@ All authenticated user requests should attach `Authorization: Bearer <accessToke
 |---|---|---|
 | GET | `/api/users/me` | Load the current user's profile and selected role. |
 | PATCH | `/api/users/me` | Update ordinary user profile fields supported by the backend. |
-| POST | `/api/users/me/role` | Set/assign the user's selected role. |
+| POST | `/api/users/me/role` | Assign or change the member’s role and reset unmatched interactions on a true role change. |
 | PUT | `/api/users/me/module-answers` | Create/update normalized answers for the user's RoleModules. |
 | DELETE | `/api/users/me/module-answers/:roleModuleId` | Remove an answer for a particular RoleModule. |
 | GET | `/api/users/:id/public-profile` | Load an allow-listed public profile for a candidate/profile detail page. |
@@ -115,3 +115,9 @@ Home uses the three equally weighted server-backed trust actions (identity, comm
 Implemented concurrent browse-cache restoration and a bounded cached-profile splash wait, with genuine session expiry handling preserved. Text and attachment chat sends now use a session-scoped optimistic queue with pending/sent/read indicators, same-clientKey retry, and one-bubble socket reconciliation. Pending messages survive navigation but not app termination. The notification bell counts unread inbox notices up to 9+; foreground banners open the chat or inbox, dismiss automatically and suppress duplicate banners for the active conversation. Fully read chats clear their own message notices. The hosted Vivo test verified the incoming popup and count sequence 7 → 8 → 6. Current backend redeployment adds unreadCount and immediate notice:changed events for likes, matches, Super Likes and inbox reads. The existing hosted backend continues to work through chat events and polling.
 
 Pending: release-build startup and frame timing, offline queue persistence across process restarts, OS push delivery, live email OTP delivery troubleshooting (the backend accepted requests and invalidated codes immediately after the provider send failed; the specific provider error remains to be checked), and the previously listed Razorpay/Cashfree acceptance items. See [performance plan](client/OPTIMIZATION.md#startup-measurements) and [Postman acceptance](backend/test/README.md#verify-optimistic-chat-and-notifications).
+
+## Member role switching and relationship history
+
+The role-change dialog explains the reset before confirming. Same-role continuation preserves role data. A true change clears role-specific fields, old matching answers, incoming/outgoing unmatched likes and Super Likes, passes and their associated like notices. Reset swipes become unavailable for Rewind, and their quota consumption remains recorded. Existing mutual matches, chat history, attachments, read receipts, identity and membership persist. New role answers and eligibility rules recalculate match scores; earlier unmatched peers can reappear when eligible. Live matching:changed signals refresh affected members' caches and visible surfaces, including matched peers after new questions are answered.
+
+Backend and app implementations and the local disposable-team acceptance passed. The hosted service must be redeployed to use the new policy; no migration is required. See the [role reset contract](backend/README.md#role-change-semantics) and [five-member Postman test](backend/test/README.md#verify-role-change-with-disposable-members).

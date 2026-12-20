@@ -464,7 +464,7 @@ User APIs manage the authenticated user's profile, role selection, and answers.
 | GET | `/api/users/me` | Get the current authenticated user's profile. |
 | PATCH | `/api/users/me` | Update ordinary profile information. |
 | POST, DELETE | `/api/users/me/profile-photo` | Set a profile photo using `profilePhotoUrl`, or clear it. |
-| POST | `/api/users/me/role` | Assign a Finder role to the current user. |
+| POST | `/api/users/me/role` | Assign or change the current member’s role; a genuine change resets unmatched interactions and role-specific data. |
 | POST | `/api/users/me/modules` | Legacy compatibility batch answer endpoint. |
 | DELETE | `/api/users/me/modules/:id` | Legacy compatibility answer removal endpoint. |
 | PUT | `/api/users/me/module-answers` | Create or update normalized module answers in a batch. |
@@ -474,7 +474,7 @@ User APIs manage the authenticated user's profile, role selection, and answers.
 **Behind the scenes:**
 
 - The current-user endpoints derive the user identity from the authenticated request rather than trusting a client-supplied user ID.
-- Role assignment associates the user with a selected Role Schema.
+- Role assignment associates the user with a selected Role Schema. Reassigning the same active role is idempotent. A change removes previous role answers, profile fields and unmatched swipes as described in [role-change semantics](#role-change-semantics).
 - The onboarding and answer APIs work with Role Module records.
 - Normalized answers are validated against the user's selected role and the applicable REQUIRE/PROVIDE direction.
 - Public profile responses use an allow-listed DTO so private fields such as email and module answers are not exposed.
@@ -1155,3 +1155,25 @@ The existing authenticated member Socket.IO room still receives chat:changed on 
 The mobile app reconciles message and notice read state using the existing HTTP endpoints. POST /api/community/conversations/:peer/read marks specified incoming messages. Once the conversation is caught up, the client obtains unread message notices from that peer, verifies the conversation unread count is zero, and calls POST /api/community/notices/read with the captured IDs. Other notice kinds and peers remain untouched. The current hosted server supports those requests before redeployment; the updated server additionally provides unreadCount and notice:changed.
 
 Deploy the current backend build and restart the existing service to enable the additive count and notification event. Existing WebSocket proxy settings apply. Foreground clients on older deployments still refresh notifications every 15 seconds while connected and every six seconds when disconnected. Background/terminated-app OS push delivery is pending. Run the [optimistic chat and notification acceptance scenario](test/README.md#verify-optimistic-chat-and-notifications).
+
+## Role-change semantics
+
+POST /api/users/me/role accepts { "roleSchemaId": "<active role ID>" } and returns the same current-user profile contract as before. Reassigning the same active role is idempotent and preserves existing data. An invalid or inactive role is rejected before any reset.
+
+A genuine change locks the member row and performs the following in a transaction:
+
+| Data | Result |
+| --- | --- |
+| Role-specific profileData and UserModuleAnswer records | Clear, then use the new active role's onboarding schema |
+| Unmatched LIKE, Super Like and PASS Interaction rows involving the member | Remove in both directions |
+| Like and Super Like notices for removed interactions | Remove the corresponding notices |
+| SwipeEvent rows for reset interactions | Mark undone to exclude them from Rewind; retain consumption history for daily swipe and interest quotas |
+| Mutual MATCH Interaction rows | Preserve both directions |
+| ChatMessage, ChatAttachment, read receipts, match/message notices | Preserve |
+| Account, identity verification, membership, photo, trust assets | Preserve |
+
+Matching-answer writes lock the same member while validating the currently assigned role. Old-role RoleModule IDs are rejected with HTTP 400. Feed eligibility is recalculated from the new role's assigned targets. Eligible reset peers may reappear; mutual matches stay excluded from Discover and remain accessible in GET /api/interactions/matches. The score uses the current viewer requirements and candidate provider answers. A missing comparable answer yields score null and matchTier BASE.
+
+After commit, affected member rooms receive notice:changed and matching:changed (payload {peerId: "<changing member ID>"}). Matched peers also receive matching:changed after matching answers are saved or deleted. These signals trigger authenticated HTTP reconciliation; the public response does not expose private answer values. The existing notice unreadCount reflects removed notices.
+
+No schema migration or new environment variable is required. Redeploy the compiled backend to enable the policy. The local integration test used six disposable members and covered both directions of unmatched swipes, same-role retries, retained matches and chat, unrelated notices, unchanged swipe usage, rediscovery and score recalculation. Test accounts were deactivated. See [Postman role-change acceptance](test/README.md#verify-role-change-with-disposable-members).

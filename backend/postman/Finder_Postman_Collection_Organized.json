@@ -3457,7 +3457,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Founder role 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Founder role 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleFounderId}}\"\n}",
@@ -3554,7 +3554,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Founder role 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Founder role 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleFounderId}}\"\n}",
@@ -3604,7 +3604,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Employee role 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Employee role 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleEmployeeId}}\"\n}",
@@ -3696,7 +3696,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Employee role 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Employee role 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleEmployeeId}}\"\n}",
@@ -3788,7 +3788,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Employee role 3\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Employee role 3\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleEmployeeId}}\"\n}",
@@ -3880,7 +3880,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Investor role 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Investor role 1\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleInvestorId}}\"\n}",
@@ -3972,7 +3972,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Investor role 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Investor role 2\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleInvestorId}}\"\n}",
@@ -4064,7 +4064,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "F.1 Assign Investor role 3\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "F.1 Assign Investor role 3\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"{{roleInvestorId}}\"\n}",
@@ -4802,7 +4802,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users/me/role",
-            "description": "G.2 Assign unknown role\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.",
+            "description": "G.2 Assign unknown role\nSource: scenario log 2026-12-14. Expected HTTP status is documented in the guide.\n\nAssigning the same active role is idempotent. A genuine change clears old role fields/answers, both-direction unmatched likes/Super Likes/passes and related notices, preserves mutual matches/chat and retains quota usage. Role changes return the current-user profile. Use the separate disposable-member verification folder for the destructive reset test.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roleSchemaId\": \"qa_unknown_role\"\n}",
@@ -8918,6 +8918,1752 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Verify role change and preserve matches (disposable members)",
+      "description": "Use five distinct pre-created and verified disposable members. A starts as Test Founder; M, L, P and I start as Test Investor. Both roles must be active and mutually assigned, with the Investment stage Seed/Pre-seed exact-match module configured. A needs a plan with incoming likes, sufficient swipe and interest quota, and Rewind. Use fresh members with no previous interactions, no concurrent activity, and a small test feed: a genuine role change clears the switching member's previous profile fields, answers and unmatched interactions. Run the folder once in order. Set roleResetTokenA/M/L/P/I using fresh local access token values. It creates one match, one chat message and unmatched interactions, checks same-role idempotency, switches A to Investor and back, verifies both-direction resets, preserved notification/chat/match records and score recalculation. Daily quota accounting is verified by the backend integration test since there is no separate ledger API. Deactivate the disposable members afterward. Observe matching:changed and notice:changed in authenticated WebSocket tabs using folder 10 instructions.",
+      "item": [
+        {
+          "name": "Resolve the active test roles",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/roles",
+            "description": "Use the active Test Founder and Test Investor roles configured with a shared Investment stage module.",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('roleResetReady','no');pm.variables.set('roleResetMemberIds','[]');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Active test roles found\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const rows=pm.response.json();const a=rows.find(r=>r.roleName==='Test Founder');const b=rows.find(r=>r.roleName==='Test Investor');",
+                  "  pm.expect(a).to.exist;pm.expect(b).to.exist;pm.expect(a.id).not.to.eql(b.id);",
+                  "  pm.variables.set('roleResetFounder',a.id);pm.variables.set('roleResetInvestor',b.id);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify disposable member A",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Verify a distinct test member in the expected active role.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Identify disposable member A\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.role).to.eql('USER');",
+                  "  pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetFounder'));",
+                  "  const ids=JSON.parse(pm.variables.get('roleResetMemberIds'));pm.expect(ids).not.to.include(d.id);ids.push(d.id);pm.variables.set('roleResetMemberIds',JSON.stringify(ids));",
+                  "  pm.variables.set('roleResetMemberA',d.id);",
+                  "  const questions=d.roleSchema.roleModules.filter(q=>q.module.name==='Investment stage' && q.module.isActive);",
+                  "  pm.expect(questions).to.have.lengthOf(2);pm.expect(questions.some(q=>q.direction==='REQUIRE')).to.eql(true);pm.expect(questions.some(q=>q.direction==='PROVIDE')).to.eql(true);",
+                  "  questions.forEach(q=>pm.expect(q.module.options.map(o=>o.value)).to.include.members(['seed','pre_seed']));",
+                  "  pm.variables.set('roleResetAnswersA',JSON.stringify({answers:questions.map(q=>({roleModuleId:q.id,value:'seed'}))}));",
+                  "  pm.variables.set('roleResetAlternate',JSON.stringify({answers:questions.map(q=>({roleModuleId:q.id,value:q.direction==='REQUIRE'?'pre_seed':'seed'}))}));",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify disposable member M",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Verify a distinct test member in the expected active role.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenM}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Identify disposable member M\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.role).to.eql('USER');",
+                  "  pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetInvestor'));",
+                  "  const ids=JSON.parse(pm.variables.get('roleResetMemberIds'));pm.expect(ids).not.to.include(d.id);ids.push(d.id);pm.variables.set('roleResetMemberIds',JSON.stringify(ids));",
+                  "  pm.variables.set('roleResetMemberM',d.id);",
+                  "  const questions=d.roleSchema.roleModules.filter(q=>q.module.name==='Investment stage' && q.module.isActive);",
+                  "  pm.expect(questions).to.have.lengthOf(2);pm.expect(questions.some(q=>q.direction==='REQUIRE')).to.eql(true);pm.expect(questions.some(q=>q.direction==='PROVIDE')).to.eql(true);",
+                  "  questions.forEach(q=>pm.expect(q.module.options.map(o=>o.value)).to.include.members(['seed','pre_seed']));",
+                  "  pm.variables.set('roleResetAnswersM',JSON.stringify({answers:questions.map(q=>({roleModuleId:q.id,value:'seed'}))}));",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify disposable member L",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Verify a distinct test member in the expected active role.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenL}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Identify disposable member L\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.role).to.eql('USER');",
+                  "  pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetInvestor'));",
+                  "  const ids=JSON.parse(pm.variables.get('roleResetMemberIds'));pm.expect(ids).not.to.include(d.id);ids.push(d.id);pm.variables.set('roleResetMemberIds',JSON.stringify(ids));",
+                  "  pm.variables.set('roleResetMemberL',d.id);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify disposable member P",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Verify a distinct test member in the expected active role.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenP}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Identify disposable member P\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.role).to.eql('USER');",
+                  "  pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetInvestor'));",
+                  "  const ids=JSON.parse(pm.variables.get('roleResetMemberIds'));pm.expect(ids).not.to.include(d.id);ids.push(d.id);pm.variables.set('roleResetMemberIds',JSON.stringify(ids));",
+                  "  pm.variables.set('roleResetMemberP',d.id);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify disposable member I",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Verify a distinct test member in the expected active role.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenI}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Identify disposable member I\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.role).to.eql('USER');",
+                  "  pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetInvestor'));",
+                  "  const ids=JSON.parse(pm.variables.get('roleResetMemberIds'));pm.expect(ids).not.to.include(d.id);ids.push(d.id);pm.variables.set('roleResetMemberIds',JSON.stringify(ids));",
+                  "  pm.variables.set('roleResetMemberI',d.id);",
+                  "  pm.expect(ids).to.have.lengthOf(5);pm.variables.set('roleResetReady','yes');",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A saves test founder profile fields",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Store ordinary role fields so the reset can be verified.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileData\": {\n    \"Startup name\": \"QA R&D Labs\",\n    \"Team size\": 3\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A saves test founder profile fields\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.profileData['Startup name']).to.eql('QA R&D Labs');pm.expect(d.profileData['Team size']).to.eql(3);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A saves Seed matching answers",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/me/module-answers",
+            "description": "Use the two role-specific Investment stage questions captured during identification.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{roleResetAnswersA}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A saves Seed matching answers\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.moduleAnswers.filter(x=>x.value==='seed').length).to.be.at.least(2);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "M saves Seed matching answers",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/me/module-answers",
+            "description": "Use the two role-specific Investment stage questions captured during identification.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenM}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{roleResetAnswersM}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"M saves Seed matching answers\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.moduleAnswers.filter(x=>x.value==='seed').length).to.be.at.least(2);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "M likes A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/like/{{roleResetMemberA}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenM}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"M likes A\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A likes M and forms a mutual match",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/like/{{roleResetMemberM}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A likes M and forms a mutual match\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(true);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A likes L without a match",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/like/{{roleResetMemberL}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A likes L without a match\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A passes P",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/pass/{{roleResetMemberP}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A passes P\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P passes A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/pass/{{roleResetMemberA}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenP}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"P passes A\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "I Super Likes A without a match",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/super-like/{{roleResetMemberA}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenI}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"I Super Likes A without a match\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "M sends A a test chat message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{roleResetMemberA}}/messages",
+            "description": "Create one chat message inside the established match.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenM}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"QA role change preserved chat\",\n  \"clientKey\": \"{{roleResetMessageKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}",
+                  "pm.variables.set('roleResetMessageKey',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"Saved test message\",()=>{",
+                  "  pm.response.to.have.status(201);",
+                  "  const d=pm.response.json();pm.expect(d.id).to.be.a('string').and.not.empty;pm.variables.set('roleResetMessage',d.id);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A reads the test message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/community/conversations/{{roleResetMemberM}}/read",
+            "description": "Create a persisted read receipt to verify chat continuity.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{roleResetMessage}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A reads the test message\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().count).to.eql(1);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A captures the original 100 percent match",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "The Seed answers should match exactly.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A captures the original 100 percent match\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const m=pm.response.json().find(r=>r.receiver.id===pm.variables.get('roleResetMemberM'));pm.expect(m).to.exist;pm.expect(m.score).to.eql(1);pm.variables.set('roleResetMatchId',m.id);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A captures incoming Super Like notice",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "The switching member must have plan access to see the incoming liker. Capture the notice ID and confirm match and message notices.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A captures incoming Super Like notice\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const rows=pm.response.json().items;const n=rows.find(r=>r.kind==='super_like'&&r.actorId===pm.variables.get('roleResetMemberI'));",
+                  "  pm.expect(n).to.exist;pm.variables.set('roleResetIncomingNotice',n.id);",
+                  "  for(const kind of ['match','message'])pm.expect(rows.some(r=>r.kind===kind&&r.actorId===pm.variables.get('roleResetMemberM'))).to.eql(true);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "L captures the outgoing-like notice",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "A is the only liker of this fresh disposable account; use the notice ID even when actor identity is masked.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenL}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"L captures the outgoing-like notice\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const rows=pm.response.json().items.filter(r=>r.kind==='like');pm.expect(rows).to.have.lengthOf(1);pm.variables.set('roleResetOutgoingNotice',rows[0].id);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A verifies same-role assignment is idempotent",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users/me/role",
+            "description": "Replaying the current active role must preserve the populated profile and answers.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleSchemaId\": \"{{roleResetFounder}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A verifies same-role assignment is idempotent\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetFounder'));pm.expect(d.profileData['Startup name']).to.eql('QA R&D Labs');pm.expect(d.moduleAnswers.length).to.be.at.least(2);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A changes from Founder to Investor",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users/me/role",
+            "description": "This request resets only the disposable switching member’s unmatched interactions and former role-specific data.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleSchemaId\": \"{{roleResetInvestor}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A changes from Founder to Investor\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetInvestor'));pm.expect(d.profileData).to.eql({});pm.expect(d.moduleAnswers).to.have.lengthOf(0);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A rejects old-role matching answers",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/me/module-answers",
+            "description": "The stored Founder RoleModule IDs no longer belong to the Investor role.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{roleResetAnswersA}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A rejects old-role matching answers\",()=>{",
+                  "  pm.response.to.have.status(400);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A verifies incoming interest was reset",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/likes",
+            "description": "Incoming Super Like from I should be gone.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A verifies incoming interest was reset\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().items.some(r=>r.sender.id===pm.variables.get('roleResetMemberI'))).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A verifies related notice cleanup",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "Removed like notice is absent and mutual-match/message notices are preserved.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A verifies related notice cleanup\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const rows=pm.response.json().items;pm.expect(rows.some(n=>n.id===pm.variables.get('roleResetIncomingNotice'))).to.eql(false);",
+                  "  for(const kind of ['match','message'])pm.expect(rows.some(r=>r.kind===kind&&r.actorId===pm.variables.get('roleResetMemberM'))).to.eql(true);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "L verifies outgoing-like notice was removed",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/notices",
+            "description": "The captured notice ID is absent, even for a plan that masks the actor.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenL}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"L verifies outgoing-like notice was removed\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().items.some(n=>n.id===pm.variables.get('roleResetOutgoingNotice'))).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A verifies match retained with unavailable score",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "The mutual match stays accessible, but two Investor roles have no comparable requirement.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A verifies match retained with unavailable score\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const m=pm.response.json().find(r=>r.receiver.id===pm.variables.get('roleResetMemberM'));pm.expect(m).to.exist;pm.expect(m.id).to.eql(pm.variables.get('roleResetMatchId'));pm.expect(m.score).to.eql(null);pm.expect(m.matchTier).to.eql('BASE');",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "M verifies reciprocal match retained",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "The peer still sees A in mutual matches.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenM}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"M verifies reciprocal match retained\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const m=pm.response.json().find(r=>r.receiver.id===pm.variables.get('roleResetMemberA'));pm.expect(m).to.exist;",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A verifies chat and read receipt survived",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/community/conversations/{{roleResetMemberM}}/messages",
+            "description": "Existing conversation opens using the same peer ID after changing roles.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A verifies chat and read receipt survived\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const m=pm.response.json().items.find(r=>r.id===pm.variables.get('roleResetMessage'));pm.expect(m).to.exist;pm.expect(m.mine).to.eql(false);pm.expect(m.readAt).to.be.a('string').and.not.empty;",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A returns to Founder",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users/me/role",
+            "description": "Return to a role where previously reset Investor peers are eligible.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleSchemaId\": \"{{roleResetFounder}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A returns to Founder\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.roleSchema.id).to.eql(pm.variables.get('roleResetFounder'));pm.expect(d.moduleAnswers).to.have.lengthOf(0);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A saves a Pre-seed requirement",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/me/module-answers",
+            "description": "Keep Seed as the offer and use Pre-seed as the new Investor requirement.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{roleResetAlternate}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A saves a Pre-seed requirement\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().moduleAnswers.some(a=>a.value==='pre_seed')).to.eql(true);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A rediscovers previously unmatched peers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/feed?limit=100",
+            "description": "The reset likes and passes no longer exclude eligible L, P and I. Mutual match M remains excluded. Use a test database with no more than 100 eligible rows and no global min-experience filter excluding these members.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A rediscovers previously unmatched peers\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const ids=pm.response.json().items.map(r=>r.candidate.id);",
+                  "  for(const peer of ['L','P','I'])pm.expect(ids).to.include(pm.variables.get('roleResetMember'+peer));",
+                  "  pm.expect(ids).not.to.include(pm.variables.get('roleResetMemberM'));",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A verifies match score recalculated to zero",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/interactions/matches",
+            "description": "Pre-seed requirement versus M’s saved Seed offer produces 0 with full comparable coverage.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A verifies match score recalculated to zero\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const m=pm.response.json().find(r=>r.receiver.id===pm.variables.get('roleResetMemberM'));pm.expect(m).to.exist;pm.expect(m.id).to.eql(pm.variables.get('roleResetMatchId'));pm.expect(m.score).to.eql(0);pm.expect(m.coverage).to.eql(1);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P can pass A again after the reset",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/pass/{{roleResetMemberA}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenP}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"P can pass A again after the reset\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A can pass P again after the reset",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/pass/{{roleResetMemberP}}",
+            "description": "Create a test interaction between the identified disposable accounts.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A can pass P again after the reset\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  const d=pm.response.json();pm.expect(d.counted).to.eql(true);pm.expect(d.matched).to.eql(false);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A rewinds the fresh pass",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/interactions/rewind",
+            "description": "The test member has a plan with Rewind enabled. Reset interaction events are no longer eligible for Rewind.",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{roleResetTokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get('roleResetReady')!=='yes'){pm.execution.setNextRequest(null);pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let passed = false;",
+                  "pm.test(\"A rewinds the fresh pass\",()=>{",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().rewound).to.eql(true);",
+                  "  passed = true;",
+                  "});",
+                  "if (!passed) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -9332,6 +11078,31 @@
     },
     {
       "key": "checkoutUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleResetTokenA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleResetTokenM",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleResetTokenL",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleResetTokenP",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleResetTokenI",
       "value": "",
       "type": "string"
     }

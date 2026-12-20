@@ -13,6 +13,7 @@ import MatchModal from '../components/MatchModal';
 import {PeopleFilters} from '../components/PeopleFilters';
 import {activeFilterCount, feedExperienceBands, filterOptions, includesPerson, type PeopleQuery} from '../services/peopleQuery';
 import MainHeader from '../components/MainHeader';
+import {useNotifications} from '../components/NotificationCenter';
 import DiscoverCard from '../components/DiscoverCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {Spinner, Action, form} from '../components/MatchingForm';
@@ -22,6 +23,7 @@ import {MainTabParamList, RootStackParamList} from '../navigation/types';
 
 export default function DiscoverScreen({route, navigation: tabs}: BottomTabScreenProps<MainTabParamList, 'Discover'>) {
   const community = useCommunityAvailable();
+  const {matchingVersion} = useNotifications();
   const {showDialog,dialog}=useAppDialog();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filters,setFilters]=useState<PeopleQuery>({});
@@ -87,7 +89,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
   useFocusEffect(useCallback(() => {
     void load();
     return () => { version.current++; locked.current = false; };
-  }, [load]));
+  }, [load, matchingVersion]));
 
   function handleActionError(error:unknown){
     if(isPlanRestriction(error)){

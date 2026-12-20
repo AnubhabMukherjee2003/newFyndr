@@ -45,84 +45,117 @@ export async function updateMe(userId: string, data: { name?: string; profileDat
   return getMe(userId);
 }
 
-export async function assignRole(userId: string, roleSchemaId: string) {
-  const role = await prisma.roleSchema.findUnique({ where: { id: roleSchemaId, isActive: true } });
-  if (!role) throw new AppError(404, "Active role not found");
+async function lockUserRole(tx:Prisma.TransactionClient,userId:string) {
+  const [user] = await tx.$queryRaw<{roleSchemaId:string|null}[]>
+    `SELECT "roleSchemaId" FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  return user;
+}
 
-  await prisma.$transaction(async (tx) => {
+export async function assignRole(userId: string, roleSchemaId: string) {
+  const change = await prisma.$transaction(async (tx) => {
+    // Swipes lock both participants, so role changes cannot race a mutual match.
+    const current = await lockUserRole(tx,userId);
+    if (!current) throw new AppError(404, "User not found");
+    const role = await tx.roleSchema.findUnique({ where: { id: roleSchemaId, isActive: true } });
+    if (!role) throw new AppError(404, "Active role not found");
+    if (current.roleSchemaId === roleSchemaId) return {changed:false, peers:[] as string[]};
+
+    const involvingMember = {OR:[{senderId:userId},{receiverId:userId}]};
+    const interactions = await tx.interaction.findMany({
+      where: involvingMember, select:{senderId:true,receiverId:true,type:true},
+    });
+    const unmatched = interactions.filter(row => row.type === "LIKE" || row.type === "PASS");
+    if (unmatched.length) {
+      await tx.interaction.deleteMany({
+        where: {...involvingMember,type:{in:["LIKE","PASS"]}},
+      });
+      // Keep consumption history (daily limits count all SwipeEvents), but
+      // a removed interaction has no valid swipe to rewind.
+      await tx.swipeEvent.updateMany({
+        where:{undone:false,OR:unmatched.map(row=>({userId:row.senderId,targetId:row.receiverId}))},
+        data:{undone:true},
+      });
+      const likes = unmatched.filter(row=>row.type==="LIKE");
+      if (likes.length) await tx.notice.deleteMany({
+        where:{kind:{in:["like","super_like"]},OR:likes.map(row=>({userId:row.receiverId,actorId:row.senderId}))},
+      });
+    }
     await tx.userModuleAnswer.deleteMany({ where: { userId } });
     await tx.user.update({
       where: { id: userId },
       data: { roleSchemaId, profileData: {} },
     });
+    return {changed:true,peers:[...new Set(interactions.map(row=>row.senderId===userId?row.receiverId:row.senderId))]};
   });
-  return getMe(userId);
+  return {profile:await getMe(userId),...change};
 }
 
 export async function fillModules(userId: string, answers: { module_id: string; data: unknown }[]) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new AppError(404, "User not found");
-  if (!user.roleSchemaId) throw new AppError(400, "No role assigned yet");
+  await prisma.$transaction(async tx => {
+    const user = await lockUserRole(tx,userId);
+    if (!user) throw new AppError(404, "User not found");
+    if (!user.roleSchemaId) throw new AppError(400, "No role assigned yet");
 
-  const roleModules = await prisma.roleModule.findMany({
-    where: { roleSchemaId: user.roleSchemaId },
-    include: { module: true },
+    const roleModules = await tx.roleModule.findMany({
+      where: { roleSchemaId: user.roleSchemaId },
+      include: { module: true },
+    });
+    for (const answer of answers) {
+      const roleModule = roleModules.find(row => row.module.key === answer.module_id);
+      if (!roleModule) throw new AppError(400, `Module "${answer.module_id}" does not belong to your role`);
+      validateAnswer(roleModule.module.valueType, roleModule.module.options, answer.data);
+      const value = answer.data as Prisma.InputJsonValue;
+      await tx.userModuleAnswer.upsert({
+        where: { userId_roleModuleId: { userId, roleModuleId: roleModule.id } },
+        create: { userId, roleModuleId: roleModule.id, value },
+        update: { value },
+      });
+    }
   });
-
-  const normalized = answers.map((answer) => {
-    const roleModule = roleModules.find((row) => row.module.key === answer.module_id);
-    if (!roleModule) throw new AppError(400, `Module "${answer.module_id}" does not belong to your role`);
-    validateAnswer(roleModule.module.valueType, roleModule.module.options, answer.data);
-    return { roleModule, value: answer.data as Prisma.InputJsonValue };
-  });
-
-  await prisma.$transaction(normalized.map((answer) => prisma.userModuleAnswer.upsert({
-    where: { userId_roleModuleId: { userId, roleModuleId: answer.roleModule.id } },
-    create: { userId, roleModuleId: answer.roleModule.id, value: answer.value },
-    update: { value: answer.value },
-  })));
-
   return getMe(userId);
 }
 
 export async function saveModuleAnswers(userId: string, answers: { roleModuleId: string; value: unknown }[]) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user?.roleSchemaId) throw new AppError(400, "No role assigned yet");
-
-  const ids = [...new Set(answers.map((answer) => answer.roleModuleId))];
+  const ids = [...new Set(answers.map(answer => answer.roleModuleId))];
   if (ids.length !== answers.length) throw new AppError(400, "Duplicate roleModuleId entries are not allowed");
-  const roleModules = await prisma.roleModule.findMany({
-    where: { id: { in: ids }, roleSchemaId: user.roleSchemaId },
-    include: { module: true },
-  });
-  if (roleModules.length !== ids.length) throw new AppError(400, "One or more module answers do not belong to your role");
-
-  const operations = answers.map((answer) => {
-    const roleModule = roleModules.find((row) => row.id === answer.roleModuleId)!;
-    validateAnswer(roleModule.module.valueType, roleModule.module.options, answer.value);
-    const value = answer.value as Prisma.InputJsonValue;
-    return prisma.userModuleAnswer.upsert({
-      where: { userId_roleModuleId: { userId, roleModuleId: roleModule.id } },
-      create: { userId, roleModuleId: roleModule.id, value },
-      update: { value },
+  await prisma.$transaction(async tx => {
+    const user = await lockUserRole(tx,userId);
+    if (!user?.roleSchemaId) throw new AppError(400, "No role assigned yet");
+    const roleModules = await tx.roleModule.findMany({
+      where: { id: { in: ids }, roleSchemaId: user.roleSchemaId },
+      include: { module: true },
     });
+    if (roleModules.length !== ids.length) throw new AppError(400, "One or more module answers do not belong to your role");
+    for (const answer of answers) {
+      const roleModule = roleModules.find(row => row.id === answer.roleModuleId)!;
+      validateAnswer(roleModule.module.valueType, roleModule.module.options, answer.value);
+      const value = answer.value as Prisma.InputJsonValue;
+      await tx.userModuleAnswer.upsert({
+        where: { userId_roleModuleId: { userId, roleModuleId: roleModule.id } },
+        create: { userId, roleModuleId: roleModule.id, value },
+        update: { value },
+      });
+    }
   });
-
-  await prisma.$transaction(operations);
   return getMe(userId);
 }
 
 export async function clearModule(userId: string, moduleId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user?.roleSchemaId) throw new AppError(400, "No role assigned yet");
-
-  const roleModule = await prisma.roleModule.findFirst({
-    where: { roleSchemaId: user.roleSchemaId, OR: [{ id: moduleId }, { module: { key: moduleId } }] },
+  await prisma.$transaction(async tx => {
+    const user = await lockUserRole(tx,userId);
+    if (!user?.roleSchemaId) throw new AppError(400, "No role assigned yet");
+    const roleModule = await tx.roleModule.findFirst({
+      where: { roleSchemaId: user.roleSchemaId, OR: [{ id: moduleId }, { module: { key: moduleId } }] },
+    });
+    if (!roleModule) throw new AppError(404, "Role module not found");
+    await tx.userModuleAnswer.deleteMany({ where: { userId, roleModuleId: roleModule.id } });
   });
-  if (!roleModule) throw new AppError(404, "Role module not found");
-
-  await prisma.userModuleAnswer.deleteMany({ where: { userId, roleModuleId: roleModule.id } });
   return getMe(userId);
+}
+
+export async function matchedPeerIds(userId:string) {
+  const matches = await prisma.interaction.findMany({where:{senderId:userId,type:"MATCH"},select:{receiverId:true}});
+  return matches.map(match=>match.receiverId);
 }
 
 export async function getPublicProfile(targetId: string) {

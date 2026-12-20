@@ -4,11 +4,12 @@ import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api from '../services/api';
+import {browseCache} from '../services/browseCache';
 import {useCommunityAvailable} from '../services/capabilities';
 import {watchChat} from '../services/chatSocket';
 import {loadNoticeSnapshot, newUnreadNotices, noticeTitle, type Notice} from '../services/notices';
 
-const Context = createContext({count:0, version:0, refresh:()=>{}});
+const Context = createContext({count:0, version:0, matchingVersion:0, refresh:()=>{}});
 export const useNotifications = () => useContext(Context);
 
 export default function NotificationCenter({active, peer, viewingInbox, onOpen, children}: {
@@ -18,6 +19,7 @@ export default function NotificationCenter({active, peer, viewingInbox, onOpen, 
   const enabled = active && community;
   const insets = useSafeAreaInsets();
   const [snapshot,setSnapshot] = useState({count:0, version:0});
+  const [matchingVersion,setMatchingVersion] = useState(0);
   const [banner,setBanner] = useState<{notice:Notice; total:number}>();
   const latest = useRef({peer, viewingInbox});
   latest.current = {peer, viewingInbox};
@@ -27,6 +29,7 @@ export default function NotificationCenter({active, peer, viewingInbox, onOpen, 
   useEffect(()=>{
     if (!enabled) {
       setSnapshot({count:0, version:0});
+      setMatchingVersion(0);
       setBanner(undefined);
       return;
     }
@@ -51,7 +54,10 @@ export default function NotificationCenter({active, peer, viewingInbox, onOpen, 
         }
       } catch { /* Keep the last count until we can reconcile with the server. */ }
     }
-    const stop = watchChat(load, undefined, true);
+    const stop = watchChat(load, undefined, true, peerId=>{
+      browseCache.invalidate('feed','matches','person/'+peerId);
+      if (live) setMatchingVersion(version=>version+1);
+    });
     trigger.current = () => {void stop.refresh();};
     return ()=>{
       live = false;
@@ -72,7 +78,7 @@ export default function NotificationCenter({active, peer, viewingInbox, onOpen, 
     const sub = AppState.addEventListener('change', state=>{if(state !== 'active') setBanner(undefined);});
     return ()=>sub.remove();
   }, []);
-  const value = useMemo(()=>({...snapshot,refresh}),[snapshot,refresh]);
+  const value = useMemo(()=>({...snapshot,matchingVersion,refresh}),[snapshot,matchingVersion,refresh]);
   function open() {
     if (!banner) return;
     const notice = banner.notice;

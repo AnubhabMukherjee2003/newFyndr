@@ -39,23 +39,56 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
 }
 
 export async function assignRole(req: Request, res: Response, next: NextFunction) {
-  try { res.json(await usersService.assignRole(req.user!.userId, assignRoleSchema.parse(req.body).roleSchemaId)); } catch (e) { next(e); }
+  try {
+    const userId = req.user!.userId;
+    const {profile,changed,peers} = await usersService.assignRole(userId, assignRoleSchema.parse(req.body).roleSchemaId);
+    if (changed) {
+      req.app.emit("notice:changed", userId);
+      for (const peer of peers) {
+        req.app.emit("notice:changed", peer);
+        req.app.emit("matching:changed", peer, userId);
+      }
+    }
+    res.json(profile);
+  } catch (e) { next(e); }
+}
+
+async function notifyMatchScores(req:Request) {
+  const userId = req.user!.userId;
+  for (const peer of await usersService.matchedPeerIds(userId))
+    req.app.emit("matching:changed",peer,userId);
 }
 
 export async function fillModules(req: Request, res: Response, next: NextFunction) {
-  try { res.json(await usersService.fillModules(req.user!.userId, legacyFillSchema.parse(req.body).answers)); } catch (e) { next(e); }
+  try {
+    const profile = await usersService.fillModules(req.user!.userId, legacyFillSchema.parse(req.body).answers);
+    await notifyMatchScores(req).catch(()=>{});
+    res.json(profile);
+  } catch (e) { next(e); }
 }
 
 export async function clearModule(req: Request, res: Response, next: NextFunction) {
-  try { res.json(await usersService.clearModule(req.user!.userId, req.params.id as string)); } catch (e) { next(e); }
+  try {
+    const profile = await usersService.clearModule(req.user!.userId, req.params.id as string);
+    await notifyMatchScores(req).catch(()=>{});
+    res.json(profile);
+  } catch (e) { next(e); }
 }
 
 export async function saveModuleAnswers(req: Request, res: Response, next: NextFunction) {
-  try { res.json(await usersService.saveModuleAnswers(req.user!.userId, fillAnswersSchema.parse(req.body).answers)); } catch (e) { next(e); }
+  try {
+    const profile = await usersService.saveModuleAnswers(req.user!.userId, fillAnswersSchema.parse(req.body).answers);
+    await notifyMatchScores(req).catch(()=>{});
+    res.json(profile);
+  } catch (e) { next(e); }
 }
 
 export async function deleteModuleAnswer(req: Request, res: Response, next: NextFunction) {
-  try { res.json(await usersService.clearModule(req.user!.userId, req.params.roleModuleId as string)); } catch (e) { next(e); }
+  try {
+    const profile = await usersService.clearModule(req.user!.userId, req.params.roleModuleId as string);
+    await notifyMatchScores(req).catch(()=>{});
+    res.json(profile);
+  } catch (e) { next(e); }
 }
 
 export async function getPublicProfile(req: Request, res: Response, next: NextFunction) {

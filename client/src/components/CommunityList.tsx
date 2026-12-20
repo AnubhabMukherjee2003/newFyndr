@@ -56,13 +56,14 @@ export default function CommunityList({navigation, view}: {
 }) {
   const notifications = useNotifications();
   const noticeVersion = view === "notices" ? notifications.version : 0;
+  const matchingVersion = notifications.matchingVersion;
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [matches, setMatches] = useState<Match[]>(() => browseCache.peek<Match[]>('matches') ?? []);
   useFocusEffect(useCallback(() => {
     let live = true;
     matching.matches().then(list=>{if (live) setMatches(list);}).catch(()=>{});
     return () => {live = false;};
-  }, []));
+  }, [matchingVersion]));
   const byPeer = React.useMemo(() => new Map(matches.map(row=>[row.receiver.id,row])), [matches]);
   const feed = view === 'notices' ? browseCache.peek<FeedPage>('feed') : undefined;
   const feedPeers = React.useMemo(() => new Map(feed?.items.map(({candidate})=>[candidate.id,candidate])), [feed]);
@@ -152,7 +153,7 @@ export default function CommunityList({navigation, view}: {
       const stop = view === 'chats' ? watchChat(refresh) : undefined;
       if (!stop) void refresh();
       return () => { live = false; stop?.(); };
-    }, [load, revision, view, noticeVersion]),
+    }, [load, revision, view, noticeVersion, matchingVersion]),
   );
   async function more() {
     if (!next || busy) return;

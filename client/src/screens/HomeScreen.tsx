@@ -9,6 +9,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import PersonCard from '../components/PersonCard';
 import {Spinner, Action, form} from '../components/MatchingForm';
 import MainHeader from '../components/MainHeader';
+import {useNotifications} from '../components/NotificationCenter';
 import VerifiedBadge, {verifiedColor} from '../components/VerifiedBadge';
 import apiService, { User } from '../services/api';
 import { useFocusEffect } from '@react-navigation/native';
@@ -94,6 +95,7 @@ function HomeActions({onDiscover,onTrust,onRecord,community,user,trust,showLocke
 
 export default function HomeScreen({ navigation }: { navigation: any }) {
   const community = useCommunityAvailable();
+  const {matchingVersion} = useNotifications();
   const membership=useMembership(true);
   const showLockedPreview=!!membership.data?.current?.plan && !membership.error && !isActivePaidMembership(membership.data);
   const [user, setUser] = useState<User | null>(null);
@@ -133,7 +135,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         setLoading(false);
       });
       return () => {live = false;};
-    }, [attempt])
+    }, [attempt, matchingVersion])
   );
 
   const initials = getInitials(user?.fullName);
