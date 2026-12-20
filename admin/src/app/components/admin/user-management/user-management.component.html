@@ -111,7 +111,7 @@
         </form>
         <h3 class="font-semibold">Assignment history</h3>
         @for(grant of data.history;track grant.id){
-          <div class="border-b pb-2"><strong>{{grant.planName}}</strong> · {{grant.status}}<p class="text-sm">Started {{grant.startsAt | date:'medium'}} · @if(grant.endedAt){Ended {{grant.endedAt | date:'medium'}}} @else if(grant.expiresAt){Expires {{grant.expiresAt | date:'medium'}}} @else {No expiry}</p></div>
+          <div class="border-b pb-2"><strong>{{grant.planName}}</strong> · {{grant.status}}<p class="text-sm">@if(grant.status==='scheduled'){Starts {{grant.startsAt | date:'medium'}}} @else {Started {{grant.startsAt | date:'medium'}}} · @if(grant.cancelledAt){Cancelled {{grant.cancelledAt | date:'medium'}}} @else if(grant.endedAt){Ended {{grant.endedAt | date:'medium'}}} @else if(grant.expiresAt){Expires {{grant.expiresAt | date:'medium'}}} @else {No expiry}</p></div>
         } @empty {<p class="text-gray-500">No paid-plan assignments yet.</p>}
         @if(data.nextPage){<button [disabled]="membershipLoading()" class="border rounded p-2" (click)="loadMembership(data.nextPage!)">Load more</button>}
       }

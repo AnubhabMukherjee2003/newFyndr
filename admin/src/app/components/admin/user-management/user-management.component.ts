@@ -9,7 +9,7 @@ import {AdminConfigurationService,RoleSchemaRecord} from '../../../services/admi
 
 interface Plan {id:string;name:string;published:boolean;interval:'month'|'year'|'once'}
 interface Membership {plan:Plan;expiresAt:string|null;lastGrant:Grant|null}
-interface Grant {id:string;planName:string;startsAt:string;expiresAt:string|null;endedAt:string|null;status:string}
+interface Grant {id:string;planName:string;startsAt:string;expiresAt:string|null;endedAt:string|null;cancelledAt:string|null;status:string}
 interface Member {id:string; name:string; email:string; roleSchema:{roleName:string}|null; isActive:boolean; adminVerified:boolean; createdAt:string;membership:Membership}
 @Component({selector:'app-user-management',templateUrl:'./user-management.component.html',imports:[TableComponent,FormsModule,DatePipe]})
 export class UserManagementComponent {
