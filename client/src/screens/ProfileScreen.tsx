@@ -95,7 +95,7 @@ export default function ProfileScreen() {
                         label={user?.roleSchema ? "Change role · " + user.roleSchema.roleName : "Choose your role"}
                         onPress={() => nav.navigate("OnboardingReason")}
                     />
-                    <ProfileMenuItem icon="crown-outline" color="#DF89CF" label="Subscription history" onPress={()=>nav.navigate('SubscriptionHistoryScreen')}/>
+         
                     <ProfileMenuItem disabled={!community} icon="shield-account" color="#BC3AFF" label="Trust profile & documents" onPress={()=>nav.navigate('TrustProfile')}/>
                     <ProfileMenuItem icon="cog-outline" color="#DF89CF" label="Settings" onPress={()=>nav.navigate('SettingsScreen')}/>
                     <Text style={styles.groupTitle}>Account settings</Text>

@@ -33,7 +33,7 @@ export default function SettingsScreen({navigation}:NativeStackScreenProps<RootS
     <MainHeader showBack onBackPress={()=>navigation.goBack()} style={{paddingHorizontal:0}}/>
     <Text style={form.title}>Settings</Text>
     <BrowseRow icon="account-edit-outline" title="Edit profile" onPress={()=>navigation.navigate('EditProfileScreen')}/>
-    <BrowseRow icon="account-switch-outline" title="Choose role" onPress={()=>navigation.navigate('OnboardingReason')}/>
+    
     <BrowseRow icon="crown-outline" title="View membership plans" onPress={()=>navigation.navigate('PlansScreen')}/>
     <BrowseRow icon="crown-outline" title="Subscription history" onPress={()=>navigation.navigate('SubscriptionHistoryScreen')}/>
     {confirming ? <View style={form.card}>
