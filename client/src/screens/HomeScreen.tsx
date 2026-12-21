@@ -1,10 +1,10 @@
 // @refresh reset
 import React, { useCallback, useState } from 'react';
-import { View, Text, Image, StyleSheet, ImageBackground, Pressable } from 'react-native';
+import { View, Text, Image, StyleSheet, ImageBackground, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import {useCommunityAvailable} from '../services/capabilities';
 import Screen from '../components/Screen';
 import {browseCache} from '../services/browseCache';
-import {matchedProfileParams, matching, message, type FeedPage, type Match} from '../services/matching';
+import {feedProfileParams, matchedProfileParams, matching, message, type FeedItem, type FeedPage, type Match} from '../services/matching';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import PersonCard from '../components/PersonCard';
 import {Spinner, Action, form} from '../components/MatchingForm';
@@ -22,20 +22,14 @@ function getInitials(name?: string): string {
 
 type TrustDetails = {commitment: string | null; assets: {slot: string}[]};
 
-function HomeActions({onUnlock,onTrust,onRecord,onWatch,community,user,trust,usage,checkingUsage}: {
-  onUnlock: () => void;
+function HomeActions({onTrust,onRecord,onWatch,community,user,trust}: {
   onTrust: () => void;
   onRecord: () => void;
   onWatch: () => void;
   community: boolean;
   user: User | null;
   trust: TrustDetails | null;
-  usage:Entitlements|null;
-  checkingUsage:boolean;
 }) {
-  const previewRows = browseCache.peek<FeedPage>('feed')?.items;
-  const limit=dailyLimitReached(usage);
-  const showLockedPreview=isFreeUsage(usage)&&limit!==null;
   const verified = user?.isVerified === true || user?.identityVerificationStatus === 'VERIFIED';
   const commitment = trust?.commitment?.trim();
   const recorded = trust?.assets.some(asset => asset.slot === 'intro') === true;
@@ -76,31 +70,108 @@ function HomeActions({onUnlock,onTrust,onRecord,onWatch,community,user,trust,usa
           <Text style={[styles.trustDetail,recorded && styles.done]}>{recorded?'Play video':community?'Record':'Unavailable'}</Text>
         </Pressable>
       </View>
-      {checkingUsage && !usage && <View accessibilityLabel="Checking daily allowance" style={styles.previewSkeleton}>
-        <View style={styles.skeletonTitle}/><View style={styles.skeletonCard}>
-          <View style={styles.skeletonAvatar}/><View style={styles.previewLines}><View style={styles.longLine}/><View style={styles.shortLine}/></View>
-        </View>
-      </View>}
-      {showLockedPreview && usage && <>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Potential Matches Are Waiting</Text>
+    </>
+  );
+}
+
+function MatchPreviewCard({row,onPress,width}:{row:FeedItem;onPress:()=>void;width:number}) {
+  const {candidate,score}=row;
+  const photo=candidate.profilePhotoUrl;
+  const [failedPhoto,setFailedPhoto]=useState<string|null>(null);
+  return <Pressable accessibilityRole="button" accessibilityLabel={'View potential match '+candidate.name}
+    onPress={onPress} style={({pressed})=>[styles.previewCard,{width},pressed&&styles.pressed]}>
+    <View style={styles.previewAvatar}>
+      {photo&&failedPhoto!==photo
+        ? <Image source={{uri:photo}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={()=>setFailedPhoto(photo)}/>
+        : <Text style={styles.previewInitials}>{getInitials(candidate.name)}</Text>}
+    </View>
+    <View style={styles.previewLines}>
+      <View style={styles.nameRow}>
+        <Text numberOfLines={1} style={styles.previewName}>{candidate.name}</Text>
+        {candidate.isVerified&&<VerifiedBadge size={15}/>}
+      </View>
+      {!!candidate.role?.roleName&&<Text numberOfLines={1} style={styles.previewRole}>{candidate.role.roleName}</Text>}
+      {typeof score==='number'&&Number.isFinite(score)&&<Text style={styles.previewScore}>{Math.round(score*100)}% match</Text>}
+    </View>
+    <Icon name="chevron-right" size={18} color="#C8A7E0"/>
+  </Pressable>;
+}
+
+function PotentialMatches({usage,checkingUsage,matchingVersion,onUnlock,onDiscover,onProfile}:{
+  usage:Entitlements|null;checkingUsage:boolean;matchingVersion:number;
+  onUnlock:()=>void;onDiscover:()=>void;onProfile:(row:FeedItem)=>void;
+}) {
+  const {width}=useWindowDimensions();
+  const limit=dailyLimitReached(usage);
+  const locked=isFreeUsage(usage)&&limit!==null;
+  const checking=checkingUsage&&!usage;
+  const canLoad=!locked&&!checking;
+  const [page,setPage]=useState<FeedPage|null>(()=>browseCache.peek<FeedPage>('feed')??null);
+  const [loading,setLoading]=useState(!page);
+  const [error,setError]=useState('');
+  const [attempt,setAttempt]=useState(0);
+
+  useFocusEffect(useCallback(()=>{
+    if(!canLoad)return;
+    let live=true;
+    const cached=browseCache.peek<FeedPage>('feed');
+    setPage(cached??null);
+    setLoading(!cached);
+    setError('');
+    matching.feed().then(result=>{if(live)setPage(result);})
+      .catch(e=>{if(live)setError(message(e));})
+      .finally(()=>{if(live)setLoading(false);});
+    return()=>{live=false;};
+  },[canLoad,matchingVersion,attempt]));
+
+  // Keep the Home rail small, and respect whichever finite daily allowance
+  // is smallest for a Free member. Discover still owns interaction enforcement.
+  const available=isFreeUsage(usage)&&usage
+    ? Math.min(3,usage.swipesRemaining??3,usage.interestsRemaining??3,usage.matchesRemaining??3)
+    : 3;
+  const rows=(page?.items??[]).filter(row=>row?.candidate?.id).slice(0,Math.max(0,available));
+  const cardWidth=Math.min(270,Math.max(180,(width-36)*.78));
+
+  return <View style={styles.potentialSection}>
+    <View style={styles.potentialHeading}>
+      <Text accessibilityRole="header" style={[styles.sectionTitle,styles.potentialTitle]}>Potential Matches Are Waiting</Text>
+      {!locked&&!checking&&rows.length>0&&<Pressable accessibilityRole="button" accessibilityLabel="See all potential matches"
+        onPress={onDiscover} hitSlop={8} style={styles.seeAll}>
+        <Text style={styles.seeAllText}>See all</Text><Icon name="chevron-right" size={16} color="#D9A8EF"/>
+      </Pressable>}
+    </View>
+    {locked&&usage ? <>
       <Pressable accessibilityRole="button" accessibilityLabel="Unlock Matches" onPress={onUnlock}
-        style={({pressed}) => [styles.preview, pressed && styles.pressed]}>
+        style={({pressed})=>[styles.preview,pressed&&styles.pressed]}>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.previewRail}>
-          {[0, 1].map(index => {
-            const photo = previewRows?.[index]?.candidate?.profilePhotoUrl;
-            return <View key={index} style={styles.previewCard}>
-              {photo ? <Image source={{uri:photo}} blurRadius={9} style={styles.previewAvatar}/> :
-                <View style={styles.previewAvatar}><Icon name="account" size={32} color="#756981"/></View>}
-              <View style={styles.previewLines}><View style={styles.longLine}/><View style={styles.shortLine}/></View>
-            </View>;
-          })}
+          {[0,1].map(index=><View key={index} style={[styles.previewCard,{width:cardWidth}]}>
+            <View style={styles.previewAvatar}><Icon name="account" size={32} color="#756981"/></View>
+            <View style={styles.previewLines}><View style={styles.longLine}/><View style={styles.shortLine}/></View>
+          </View>)}
         </View>
         <View style={styles.unlock}><Icon name="lock" size={15} color="#B87926"/><Text style={styles.unlockText}>Unlock Matches</Text></View>
       </Pressable>
       <Text style={styles.limitCaption}>{limit==='matches'?'You reached today’s match allowance.':limit==='swipes'?'You used today’s swipes.':'You used today’s likes.'} Resets {dailyResetLabel(usage)}.</Text>
-      </>}
-    </>
-  );
+    </> : checking||(!page&&loading) ? (
+      <View accessibilityLabel="Loading potential matches" style={styles.skeletonRail}>
+        {[0,1].map(index=><View key={index} style={[styles.skeletonCard,{width:cardWidth}]}>
+          <View style={styles.skeletonAvatar}/><View style={styles.previewLines}><View style={styles.longLine}/><View style={styles.shortLine}/></View>
+        </View>)}
+      </View>
+    ) : rows.length>0 ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestionRail}>
+        {rows.map(row=><MatchPreviewCard key={row.candidate.id} row={row} width={cardWidth} onPress={()=>onProfile(row)}/>)}
+      </ScrollView>
+    ) : (
+      <View style={styles.emptyPreview}>
+        <Icon name={error?'wifi-off':'account-search-outline'} size={25} color="#C6A4DF"/>
+        <Text style={styles.previewRole}>{error?'Couldn’t load potential matches.':'No new potential matches right now.'}</Text>
+        {error&&<Pressable accessibilityRole="button" accessibilityLabel="Retry potential matches" onPress={()=>setAttempt(n=>n+1)}>
+          <Text style={styles.seeAllText}>Retry</Text>
+        </Pressable>}
+      </View>
+    )}
+  </View>;
 }
 
 export default function HomeScreen({ navigation }: { navigation: any }) {
@@ -175,8 +246,11 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
         </View>
         <Image source={require('../assets/images/people-illustration.png')} style={styles.image} resizeMode="contain"/>
       </ImageBackground>
-      <HomeActions community={community} user={user} trust={trust} usage={usage} checkingUsage={checkingUsage} onUnlock={() => navigation.navigate('PlansScreen')}
+      <HomeActions community={community} user={user} trust={trust}
         onTrust={() => navigation.navigate('TrustProfile')} onRecord={() => navigation.navigate('RecordIntroVideoScreen')} onWatch={()=>navigation.navigate('SavedIntroVideoScreen',{personId:'me'})}/>
+      <PotentialMatches usage={usage} checkingUsage={checkingUsage} matchingVersion={matchingVersion}
+        onUnlock={()=>navigation.navigate('PlansScreen')} onDiscover={()=>navigation.navigate('Discover')}
+        onProfile={row=>navigation.navigate('UserDetailScreen',feedProfileParams(row))}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Update profile" onPress={() => navigation.navigate('EditProfileScreen')}
         style={({pressed}) => [styles.tip, pressed && styles.pressed]}>
         <Icon name="lightbulb-outline" size={17} color="#F4C775"/>
@@ -229,16 +303,26 @@ const styles = StyleSheet.create({
   trustDetail: {color:'#D9A8EF',fontFamily:'Inter-Medium',fontSize:11,lineHeight:15,textAlign:'center',marginTop:'auto'},
   done:{color:verifiedColor},
   limitCaption:{fontFamily:'Inter-Regular',fontSize:11,color:'#CBB2E4',lineHeight:16},
-  previewSkeleton:{gap:8,marginTop:8},
-  skeletonTitle:{height:12,width:'64%',backgroundColor:'#40354F',borderRadius:5},
+  potentialSection:{gap:8,marginTop:2},
+  potentialHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  potentialTitle:{marginTop:0,flexShrink:1},
+  seeAll:{flexDirection:'row',alignItems:'center',minHeight:32},
+  seeAllText:{fontFamily:'Inter-Medium',fontSize:12,color:'#D9A8EF'},
+  suggestionRail:{gap:10,paddingVertical:1},
+  skeletonRail:{flexDirection:'row',gap:10,overflow:'hidden'},
+  emptyPreview:{minHeight:74,alignItems:'center',flexDirection:'row',gap:10,padding:12,borderRadius:12,backgroundColor:'#211A30',borderWidth:1,borderColor:'#352744'},
   skeletonCard:{height:86,borderRadius:12,backgroundColor:'#211A30',flexDirection:'row',alignItems:'center',padding:12,gap:14,opacity:0.75},
   skeletonAvatar:{width:44,height:44,borderRadius:22,backgroundColor:'#4A3E54'},
   preview: {minHeight:86,overflow:'hidden',justifyContent:'center',alignItems:'center'},
   previewRail: {...StyleSheet.absoluteFillObject,flexDirection:'row',gap:10,opacity:0.6},
-  previewCard: {width:'82%',flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:12,
+  previewCard: {minHeight:86,flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:12,
     backgroundColor:'#211A30',borderWidth:1,borderColor:'#352744'},
-  previewAvatar: {width:46,height:46,borderRadius:23,alignItems:'center',justifyContent:'center',backgroundColor:'#4A3E54'},
-  previewLines: {flex:1,gap:7},
+  previewAvatar: {width:46,height:46,borderRadius:23,alignItems:'center',justifyContent:'center',overflow:'hidden',backgroundColor:'#4A3E54'},
+  previewLines: {flex:1,minWidth:0,gap:4},
+  previewInitials:{fontFamily:'Inter-Bold',fontSize:16,color:'#EADCF3'},
+  previewName:{flexShrink:1,fontFamily:'Inter-Bold',fontSize:13,color:'#FFF'},
+  previewRole:{fontFamily:'Inter-Regular',fontSize:11,color:'#D1C9DB',flexShrink:1},
+  previewScore:{fontFamily:'Inter-Medium',fontSize:11,color:'#DEA9F5'},
   longLine: {width:'72%',height:7,borderRadius:5,backgroundColor:'#55475E'},
   shortLine: {width:'45%',height:6,borderRadius:5,backgroundColor:'#463A51'},
   unlock: {flexDirection:'row',alignItems:'center',gap:6,borderRadius:10,paddingVertical:8,paddingHorizontal:13,backgroundColor:'#FFF'},
