@@ -32,6 +32,6 @@ const s=StyleSheet.create({
   notice:{fontSize:12,lineHeight:18,textAlign:'center',fontFamily:'Inter-Regular',color:'#BEB4CA'},
   links:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:6},
   target:{minHeight:44,justifyContent:'center',paddingHorizontal:3},
-  link:{fontSize:12,fontFamily:'Inter-Medium',color:'#E0B3FC',textDecorationLine:'underline'},
+  link:{fontSize:12,fontFamily:'Inter-Medium',color:'#E0B3FC'},
   separator:{color:'#AA9CB8',fontSize:13},
 });
