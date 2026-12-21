@@ -1,6 +1,6 @@
 // @refresh reset
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {FlatList, StyleSheet, useWindowDimensions, Text, TextInput, View} from 'react-native';
+import {FlatList, StyleSheet, Text, TextInput, View} from 'react-native';
 import PeopleEmptyState from '../components/PeopleEmptyState';
 import {useFocusEffect, useIsFocused, useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -44,8 +44,7 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
   const [busy, setBusy] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [cards, setCards] = useState(false);
-  const {height} = useWindowDimensions();
+  const [cards, setCards] = useState(true);
   const focused = useIsFocused();
   const listRef=useRef<FlatList<FeedItem>>(null);
   const searchInputRef=useRef<TextInput>(null);
@@ -131,15 +130,8 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
     matchPercent: score == null ? undefined : score * 100,
     verified: candidate.isVerified,
   }));
-  return <Screen><FlatList ref={listRef} keyboardShouldPersistTaps="handled" key={cards ? 'swipe' : 'grid'} numColumns={cards ? 1 : 2} initialNumToRender={cards ? 1 : 4} maxToRenderPerBatch={4} windowSize={5}
-    columnWrapperStyle={cards ? undefined : styles.gridRow} contentContainerStyle={styles.page} data={cards ? visible.slice(0, 1) : visible}
-    refreshing={refreshing} onRefresh={async () => {
-      if (locked.current) return;
-      setRefreshing(true);
-      try {await Promise.all([load(null,true),refreshUsage()]);} finally {setRefreshing(false);}
-    }}
-    onEndReached={() => {if (!cards && !busy && !error && cursor) void load(cursor);}} onEndReachedThreshold={0.3}
-    keyExtractor={row => row.candidate.id} ListHeaderComponent={<View style={{gap: 12}}>
+  const activeItem = visible[0];
+  const header = <View style={{gap: 12}}>
       <MainHeader style={{paddingHorizontal:0}} onBellPress={community ? () => navigation.navigate('NotificationsScreen') : undefined}>
       {community && <ToolButton icon="undo-variant" label="Rewind last swipe" disabled={busy} onPress={async () => {
         if (locked.current) return; locked.current=true; setBusy(true);
@@ -153,31 +145,56 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
       <DailyLimitNotice usage={usage} onExplorePlans={openPlans}/>
       {!!error && <Text accessibilityLiveRegion="polite" style={form.error}>{error}</Text>}
       {busy && items.length === 0 && <Spinner label="Updating feed…"/>}
-    </View>}
-    ListEmptyComponent={!busy && !error && !cursor && dailyLimit!=='swipes' ?
+    </View>;
+  const empty = !busy && !error && !cursor && dailyLimit!=='swipes' ?
       <PeopleEmptyState title={filtered?'No profiles found':'You’re all caught up'}
         description={filtered?'Try another search or clear your filters.':'Check back later for new profiles.'}
-        actionLabel={filtered?'Clear search and filters':undefined} onAction={()=>setFilters({})}/> : null}
-    renderItem={({item}) => cards ? (
-      <View style={{height: Math.max(360, Math.min(620, height * 0.66))}}>
-        <SwipeDeck key={item.candidate.id} data={deck} controlledIndex={0} disabled={busy||dailyLimit==='swipes'} interestsDisabled={dailyLimit==='interests'}
-          onSuperLike={community ? () => void interact('super-like', item) : undefined}
-          onSwipeLeft={() => void interact('pass', item)} onSwipeRight={() => void interact('like', item)}
-          onViewDetails={profile => {
-            const selected = items.find(row => row.candidate.id === profile.id);
-            if (selected) navigation.navigate('UserDetailScreen', feedProfileParams(selected));
-          }}
-          renderDetails={profile => {
-            const row = items.find(candidate => candidate.candidate.id === profile.id);
-            if (!row) return null;
-            return <Text style={[form.body, {padding: 14}]}>{row.matchTier === 'BASE'
-              ? 'No match score yet' : Math.round(row.coverage * 100) + '% of matching criteria compared'}</Text>;
-          }}/>
+        actionLabel={filtered?'Clear search and filters':undefined} onAction={()=>setFilters({})}/> : null;
+  const loadMore = <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/>;
+
+  return <Screen>
+    {cards ? (
+      <View style={styles.swipePage}>
+        {header}
+        {activeItem ? (
+          <View style={styles.deck}>
+            <SwipeDeck key={activeItem.candidate.id} data={deck} controlledIndex={0} disabled={busy||dailyLimit==='swipes'} interestsDisabled={dailyLimit==='interests'}
+              onSuperLike={community ? () => void interact('super-like', activeItem) : undefined}
+              onSwipeLeft={() => void interact('pass', activeItem)} onSwipeRight={() => void interact('like', activeItem)}
+              onViewDetails={profile => {
+                const selected = items.find(row => row.candidate.id === profile.id);
+                if (selected) navigation.navigate('UserDetailScreen', feedProfileParams(selected));
+              }}
+              renderDetails={profile => {
+                const row = items.find(candidate => candidate.candidate.id === profile.id);
+                if (!row) return null;
+                return <Text style={[form.body, {padding: 14}]}>{row.matchTier === 'BASE'
+                  ? 'No match score yet' : Math.round(row.coverage * 100) + '% of matching criteria compared'}</Text>;
+              }}/>
+          </View>
+        ) : (
+          <View style={styles.deck}>
+            {empty}
+            {cursor && loadMore}
+          </View>
+        )}
       </View>
-    ) : <DiscoverCard verified={item.candidate.isVerified} createdAt={item.candidate.createdAt} name={item.candidate.name} photo={item.candidate.profilePhotoUrl}
-      role={item.candidate.role?.roleName} score={item.score}
-      onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}/>}
-    ListFooterComponent={cursor && (!cards || !visible.length) ? <Action title="Load more profiles" disabled={busy} onPress={() => load(cursor)}/> : null}/>
+    ) : (
+      <FlatList ref={listRef} keyboardShouldPersistTaps="handled" numColumns={2} initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
+        columnWrapperStyle={styles.gridRow} contentContainerStyle={styles.page} data={visible}
+        refreshing={refreshing} onRefresh={async () => {
+          if (locked.current) return;
+          setRefreshing(true);
+          try {await Promise.all([load(null,true),refreshUsage()]);} finally {setRefreshing(false);}
+        }}
+        onEndReached={() => {if (!busy && !error && cursor) void load(cursor);}} onEndReachedThreshold={0.3}
+        keyExtractor={row => row.candidate.id} ListHeaderComponent={header} ListEmptyComponent={empty}
+        renderItem={({item}) => <DiscoverCard verified={item.candidate.isVerified} createdAt={item.candidate.createdAt} name={item.candidate.name} photo={item.candidate.profilePhotoUrl}
+          role={item.candidate.role?.roleName} score={item.score}
+          onOpen={() => navigation.navigate('UserDetailScreen', feedProfileParams(item))}/>}
+        ListFooterComponent={cursor ? loadMore : null}
+      />
+    )}
     {dialog}
     {matchedName !== null && <MatchModal visible name={matchedName} onClose={() => setMatchedName(null)} onMatches={() => {
       setMatchedName(null);
@@ -188,6 +205,8 @@ export default function DiscoverScreen({route, navigation: tabs}: BottomTabScree
 
 const styles = StyleSheet.create({
   page: {flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 16},
+  swipePage: {flex: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 12},
+  deck: {flex: 1, minHeight: 0, overflow: 'hidden'},
   gridRow: {justifyContent: 'space-between'},
   heading: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   tools: {flexDirection:'row',alignItems:'center'},
