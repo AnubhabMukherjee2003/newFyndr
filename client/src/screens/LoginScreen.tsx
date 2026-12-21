@@ -187,7 +187,7 @@ export default function LoginScreen() {
                 </View> : <Text style={tw`text-white/80 mb-5 text-center`}>Receive a one-time sign-in code by email.</Text>}
 
                 <TouchableOpacity
-                    style={[tw`rounded-2xl overflow-hidden mb-8`, { width: '80%', marginBottom: enteringCode ? 4 : 32, opacity: loading ? 0.7 : 1 }]}
+                    style={[tw`rounded-2xl overflow-hidden`, { width: '80%', marginBottom: enteringCode ? 4 : 0, opacity: loading ? 0.7 : 1 }]}
                     activeOpacity={0.92}
                     onPress={handleLogin}
                     disabled={loading}
@@ -220,31 +220,31 @@ export default function LoginScreen() {
                     </TouchableOpacity>
                     {resent && !resending && <Text accessibilityLiveRegion="polite" style={tw`text-white/75 text-center`}>Check your inbox for the latest code.</Text>}
                 </View>}
-                <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={switchMethod} style={tw`items-center mb-6 py-2`}>
-                  <Text style={[tw`text-white underline`,{fontFamily:'Inter-Medium'}]}>{method==='password'?'Log in with email OTP':'Log in with password'}</Text>
+                <View style={[tw`flex-row items-center`, {width: '80%', marginVertical: 14, gap: 12}]}>
+                    <View style={{flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.18)'}}/>
+                    <Text style={{color: '#BEB4CA', fontFamily: 'Inter-Medium', fontSize: 12}}>or</Text>
+                    <View style={{flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.18)'}}/>
+                </View>
+
+                <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={switchMethod}
+                    style={[tw`items-center justify-center rounded-xl border`, {
+                        width: '80%', minHeight: 46, paddingHorizontal: 12,
+                        borderColor: 'rgba(224,179,252,0.45)', backgroundColor: 'rgba(224,179,252,0.06)',
+                        opacity: loading ? 0.6 : 1,
+                    }]}>
+                    <Text style={{color: '#E0B3FC', fontFamily: 'Inter-Medium', textAlign: 'center'}}>
+                        {method==='password'?'Log in with email OTP':'Log in with password'}
+                    </Text>
                 </TouchableOpacity>
 
+                <View style={[tw`flex-row flex-wrap items-center justify-center mt-2`, {gap: 4}]}>
+                    <Text style={{color: '#D5CBDE', fontFamily: 'Inter-Regular'}}>Don’t have an account?</Text>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('SignupScreen')}
+                        style={tw`min-h-11 justify-center`}>
+                        <Text style={{color: '#E0B3FC', fontFamily: 'Inter-Bold'}}>Sign up</Text>
+                    </TouchableOpacity>
+                </View>
                 <AuthLegalLinks disabled={loading} onOpen={kind=>navigation.navigate('ContentScreen',{kind,fromAuth:true})}/>
-
-                {/* Footer */}
-                    <Text
-                        style={[
-                            tw`text-white mt-auto mb-6`,
-                            { opacity: 0.8, fontFamily: 'Inter-Regular' }
-                        ]}
-                    >
-                        Don't have an account ?{' '}
-                        <Text
-                            style={[
-                                tw`underline text-white`,
-                                { fontFamily: 'Inter-Bold' }
-                            ]}
-                            onPress={() => navigation.navigate('SignupScreen')}
-                        >
-                            Sign up
-                        </Text>
-                    </Text>
-
                 </View>
                 {dialog}
             </Screen>

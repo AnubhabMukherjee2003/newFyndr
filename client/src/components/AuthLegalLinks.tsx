@@ -14,8 +14,9 @@ export default function AuthLegalLinks({onOpen,disabled}:{
     content.page('auth-notice',true).then(page=>{if(live)setNotice(page);}).catch(()=>{});
     return ()=>{live=false;};
   },[]);
+  const noticeText = notice?.content.trim();
   return <View style={s.container}>
-    <RichContent plain={notice?.content||defaultAuthNotice} document={notice?.richContent} style={s.notice} compact/>
+    {noticeText && noticeText !== defaultAuthNotice ? <RichContent plain={noticeText} document={notice?.richContent} style={s.notice} compact/> : null}
     <View style={s.links}>
       <Pressable accessibilityRole="link" disabled={disabled} onPress={()=>onOpen('terms')} style={s.target}>
         <Text style={s.link}>Terms of Service</Text>
@@ -28,7 +29,7 @@ export default function AuthLegalLinks({onOpen,disabled}:{
   </View>;
 }
 const s=StyleSheet.create({
-  container:{width:'100%',alignItems:'center',marginBottom:12,paddingHorizontal:8},
+  container:{width:'100%',alignItems:'center',marginBottom:4,paddingHorizontal:8},
   notice:{fontSize:12,lineHeight:18,textAlign:'center',fontFamily:'Inter-Regular',color:'#BEB4CA'},
   links:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:6},
   target:{minHeight:44,justifyContent:'center',paddingHorizontal:3},

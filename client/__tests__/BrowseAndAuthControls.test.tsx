@@ -2,6 +2,7 @@ import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {ActivityIndicator, TextInput} from 'react-native';
 import {Action} from '../src/components/MatchingForm';
+import {content,defaultAuthNotice} from '../src/services/content';
 import LoginScreen from '../src/screens/LoginScreen';
 import SignupScreen from '../src/screens/SignupScreen';
 import api,{HttpError} from '../src/services/api';
@@ -115,4 +116,14 @@ it('recognizes the existing Employee Past Experience field in Discover and Match
   const person={name:'Employee',profileData:{'Past Experience':4}};
   expect(includesPerson(person,'Employee',undefined,{years:['3–5 years']})).toBe(true);
   expect(includesPerson(person,'Employee',undefined,{years:['6–9 years']})).toBe(false);
+});
+
+it.each([LoginScreen,SignupScreen])('hides the default policy reminder and retains the policy links',async(Form)=>{
+  const page=jest.spyOn(content,'page').mockResolvedValue({slug:'auth-notice',title:'Notice',content:defaultAuthNotice,updatedAt:'2026-12-20'});
+  let tree!:renderer.ReactTestRenderer;
+  try{
+    await act(async()=>{tree=renderer.create(<Form/>);});
+    expect(tree.root.findAll(node=>node.props.children===defaultAuthNotice)).toHaveLength(0);
+    expect(tree.root.findAll(node=>node.props.accessibilityRole==='link' && typeof node.props.onPress==='function').length).toBeGreaterThanOrEqual(2);
+  }finally{if(tree)await act(async()=>tree.unmount());page.mockRestore();}
 });

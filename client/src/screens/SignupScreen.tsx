@@ -216,7 +216,7 @@ export default function SignupScreen({route}: {route?:RouteProp<RootStackParamLi
                 </View>
 
                 <TouchableOpacity
-                    style={[tw`rounded-2xl overflow-hidden mb-8`, { width: '80%', opacity: loading ? 0.7 : 1 }]}
+                    style={[tw`rounded-2xl overflow-hidden mb-2`, { width: '80%', opacity: loading ? 0.7 : 1 }]}
                     activeOpacity={0.92}
                     onPress={handleSignup}
                     disabled={loading}
@@ -241,24 +241,14 @@ export default function SignupScreen({route}: {route?:RouteProp<RootStackParamLi
                 </TouchableOpacity>
                 </>}
 
+                <View style={[tw`flex-row flex-wrap items-center justify-center mt-2`, {gap: 4}]}>
+                    <Text style={{color: '#D5CBDE', fontFamily: 'Inter-Regular'}}>Already have an account?</Text>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('LoginScreen')}
+                        style={tw`min-h-11 justify-center`}>
+                        <Text style={{color: '#E0B3FC', fontFamily: 'Inter-Bold'}}>Log in</Text>
+                    </TouchableOpacity>
+                </View>
                 <AuthLegalLinks disabled={loading} onOpen={kind=>navigation.navigate('ContentScreen',{kind,fromAuth:true})}/>
-
-                {/* Login link */}
-                <Text style={[
-                    tw`text-white text-base mt-auto mb-6`,
-                    { opacity: 0.8, fontFamily: 'Inter-Regular' }
-                ]}>
-                    Already have an account?{' '}
-                    <Text
-                        style={[
-                            tw`underline text-white`,
-                            { fontFamily: 'Inter-Bold' }
-                        ]}
-                        onPress={() => navigation.navigate('LoginScreen')}
-                    >
-                        Login
-                    </Text>
-                </Text>
             </View>
             {dialog}
         </Screen>
