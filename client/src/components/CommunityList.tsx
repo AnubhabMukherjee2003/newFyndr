@@ -13,7 +13,7 @@ import { Action, form } from './MatchingForm';
 import api from '../services/api';
 import {isPlanRestriction} from '../services/planAccess';
 import { watchChat } from '../services/chatSocket';
-import { matching, matchedProfileParams, message, type FeedPage, type Match, type PublicProfile } from '../services/matching';
+import { matching, matchedProfileParams, feedProfileParams, message, type FeedPage, type Match, type PublicProfile } from '../services/matching';
 
 type Row = {
   id: string;
@@ -187,11 +187,15 @@ export default function CommunityList({navigation, view}: {
       if (!r.available) return;
       if (destination === 'chat')
         navigation.navigate('MessagesScreen', { peer: r.peer, name: r.name });
-      else
-        navigation.navigate('UserDetailScreen', {
-          ...(byPeer.has(r.peer) ? matchedProfileParams(byPeer.get(r.peer)!) : {personId:r.peer}),
-          fromFeed: view === 'likes',
+      else {
+        const match=byPeer.get(r.peer);
+        const candidate=browseCache.peek<FeedPage>('feed')?.items.find(item=>item.candidate.id===r.peer);
+        const canRespond=!match&&(view==='likes'||(view==='notices'&&(r.kind==='like'||r.kind==='super_like')));
+        navigation.navigate('UserDetailScreen',{
+          ...(match?matchedProfileParams(match):candidate?feedProfileParams(candidate):{personId:r.peer}),
+          fromFeed:canRespond,
         });
+      }
     } catch (e) {
       setError(message(e));
     }

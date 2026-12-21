@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import {Image, StyleSheet, Text, View} from 'react-native';
+import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import {getInitials, roleAccent} from '../styles/discoverCard';
 import {form} from './MatchingForm';
@@ -12,8 +13,8 @@ function display(value: unknown): string {
   if (typeof value === 'object') return Object.entries(value).map(([k, v]) => k + ': ' + display(v)).join(', ');
   return String(value);
 }
-export default function PersonCard({person, role, score, coverage, tier, details, availability, children}: {
-  person: Person; role?: Role | null; score?: number | null; coverage?: number; tier?: 'SCORED' | 'BASE'; details?: boolean; availability?: string; children?: React.ReactNode;
+export default function PersonCard({person, role, score, coverage, tier, details, availability, onScoreHelp, children}: {
+  person: Person; role?: Role | null; score?: number | null; coverage?: number; tier?: 'SCORED' | 'BASE'; details?: boolean; availability?: string; onScoreHelp?:()=>void; children?: React.ReactNode;
 }) {
   const [failedPhoto, setFailedPhoto] = useState<string>();
   const photo = person.profilePhotoUrl;
@@ -22,7 +23,7 @@ export default function PersonCard({person, role, score, coverage, tier, details
   const normalized = (key:string) => key.toLowerCase().replace(/[^a-z0-9]/g,'');
   const domain = fields.find(([key]) => ['primarydomain','industry','domain','sector'].includes(normalized(key)));
   const schedule = fields.find(([key]) => ['availability','commitment'].includes(normalized(key)));
-  const summary = [['Role', role?.roleName], ['Primary domain', domain?.[1]], ['Availability', schedule?.[1] || availability]];
+  const summary = [['Role', role?.roleName], ['Primary domain', domain?.[1]], ['Availability', schedule?.[1] || availability]].filter(([,value])=>!!value);
   if (details) return <View>
     <View style={styles.hero}>
       <Text style={styles.heroInitials}>{getInitials(person.name)}</Text>
@@ -42,9 +43,15 @@ export default function PersonCard({person, role, score, coverage, tier, details
         <Text style={form.body}>{label}</Text><Text style={form.label}>{value || '—'}</Text>
       </View>)}</View>
       {fields.filter(pair=>pair !== domain && pair !== schedule).map(([key, value]) => <View key={key}><Text style={form.body}>{key}</Text><Text style={form.label}>{value}</Text></View>)}
-      {!fields.length && <Text style={form.body}>No additional details shared yet.</Text>}
-      {tier === 'BASE' && <Text style={form.body}>No match score yet. A score appears when a preference can be compared.</Text>}
+      {!fields.length && <Text style={form.body}>This member hasn’t shared additional profile details yet.</Text>}
+      {typeof score!=='number'&&<View style={styles.scoreInfo}>
+        <Text style={styles.scoreInfoTitle}>{score===null||tier==='BASE'?'No match score yet':'Match score unavailable'}</Text>
+        <Text style={form.body}>{score===null||tier==='BASE'?'Your preferences need comparable answers from this member’s profile.':'Match scores are calculated from comparable answers in both profiles.'}</Text>
+      </View>}
       {tier === 'SCORED' && typeof coverage === 'number' && <Text style={form.body}>{Math.round(coverage * 100)}% of matching criteria compared</Text>}
+      {onScoreHelp&&<Pressable accessibilityRole="button" accessibilityLabel="How the match score works" onPress={onScoreHelp} style={styles.learn}>
+        <Icon name="information-outline" size={19} color="#D7B3ED"/><Text style={styles.learnText}>How the match score works</Text>
+      </Pressable>}
     </View>
   </View>;
   return <View style={form.card}>
@@ -63,6 +70,10 @@ export default function PersonCard({person, role, score, coverage, tier, details
 }
 const styles = StyleSheet.create({
   summary:{flexDirection:'row',flexWrap:'wrap',gap:10},
+  scoreInfo:{gap:4},
+  scoreInfoTitle:{fontFamily:'Inter-Bold',fontSize:14,color:'#EEE5F5'},
+  learn:{flexDirection:'row',alignItems:'center',gap:6,minHeight:36},
+  learnText:{fontFamily:'Inter-Medium',fontSize:13,color:'#D7B3ED'},
   fact:{flexGrow:1,flexBasis:'27%',gap:4},
   hero:{minHeight:350,aspectRatio:0.95,backgroundColor:'#34273F',borderRadius:20,alignItems:'center',justifyContent:'center',overflow:'hidden'},
   heroInitials:{fontFamily:'ZenDots-Regular',fontSize:54,color:'#D998D3',marginBottom:64},
