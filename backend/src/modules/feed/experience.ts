@@ -15,7 +15,7 @@ export function experienceFilter(bands: unknown, minimum: unknown, policyMinimum
     if (!profile || typeof profile !== "object" || Array.isArray(profile)) return false;
     const data = Object.fromEntries(Object.entries(profile).map(([key, value]) =>
       [key.toLowerCase().replace(/[^a-z0-9]/g, ""), value]));
-    const raw = data.yearsofexperience ?? data.experienceyears ?? data.experience;
+    const raw = data.yearsofexperience ?? data.experienceyears ?? data.experience ?? data.pastexperience;
     const years = typeof raw === "number" || (typeof raw === "string" && raw.trim()) ? Number(raw) : NaN;
     if (!Number.isFinite(years) || years < Math.max(min, policyMinimum ?? 0)) return false;
     const band = years < 1 ? 0 : years < 3 ? 1 : years < 6 ? 2 : years < 10 ? 3 : 4;

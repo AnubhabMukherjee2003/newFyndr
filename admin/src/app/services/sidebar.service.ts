@@ -5,6 +5,10 @@ import { Injectable, signal } from '@angular/core';
 })
 export class SidebarService {
   isCollapsed = signal<boolean>(false);
+  mobileOpen = signal(false);
+
+  toggleMobile(): void { this.mobileOpen.update(open=>!open); }
+  closeMobile(): void { this.mobileOpen.set(false); }
 
   constructor() {
     // Check localStorage for persisted state on initialization

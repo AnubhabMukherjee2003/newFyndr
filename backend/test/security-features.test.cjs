@@ -296,3 +296,12 @@ test('rich CMS text preserves formatting and returns legacy-readable text',()=>{
   assert.throws(()=>encodeContent('x',{type:'doc',content:[{type:'script'}]},300),/Invalid rich text/);
   assert.throws(()=>encodeContent('x',{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'click',marks:[{type:'link',attrs:{href:'javascript:alert(1)'}}]}]}]},300),/Invalid rich text/);
 });
+
+test('existing Past Experience role fields participate in Discover filters',()=>{
+  const {experienceFilter}=require('../dist/modules/feed/experience.js');
+  assert.equal(experienceFilter('3-5',undefined)({'Past Experience':4}),true);
+  assert.equal(experienceFilter('6-9',undefined)({'Past Experience':4}),false);
+  assert.equal(experienceFilter(undefined,undefined,5)({'Past Experience':4}),false);
+  assert.equal(experienceFilter(undefined,undefined,3)({'past_experience':'4'}),true);
+  assert.equal(experienceFilter('3-5',undefined)({'Years of experience':4,'Past Experience':8}),true);
+});

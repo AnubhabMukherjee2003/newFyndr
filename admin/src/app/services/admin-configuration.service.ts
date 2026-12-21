@@ -28,6 +28,7 @@ export interface RoleSchemaRecord {
   profileTemplate: unknown;
   assignedRoleLinks?: Array<{ targetRoleId: string; targetRole?: RoleSchemaRecord }>;
   roleModules?: Array<RoleModuleRecord>;
+  targetedRequirements?: Array<{moduleId:string;roleSchema:{id:string;roleName:string}}>;
 }
 
 export interface RoleModuleRecord {
@@ -80,6 +81,6 @@ export class AdminConfigurationService {
     return this.http.patch<RoleModuleRecord>(`${this.baseUrl}/admin/roles/role-modules/${id}`, payload);
   }
   deleteRoleModule(id: string) { return this.http.delete(`${this.baseUrl}/admin/roles/role-modules/${id}`); }
-  getPropagationPreview(id: string) { return this.http.get(`${this.baseUrl}/admin/roles/${id}/propagation-preview`); }
-  getOnboardingSchema(id: string) { return this.http.get(`${this.baseUrl}/roles/${id}/onboarding-schema`); }
+  getPropagationPreview(id: string) { return this.http.get<{roleId:string;assignedTargets:{targetRoleId:string;targetRoleName:string;provideModules:string[]}[]}>(`${this.baseUrl}/admin/roles/${id}/propagation-preview`); }
+  getOnboardingSchema(id: string) { return this.http.get<RoleSchemaRecord>(`${this.baseUrl}/roles/${id}/onboarding-schema`); }
 }

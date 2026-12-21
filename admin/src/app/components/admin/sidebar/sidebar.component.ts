@@ -50,6 +50,7 @@ export class SidebarComponent {
   ];
 
   logout() {
+    this.sidebarService.closeMobile();
     this.authService.logout();
   }
 

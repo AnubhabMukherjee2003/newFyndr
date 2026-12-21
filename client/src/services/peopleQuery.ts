@@ -20,7 +20,7 @@ function strings(value: unknown): string[] {
 function facets(person: Person, role?: string): FilterOptions {
   const data = Object.fromEntries(Object.entries(person.profileData || {}).map(([key, v]) =>
     [key.toLowerCase().replace(/[^a-z0-9]/g, ''), v]));
-  const raw = data.yearsofexperience ?? data.experienceyears ?? data.experience;
+  const raw = data.yearsofexperience ?? data.experienceyears ?? data.experience ?? data.pastexperience;
   const n = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
   const band = n < 1 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4;
   return {role: strings(role), industry: strings(data.industry ?? data.industries),

@@ -1,6 +1,7 @@
 
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AuthService } from '../../../services/auth.service';
+import { SidebarService } from '../../../services/sidebar.service';
 
 @Component({
   selector: 'app-header',
@@ -9,4 +10,5 @@ import { AuthService } from '../../../services/auth.service';
 })
 export class HeaderComponent {
   authService = inject(AuthService);
+  sidebarService = inject(SidebarService);
 }

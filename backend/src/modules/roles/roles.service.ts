@@ -41,6 +41,7 @@ export async function getRole(id: string) {
     include: {
       assignedRoleLinks: { include: { targetRole: true } },
       roleModules: { include: { module: true } },
+      targetedRequirements: { where: { direction: 'REQUIRE' }, select: { moduleId: true, roleSchema: { select: { id: true, roleName: true } } } },
     },
   });
   if (!role) throw new AppError(404, "Role not found");

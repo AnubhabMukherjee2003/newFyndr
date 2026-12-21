@@ -18,7 +18,7 @@
 
   <!-- Table -->
   <div class="overflow-x-auto overflow-y-visible">
-    <table class="min-w-full divide-y divide-gray-200">
+    <table class="responsive-admin-table min-w-full divide-y divide-gray-200">
       <thead class="bg-gray-50">
         <tr>
           @for (column of columns; track column.field) {
@@ -32,13 +32,13 @@
         @for (item of data; track item.id) {
         <tr>
           @for (column of columns; track column.field) {
-          <td class="px-6 py-4 whitespace-nowrap overflow-visible">
+          <td class="px-6 py-4 whitespace-nowrap overflow-visible" [attr.data-label]="column.header">
             @if (column.actions) {
             <div class="flex  gap-2">
               @for (action of column.actions; track action.action) {
               <button type="button" (click)="onAction(action.action, item)"
                 class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-100 focus:outline-none"
-                [ngClass]="action.class" [title]="action.label(item)">
+                [ngClass]="action.class" [title]="action.label(item)" [attr.aria-label]="action.label(item)">
                 <span [innerHTML]="action.icon | safeHtml"></span>
               </button>
               }

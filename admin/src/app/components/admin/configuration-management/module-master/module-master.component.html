@@ -1,70 +1,57 @@
-<div class="grid gap-6" [ngClass]="editorOpen() ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(360px,.6fr)]' : 'lg:grid-cols-1'">
-  <section class="rounded-xl border border-gray-200 bg-white">
-    <div class="flex items-center justify-between border-b px-5 py-4">
-      <div>
-        <h2 class="text-lg font-semibold text-gray-900">Modules</h2>
-        <p class="text-sm text-gray-500">Reusable answer contracts.</p>
-      </div>
-      <div class="flex items-center gap-3">
-        <input aria-label="Search modules" [(ngModel)]="searchTerm" placeholder="Search modules" class="rounded-md border px-3 py-2 text-sm">
-        <label class="text-sm text-gray-600"><input type="checkbox" [(ngModel)]="includeInactive" (change)="load()" class="mr-2">Include inactive</label>
-        <button type="button" (click)="newModule()" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white">New module</button>
-      </div>
+<div class="space-y-5 min-w-0">
+  @if (!editorOpen()) {
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 class="text-2xl font-semibold text-gray-900">Module Master</h1><p class="mt-1 text-sm text-gray-600">Create reusable matching questions, answer options and scoring rules.</p></div>
+      <button type="button" (click)="newModule()" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white">+ New module</button>
     </div>
-
-    @if (loading()) {
-      <div class="p-6 text-sm text-gray-500">Loading modules…</div>
-    } @else {
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50"><tr><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Name</th><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Key</th><th class="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">Contract</th><th class="px-5 py-3 text-right text-xs font-semibold uppercase text-gray-500">Actions</th></tr></thead>
-          <tbody class="divide-y divide-gray-100">
-            @for (module of filteredModules; track module.id) {
-              <tr class="hover:bg-gray-50">
-                <td class="px-5 py-3"><button type="button" (click)="edit(module)" class="font-medium text-indigo-600">{{ module.name }}</button><div class="text-xs text-gray-500">{{ module.providerQuestion }}</div></td>
-                <td class="px-5 py-3 font-mono text-xs text-gray-700">{{ module.key }}</td>
-                <td class="px-5 py-3 text-sm text-gray-600">{{ module.inputType }} → {{ module.valueType }} · {{ module.defaultMatchStrategy }}</td>
-                <td class="px-5 py-3 text-right"><div class="flex justify-end gap-3"><button type="button" (click)="edit(module)" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">Edit</button><button type="button" (click)="deactivate(module)" class="text-sm text-red-600">Deactivate/delete</button></div></td>
-              </tr>
-            }
-            @if (filteredModules.length === 0) {<tr><td colspan="4" class="px-5 py-10 text-center text-sm text-gray-500">{{ searchTerm ? 'No modules match your search.' : 'No modules found.' }}</td></tr>}
-          </tbody>
-        </table>
+    <div class="rounded-lg border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-900">Create a module here, then use it in <a routerLink="/admin/role-schema-master" class="font-semibold underline">Role Schema Master</a> to specify which role asks for that information and which role provides it.</div>
+    @if (error()) { <div class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error() }}</div> }
+    <div class="flex flex-wrap items-center gap-3">
+      <input aria-label="Search modules" [(ngModel)]="searchTerm" placeholder="Search modules" class="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2.5 text-sm">
+      <label class="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" [(ngModel)]="includeInactive" (change)="load()"> Include inactive</label>
+    </div>
+    @if (loading()) { <p class="rounded-lg bg-white p-5 text-sm text-gray-500">Loading modules…</p> }
+    @else {
+      <div class="grid gap-4 xl:grid-cols-2">
+        @for (module of filteredModules; track module.id) {
+          <article class="min-w-0 rounded-xl border bg-white p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-semibold text-gray-900">{{ module.name }}</h2><span class="rounded-full px-2.5 py-1 text-xs font-medium" [class]="module.isActive ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'">{{ module.isActive ? 'Active' : 'Inactive' }}</span></div>
+            <p class="mt-2 text-sm text-gray-500">{{ inputLabels[module.inputType] }} · {{ strategyLabels[module.defaultMatchStrategy] }}</p>
+            <div class="mt-4"><app-question-preview [question]="module.providerQuestion" [inputType]="module.inputType" [options]="module.options"></app-question-preview></div>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3"><button type="button" (click)="edit(module)" class="rounded-md border px-4 py-2 text-sm font-medium text-indigo-700">Edit module</button><button type="button" (click)="deactivate(module)" class="text-sm text-red-600">Deactivate/delete</button></div>
+          </article>
+        } @empty { <div class="rounded-xl border bg-white p-6 text-sm text-gray-500">No modules found.</div> }
       </div>
     }
-  </section>
-
-  @if (editorOpen()) {
-  <section class="rounded-xl border border-gray-200 bg-white p-5">
-    <div class="mb-4 flex items-center justify-between"><div><p class="text-xs uppercase tracking-wide text-gray-500">{{ selected() ? 'Editing module' : 'Creating module' }}</p><h2 class="text-xl font-semibold text-gray-900">{{ selected()?.name || draft.name || 'New module' }}</h2></div><button type="button" (click)="closeEditor()" class="rounded-md border px-3 py-1.5 text-sm">Back to list</button></div>
-    @if (error()) {<div class="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error() }}</div>}
-
-    <div class="space-y-4">
-      <label class="block text-sm font-medium text-gray-700">Key<input [(ngModel)]="draft.key" class="mt-1 w-full rounded-md border px-3 py-2" placeholder="skills"></label>
-      <label class="block text-sm font-medium text-gray-700">Name<input [(ngModel)]="draft.name" class="mt-1 w-full rounded-md border px-3 py-2"></label>
-      <label class="block text-sm font-medium text-gray-700">Description<input [(ngModel)]="draft.description" class="mt-1 w-full rounded-md border px-3 py-2"></label>
-      <label class="block text-sm font-medium text-gray-700">Provider question<input [(ngModel)]="draft.providerQuestion" class="mt-1 w-full rounded-md border px-3 py-2"></label>
-
-      <div class="grid grid-cols-2 gap-3">
-        <label class="text-sm font-medium text-gray-700">Input type<select [(ngModel)]="draft.inputType" class="mt-1 w-full rounded-md border px-3 py-2"><option>TEXT</option><option>TEXTAREA</option><option>SINGLE_SELECT</option><option>MULTI_SELECT</option><option>NUMBER</option><option>RANGE</option><option>BOOLEAN</option></select></label>
-        <label class="text-sm font-medium text-gray-700">Value type<select [(ngModel)]="draft.valueType" class="mt-1 w-full rounded-md border px-3 py-2"><option>STRING</option><option>STRING_ARRAY</option><option>NUMBER</option><option>NUMBER_RANGE</option><option>BOOLEAN</option></select></label>
+  } @else {
+    <section class="rounded-xl border bg-white p-4 sm:p-6">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 class="text-xl font-semibold">{{ selected() ? 'Edit ' + selected()?.name : 'New module' }}</h1><button type="button" (click)="closeEditor()" class="rounded-md border px-3 py-2 text-sm">Back to list</button></div>
+      @if (error()) { <div class="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{{ error() }}</div> }
+      <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+        <div class="space-y-5 min-w-0">
+          <label class="block text-sm font-medium text-gray-700">Module name<input [ngModel]="draft.name" (ngModelChange)="updateName($event)" placeholder="e.g. Investment stage" class="mt-1 w-full rounded-md border px-3 py-2.5"></label>
+          <label class="block text-sm font-medium text-gray-700">Question members answer about themselves<textarea [(ngModel)]="draft.providerQuestion" rows="2" placeholder="e.g. What stage is your startup at?" class="mt-1 w-full rounded-md border px-3 py-2.5"></textarea></label>
+          <label class="block text-sm font-medium text-gray-700">Answer format<select [ngModel]="draft.inputType" (ngModelChange)="changeInputType($event)" class="mt-1 w-full rounded-md border px-3 py-2.5">@for (type of inputTypes; track type) {<option [ngValue]="type">{{ inputLabels[type] }}</option>}</select></label>
+          @if (isSelect) {
+            <div class="space-y-3 rounded-lg border p-3">
+              <div><h2 class="text-sm font-semibold">Answer options</h2><p class="text-xs text-gray-500 mt-1">Labels appear in the app. Stored values identify existing answers.</p></div>
+              @for (row of optionRows; track $index; let i = $index) {
+                <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end">
+                  <label class="text-xs font-medium text-gray-600">Option label<input [ngModel]="row.label" (ngModelChange)="updateOptionLabel(i,$event)" placeholder="Seed" class="mt-1 w-full rounded-md border px-2 py-2 text-sm"></label>
+                  <label class="text-xs font-medium text-gray-600">Stored value<input [(ngModel)]="row.value" (ngModelChange)="row.autoValue=false" placeholder="seed" class="mt-1 w-full rounded-md border px-2 py-2 text-sm"></label>
+                  <button type="button" (click)="optionRows.splice(i,1)" class="rounded-md border px-3 py-2 text-sm text-red-600">Remove</button>
+                </div>
+              }
+              <button type="button" (click)="addOption()" class="rounded-md border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">+ Add option</button>
+            </div>
+          }
+          <label class="block text-sm font-medium">How should answers be compared?<select [(ngModel)]="draft.defaultMatchStrategy" class="mt-1 w-full rounded-md border px-3 py-2.5">@for (strategy of strategyChoices; track strategy) {<option [ngValue]="strategy">{{ strategyLabels[strategy] }}</option>}</select><span class="mt-2 block font-normal text-xs text-gray-500">{{ strategyHelp[draft.defaultMatchStrategy] }}</span></label>
+          <details class="rounded-lg border p-3"><summary class="cursor-pointer text-sm font-medium">Module settings</summary><div class="mt-3 space-y-3"><label class="block text-sm">Stored identifier<input [(ngModel)]="draft.key" (ngModelChange)="keyAuto=false" class="mt-1 w-full rounded-md border px-3 py-2"></label><label class="block text-sm">Description<input [(ngModel)]="draft.description" class="mt-1 w-full rounded-md border px-3 py-2"></label></div></details>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" [(ngModel)]="draft.isActive"> Active</label>
+        </div>
+        <div class="min-w-0"><div class="rounded-xl border border-indigo-100 bg-indigo-50 p-4"><h2 class="text-base font-semibold text-indigo-900">Member question preview</h2><p class="my-2 text-xs text-indigo-700">This is how the provider question and answer choices will appear during onboarding.</p><app-question-preview [question]="draft.providerQuestion" [inputType]="draft.inputType" [options]="previewOptions"></app-question-preview><p class="mt-4 text-sm font-medium text-indigo-900">{{ strategyLabels[draft.defaultMatchStrategy] }}</p><p class="mt-1 text-sm text-indigo-800">{{ strategyHelp[draft.defaultMatchStrategy] }}</p></div></div>
       </div>
-
-      @if (draft.inputType) {<div class="rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-700">Suggested value type: <strong>{{ recommendedValueType(draft.inputType!) }}</strong></div>}
-
-      <label class="block text-sm font-medium text-gray-700">Matching strategy
-        <select [(ngModel)]="draft.defaultMatchStrategy" class="mt-1 w-full rounded-md border px-3 py-2"><option>NONE</option><option>EXACT_MATCH</option><option>SET_OVERLAP</option><option>BOOLEAN_EQUAL</option><option>NUMERIC_MIN</option><option>RANGE_OVERLAP</option></select>
-      </label>
-      @if (draft.valueType) {<div class="rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-700"><strong>Matching strategy recommendation: {{ recommendedStrategy(draft.valueType!) }}</strong><br>{{ strategyRecommendation(draft.valueType!) }} This is guidance only; select a strategy explicitly.</div>}
-
-      @if (draft.inputType === 'SINGLE_SELECT' || draft.inputType === 'MULTI_SELECT') {
-        <label class="block text-sm font-medium text-gray-700">Options JSON<textarea [(ngModel)]="optionsText" rows="5" class="mt-1 w-full rounded-md border px-3 py-2 font-mono text-xs" placeholder='[{"value":"react","label":"React"}]'></textarea></label>
-      }
-
-      <label class="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" [(ngModel)]="draft.isActive"> Active</label>
-
-      <div class="flex justify-end gap-2 pt-2"><button type="button" (click)="newModule()" class="rounded-md border px-4 py-2 text-sm">Cancel</button><button type="button" (click)="save()" [disabled]="saving()" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{{ saving() ? 'Saving…' : 'Save module' }}</button></div>
-    </div>
-  </section>
+      <div class="mt-6 flex flex-wrap justify-end gap-3 border-t pt-4"><button type="button" (click)="closeEditor()" class="rounded-md border px-4 py-2.5 text-sm">Cancel</button><button type="button" (click)="save()" [disabled]="saving()" class="rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">{{ saving() ? 'Saving…' : 'Save module' }}</button></div>
+    </section>
   }
 </div>

@@ -110,3 +110,9 @@ it.each([LoginScreen,SignupScreen])('opens published policy pages before authent
   expect(tree.root.findAll(node=>node.props.children==='Admin-managed notice').length).toBeGreaterThan(0);
   await act(async()=>tree.unmount());
 });
+
+it('recognizes the existing Employee Past Experience field in Discover and Matches filters',()=>{
+  const person={name:'Employee',profileData:{'Past Experience':4}};
+  expect(includesPerson(person,'Employee',undefined,{years:['3–5 years']})).toBe(true);
+  expect(includesPerson(person,'Employee',undefined,{years:['6–9 years']})).toBe(false);
+});

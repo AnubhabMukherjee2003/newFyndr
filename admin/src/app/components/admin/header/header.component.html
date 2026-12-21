@@ -1,10 +1,13 @@
-
-<header class="flex items-center justify-between h-16 px-6 bg-white border-b">
-  <div class="flex items-center">
-    <!-- Search bar could go here -->
+<header class="flex items-center justify-between gap-3 min-h-16 px-3 sm:px-6 py-2 bg-white border-b">
+  <div class="flex items-center gap-2 min-w-0">
+    <button type="button" class="mobile-menu-button" (click)="sidebarService.toggleMobile()" aria-label="Open navigation"
+      [attr.aria-expanded]="sidebarService.mobileOpen()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <span class="lg:hidden font-semibold text-gray-900 truncate">Match Admin</span>
   </div>
-  <div class="flex items-center">
-    <span class="text-sm font-medium text-gray-700">Welcome, {{ authService.currentUser()?.fullName || 'Admin' }}</span>
-    <img class="w-8 h-8 ml-4 rounded-full" src="https://picsum.photos/50" alt="Admin Avatar">
+  <div class="flex items-center justify-end gap-2 min-w-0">
+    <span class="text-sm font-medium text-gray-700 truncate">Welcome, {{ authService.currentUser()?.name || 'Admin' }}</span>
+    <span class="w-8 h-8 shrink-0 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-xs" aria-hidden="true">{{ (authService.currentUser()?.name || 'Admin').slice(0,1).toUpperCase() }}</span>
   </div>
 </header>
